@@ -1,0 +1,17 @@
+# ClusterIP only. Increment 1 reaches it with `kubectl port-forward`;
+# a Gateway API HTTPRoute will point at this Service in a later increment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kube-term
+  ports:
+    - name: http
+      port: 7681
+      targetPort: http

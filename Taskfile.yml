@@ -1,0 +1,108 @@
+version: '3'
+
+# Any var can be overridden on the command line, e.g.:
+#   task image KUBECTL_VERSION=1.35
+#   task image TAG=v0.1.0
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  DATETIME:
+    sh: date -u +%Y-%m-%dT%TZ
+  REGISTRY: ghcr.io
+  ORG: aceeric
+  TAG: latest
+  # Must match images: in deploy/kustomization.yaml.
+  IMAGE: '{{.REGISTRY}}/{{.ORG}}/kube-term:{{.TAG}}'
+  PRELOAD_DIR: /var/lib/ociregistry/preload
+  # Must match deploy/ (namespace and the Secret the Deployment reads).
+  NAMESPACE: kube-term
+  AUTH_SECRET: kube-term-auth
+  # Empty = newest stable. "X.Y" = newest patch of that minor. See README.
+  KUBECTL_VERSION: ''
+  HELM_VERSION: ''
+  TTYD_VERSION: ''
+  ALPINE_VERSION: '3.24'
+  BUILD_ARGS: >-
+    --build-arg KUBECTL_VERSION={{.KUBECTL_VERSION}}
+    --build-arg HELM_VERSION={{.HELM_VERSION}}
+    --build-arg TTYD_VERSION={{.TTYD_VERSION}}
+    --build-arg ALPINE_VERSION={{.ALPINE_VERSION}}
+
+tasks:
+  default:
+    desc: Displays help
+    silent: true
+    cmds:
+      - '{{.TASK_EXE}} --list'
+
+  vartest:
+    desc: Print the computed variables
+    silent: true
+    cmds:
+      - echo VERSION={{.VERSION}}
+      - echo IMAGE={{.IMAGE}}
+      - echo KUBECTL_VERSION={{.KUBECTL_VERSION | default "newest"}}
+      - echo HELM_VERSION={{.HELM_VERSION | default "newest"}}
+      - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
+      - echo ALPINE_VERSION={{.ALPINE_VERSION}}
+
+  image:
+    desc: Build the image for this machine's architecture and tag it IMAGE (local only, no push)
+    preconditions:
+      - sh: command -v docker
+        msg: "docker not found."
+    cmds:
+      - |
+        docker buildx build --load \
+          --tag {{.IMAGE}} \
+          --label org.opencontainers.image.version={{.VERSION}} \
+          --label org.opencontainers.image.created={{.DATETIME}} \
+          {{.BUILD_ARGS}} \
+          .
+      - docker image ls {{.REGISTRY}}/{{.ORG}}/kube-term
+
+  unzip-increment:
+    desc: "Extract an increment archive into the current directory, dropping its top-level folder. E.g.: task unzip-increment -- kube-term-increment-1.tar.gz"
+    summary: |
+      Overwrites files that are in the archive. Files you have locally that the
+      archive doesn't contain are left alone (nothing is deleted).
+    preconditions:
+      - sh: '[ -n "{{.CLI_ARGS}}" ]'
+        msg: "Pass the archive after --, e.g.: task unzip-increment -- kube-term-increment-1.tar.gz"
+      - sh: '[ -f "{{.CLI_ARGS}}" ]'
+        msg: "File not found: {{.CLI_ARGS}}"
+    cmds:
+      - tar -xzvf "{{.CLI_ARGS}}" --strip-components=1
+
+  image-export:
+    desc: Save IMAGE to a tar and move it to the ociregistry preload directory (uses sudo)
+    interactive: true
+    vars:
+      EXPORT_FILE: kube-term-{{.TAG}}.tar
+    preconditions:
+      - sh: docker image inspect {{.IMAGE}} >/dev/null 2>&1
+        msg: "{{.IMAGE}} not found locally. Run 'task image' first."
+    cmds:
+      - docker save {{.IMAGE}} -o {{.EXPORT_FILE}}
+      - sudo mv {{.EXPORT_FILE}} {{.PRELOAD_DIR}}/
+      - ls -l {{.PRELOAD_DIR}}/{{.EXPORT_FILE}}
+
+  kustomize-deploy:
+    desc: Apply the deploy/ kustomize directory to the current kubectl context
+    cmds:
+      - kubectl kustomize deploy | kubectl apply -f -
+
+  admin-creds:
+    desc: Create the admin credential Secret if it doesn't exist, then print the password
+    cmds:
+      - |
+        if kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} >/dev/null 2>&1; then
+          echo "Secret {{.AUTH_SECRET}} already exists; leaving it unchanged."
+        else
+          kubectl -n {{.NAMESPACE}} create secret generic {{.AUTH_SECRET}} \
+            --from-literal=credential="admin:$(openssl rand -hex 16)"
+        fi
+      - |
+        PASS=$(kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} -o jsonpath='{.data.credential}' | base64 -d | cut -d: -f2-)
+        echo "admin pass = $PASS"

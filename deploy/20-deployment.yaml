@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-term
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kube-term
+    spec:
+      serviceAccountName: kube-term
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: terminal
+          # Placeholder name: kustomization.yaml (images:) sets the registry
+          # path and tag. IfNotPresent lets a `kind load`ed image be used
+          # before anything is pushed.
+          image: kube-term
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 7681
+          env:
+            - name: TTYD_CREDENTIAL
+              valueFrom:
+                secretKeyRef:
+                  name: kube-term-auth
+                  key: credential
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # TCP probes: an HTTP probe would get 401 because of basic auth.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            # The root filesystem is read-only. $HOME holds kubectl's cache,
+            # helm's config/cache, shell history and files users write.
+            # emptyDir: everything here is lost when the pod restarts.
+            - name: home
+              mountPath: /home/terminal
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: home
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

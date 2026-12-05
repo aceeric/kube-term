@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Usage:
+#   kubectl kustomize deploy | kubectl apply -f -
+#
+# The auth Secret is not part of this directory: it holds a random password,
+# so it is created with a command (see README) rather than committed here.
+
+resources:
+  - 00-namespace.yaml
+  - 10-rbac.yaml
+  - 20-deployment.yaml
+  - 30-service.yaml
+
+# The Deployment refers to the image as plain "kube-term"; this sets the real
+# repository and tag in one place. Must match IMAGE in ../Taskfile.yml.
+images:
+  - name: kube-term
+    newName: ghcr.io/aceeric/kube-term
+    newTag: latest
