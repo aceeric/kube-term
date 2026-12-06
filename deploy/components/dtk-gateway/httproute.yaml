@@ -1,0 +1,37 @@
+# Publishes kube-term at http://<controller node>/terminal/ through
+# desktop-kubernetes' Gateway "dtk-gateway", as created by the istio add-on
+# (namespace istio-ingress, listener "http"). That listener accepts routes
+# from all namespaces, so no change to the Gateway is needed.
+#
+# Still on the nginx-gateway-fabric add-on? Change namespace below to
+# nginx-gateway.
+#
+# No hostnames: the route answers on any host name the listener receives.
+# No path rewrite: ttyd itself serves under /terminal (TTYD_BASE_PATH in
+# 20-deployment.yaml), which keeps its redirects and WebSocket URL correct.
+#
+# Envoy (Istio's gateway proxy) keeps the browser's Host header and passes
+# WebSocket upgrades through by default, so ttyd's --check-origin works
+# unchanged. ttyd pings every 5s, so idle terminals aren't closed as idle.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: dtk-gateway
+      namespace: istio-ingress
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /terminal
+      backendRefs:
+        - name: kube-term
+          port: 8080

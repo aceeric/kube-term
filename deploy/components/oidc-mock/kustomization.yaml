@@ -1,0 +1,9 @@
+# Switches kube-term's front to OIDC against desktop-kubernetes'
+# mock-oauth2-server add-on (http://dtk.io/mock-oauth2-server/kube-term).
+#
+# For a real IdP (e.g. Keycloak), copy this component and change the values;
+# take OIDC_CLIENT_SECRET from a Secret (secretKeyRef) rather than a literal.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: front-oidc.yaml

@@ -1,0 +1,36 @@
+# Keep the terminal away from the EC2 instance metadata service, which hands
+# out the node's IAM credentials (and with them, the node's Kubernetes
+# identity). Everything else may leave the pod.
+#
+# Enforced only if the cluster enforces NetworkPolicy (on EKS: VPC CNI with
+# network policy enabled). This is a second layer; the primary control is
+# IMDSv2 with a hop limit of 1 on every node, which DevOps sets.
+#
+# Two egress rules are needed. ipBlock is meant for addresses outside the
+# cluster, and some implementations don't match traffic to pods against it.
+# Without the namespaceSelector rule, DNS to CoreDNS can be dropped.
+#
+# NOT for Cilium (default settings): its ipBlock doesn't match node IPs either,
+# so a self-managed API server on a node becomes unreachable. On EKS the API
+# server is outside the cluster's pods and nodes, so ipBlock covers it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-term-no-imds
+  namespace: kube-term
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kube-term
+  policyTypes: [Egress]
+  egress:
+    # Any pod in any namespace: CoreDNS, and app pods for troubleshooting.
+    - to:
+        - namespaceSelector: {}
+    # Anything outside the cluster (the API server on EKS, chart repositories,
+    # registries), except instance metadata.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32

@@ -1,0 +1,11 @@
+# Optional: block the EC2 instance metadata service from the kube-term pod.
+# Enable it in ../../kustomization.yaml (components:) on EKS with the VPC CNI
+# and network policy enforcement turned on.
+#
+# Leave it OFF on clusters where NetworkPolicy ipBlock doesn't match
+# intra-cluster addresses. Cilium is one: by default its ipBlock rules don't
+# match pod or node IPs, so this policy would block DNS and the API server.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - networkpolicy.yaml

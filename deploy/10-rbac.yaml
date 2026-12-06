@@ -1,8 +1,19 @@
-# Increment 1: every terminal user acts as this one ServiceAccount.
-# It gets the built-in "edit" ClusterRole, but only inside its own namespace
-# (a RoleBinding, not a ClusterRoleBinding). "edit" can manage most workload
-# objects and Secrets, but cannot create Roles/RoleBindings, so charts that
-# ship their own RBAC will fail to install. That is intentional for now.
+# The app-dev role. kube-term's ServiceAccount is bound to it directly; every
+# terminal user acts as this ServiceAccount until per-user identity (OIDC).
+#
+# What app-dev can do:
+#   1. Read (almost) everything in every namespace:
+#        built-in "view" ClusterRole  -> namespaced objects, but NOT Secrets,
+#                                        exec, attach, port-forward or proxy
+#        kube-term-cluster-read       -> cluster-scoped objects, listed by name
+#   2. Create and delete the namespaces appdev1 and appdev2, and give itself
+#      full control inside them (kube-term-app-namespaces, below).
+#   3. Nothing else: no other cluster-scoped writes.
+#
+# The app namespace names are hard-coded in THREE places; keep them in sync:
+#   - this file (kube-term-app-namespaces, resourceNames)
+#   - 40-admission-policy.yaml (variables.allowedNamespaces)
+#   - 20-deployment.yaml (KUBE_TERM_NAMESPACES, used by the shell helpers)
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -10,15 +21,126 @@ metadata:
   namespace: kube-term
 automountServiceAccountToken: true
 ---
+# 1a. Namespaced read everywhere, via the built-in "view" role.
 apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
+kind: ClusterRoleBinding
 metadata:
-  name: kube-term-edit
-  namespace: kube-term
+  name: kube-term-view
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: edit
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: kube-term
+    namespace: kube-term
+---
+# 1b. Cluster-scoped read. Every resource is named explicitly: a "*" would also
+# match subresources such as nodes/proxy, whose "get" allows running commands
+# in any pod through the kubelet.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-term-cluster-read
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, nodes, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, csidrivers, csinodes, volumeattachments]
+    verbs: [get, list, watch]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list, watch]
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingressclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gatewayclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [scheduling.k8s.io]
+    resources: [priorityclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [node.k8s.io]
+    resources: [runtimeclasses]
+    verbs: [get, list, watch]
+  # "view" leaves out RBAC objects; reading them helps answer "why am I forbidden?"
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings, roles, rolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources:
+      - mutatingwebhookconfigurations
+      - validatingwebhookconfigurations
+      - validatingadmissionpolicies
+      - validatingadmissionpolicybindings
+    verbs: [get, list, watch]
+  - apiGroups: [certificates.k8s.io]
+    resources: [certificatesigningrequests]
+    verbs: [get, list, watch]
+  # kubectl top (needs metrics-server)
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kube-term-cluster-read
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-term-cluster-read
+subjects:
+  - kind: ServiceAccount
+    name: kube-term
+    namespace: kube-term
+---
+# 2. Owning the app namespaces.
+#
+# RBAC alone can't express "may create only appdev1 and appdev2", and a
+# namespace's RoleBindings vanish when it is deleted. So app-dev gets:
+#   - create on namespaces (any name; 40-admission-policy.yaml limits the names
+#     and requires Pod Security labels)
+#   - delete on namespaces, limited here to the two names
+#   - create on rolebindings plus "bind" on cluster-admin, so it can bind itself
+#     to cluster-admin INSIDE a new namespace (a RoleBinding to cluster-admin
+#     means full control of that namespace only). 40-admission-policy.yaml
+#     limits those RoleBindings to the two namespaces. That policy is
+#     load-bearing: without it, this rule would allow a RoleBinding to
+#     cluster-admin in kube-system. app-dev cannot modify admission policies.
+# The `appns` shell helper does all of this in one step.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-term-app-namespaces
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [namespaces]
+    resourceNames: [appdev1, appdev2]
+    verbs: [delete]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    verbs: [create]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [cluster-admin]
+    verbs: [bind]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kube-term-app-namespaces
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-term-app-namespaces
 subjects:
   - kind: ServiceAccount
     name: kube-term

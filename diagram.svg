@@ -1,0 +1,117 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 783.1 756" width="783.1" height="756" id="m5ea3c1__root" data-diagram-type="ascii">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-note .m-shape{fill:var(--m-note-fill);stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-label{fill:var(--m-note-text)}.mercat .t-heading{font-size:14px;font-weight:600}.mercat .t-label{font-size:13px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#m5ea3c1__root{--m-text:#1f1f1f;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-note-fill:#fef9e7;--m-note-stroke:#f39c12;--m-note-text:#1f1f1f}</style>
+  <style data-mercat-style="theme-dark">#m5ea3c1__root.dark{--m-text:#e3e3e3;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-note-fill:#69550d;--m-note-stroke:#f39c12;--m-note-text:#e3e3e3}</style>
+  <style data-mercat-style="type">#m5ea3c1__root .outer-box{fill:var(--m-text);stroke:var(--m-node-stroke);stroke-width:1.75px;fill-opacity:0.06}#m5ea3c1__root .header-text{fill:var(--m-text);font-size:14px;font-weight:600;white-space:pre}#m5ea3c1__root .arrow-line,#m5ea3c1__root .bus-line{fill:none;stroke:var(--m-line);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#m5ea3c1__root .annotation-text{fill:var(--m-text);font-size:12px;font-weight:500;white-space:pre}</style>
+  <style data-mercat-style="diagram">#m5ea3c1__root text{font-family:Google Sans Mono, Roboto Mono, monospace}</style>
+  <g class="mercat mercat-ascii">
+    <defs>
+      <marker id="m5ea3c1__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="m-node shape outer cluster" id="m5ea3c1__node__n0" data-role="step">
+      <rect x="15" y="15" width="127.5" height="132" class="m-shape outer-box"/>
+      <text x="74.5" y="70" class="m-label t-heading header-text" text-anchor="middle">kubectl</text>
+      <text x="74.5" y="92" class="m-label t-heading header-text" text-anchor="middle">(Client)</text>
+    </g>
+    <g class="m-node shape outer cluster" id="m5ea3c1__node__n1" data-role="step">
+      <rect x="516.5" y="15" width="187" height="132" class="m-shape outer-box"/>
+      <text x="605.75" y="70" class="m-label t-heading header-text" text-anchor="middle">kube-apiserver</text>
+      <text x="605.75" y="92" class="m-label t-heading header-text" text-anchor="middle">(Control Plane)</text>
+    </g>
+    <g class="m-node shape outer cluster" id="m5ea3c1__node__n2" data-role="step">
+      <rect x="516.5" y="257" width="187" height="110" class="m-shape outer-box"/>
+      <text x="605.75" y="301" class="m-label t-heading header-text" text-anchor="middle">kubelet</text>
+      <text x="605.75" y="323" class="m-label t-heading header-text" text-anchor="middle">(Worker Node)</text>
+    </g>
+    <g class="m-node shape outer cluster" id="m5ea3c1__node__n3" data-role="step">
+      <rect x="516.5" y="477" width="187" height="110" class="m-shape outer-box"/>
+      <text x="605.75" y="521" class="m-label t-heading header-text" text-anchor="middle">Container Runtime</text>
+      <text x="605.75" y="543" class="m-label t-heading header-text" text-anchor="middle">(containerd/CRI-O)</text>
+    </g>
+    <g class="m-node shape outer cluster" id="m5ea3c1__node__n4" data-role="step">
+      <rect x="516.5" y="631" width="187" height="110" class="m-shape outer-box"/>
+      <text x="605.75" y="675" class="m-label t-heading header-text" text-anchor="middle">Target Container</text>
+      <text x="605.75" y="697" class="m-label t-heading header-text" text-anchor="middle">(Linux Namespaces)</text>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n0__n1__0" data-role="connector">
+      <line x1="142.5" y1="70" x2="515.15" y2="70" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n1__n0__0" data-role="connector">
+      <line x1="516.5" y1="114" x2="143.85" y2="114" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__pt__n3__0" data-role="connector">
+      <line x1="78.75" y1="551.5" x2="512.5" y2="551.5" class="m-path arrow-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__pt__n3__1" data-role="connector">
+      <line x1="78.75" y1="556.5" x2="512.5" y2="556.5" class="m-path arrow-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n3__pt__0" data-role="connector">
+      <line x1="508.5" y1="549" x2="516.5" y2="554" class="m-path arrow-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n3__pt__1" data-role="connector">
+      <line x1="508.5" y1="559" x2="516.5" y2="554" class="m-path arrow-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__pt__n0__0" data-role="connector">
+      <line x1="78.75" y1="163.5" x2="78.75" y2="148.35" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n0__pt__0" data-role="connector">
+      <line x1="78.75" y1="147" x2="78.75" y2="554" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n1__n2__0" data-role="connector">
+      <line x1="610" y1="147" x2="610" y2="255.65" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n2__n3__0" data-role="connector">
+      <line x1="610" y1="367" x2="610" y2="475.65" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n3__n4__0" data-role="connector">
+      <line x1="610" y1="587" x2="610" y2="629.65" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__pt__n1__0" data-role="connector">
+      <line x1="622.75" y1="163.5" x2="622.75" y2="148.35" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n1__n2__1" data-role="connector">
+      <line x1="622.75" y1="147" x2="622.75" y2="257" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m5ea3c1__edge__n3__n2__0" data-role="connector">
+      <line x1="610" y1="477" x2="610" y2="368.35" class="m-path arrow-line" marker-end="url(#m5ea3c1__mk-arrow)"/>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a0" data-role="annotation">
+      <text x="202" y="26" class="m-label t-label annotation-text" text-anchor="start">(1) HTTP GET / POST + Upgrade</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a1" data-role="annotation">
+      <text x="202" y="92" class="m-label t-label annotation-text" text-anchor="start">(2) 101 Switching Protocols</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a2" data-role="annotation">
+      <text x="397.5" y="202" class="m-label t-label annotation-text" text-anchor="start">(3) Proxied Streaming</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a3" data-role="annotation">
+      <text x="635.5" y="202" class="m-label t-label annotation-text" text-anchor="start">(4) 101 Switching</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a4" data-role="annotation">
+      <text x="431.5" y="224" class="m-label t-label annotation-text" text-anchor="start">Request (mTLS)</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a5" data-role="annotation">
+      <text x="669.5" y="224" class="m-label t-label annotation-text" text-anchor="start">Protocols</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a6" data-role="annotation">
+      <text x="397.5" y="422" class="m-label t-label annotation-text" text-anchor="start">(5) CRI ExecSync/Exec</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a7" data-role="annotation">
+      <text x="635.5" y="422" class="m-label t-label annotation-text" text-anchor="start">(6) Streaming</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a8" data-role="annotation">
+      <text x="431.5" y="444" class="m-label t-label annotation-text" text-anchor="start">(gRPC over Socket)</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a9" data-role="annotation">
+      <text x="669.5" y="444" class="m-label t-label annotation-text" text-anchor="start">URL / Tunnel</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a10" data-role="annotation">
+      <text x="142.5" y="532" class="m-label t-label annotation-text" text-anchor="start">(7) Bi-directional Stdin/Stdout/Stderr</text>
+    </g>
+    <g class="m-node m-note" id="m5ea3c1__note__a11" data-role="annotation">
+      <text x="142.5" y="576" class="m-label t-label annotation-text" text-anchor="start">(Multiplexed Frames over TLS Tunnel)</text>
+    </g>
+  </g>
+</svg>

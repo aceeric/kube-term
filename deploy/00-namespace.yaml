@@ -4,9 +4,5 @@ metadata:
   name: kube-term
   labels:
     app.kubernetes.io/name: kube-term
-    # Terminal users install charts into this namespace in increment 1, and
-    # many charts (e.g. `helm create`'s nginx) run as root, so enforce only
-    # "baseline". The terminal pod itself meets "restricted"; the warn label
-    # makes kubectl print a warning for anything that does not.
-    pod-security.kubernetes.io/enforce: baseline
-    pod-security.kubernetes.io/warn: restricted
+    # Only the terminal pod runs here; users work in their app namespaces.
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,5 +1,6 @@
-# ClusterIP only. Increment 1 reaches it with `kubectl port-forward`;
-# a Gateway API HTTPRoute will point at this Service in a later increment.
+# ClusterIP only: reached through the Gateway (components/dtk-gateway) or
+# `kubectl port-forward svc/kube-term 8080:8080`. Targets the front container;
+# ttyd itself is never exposed outside the pod.
 apiVersion: v1
 kind: Service
 metadata:
@@ -13,5 +14,5 @@ spec:
     app.kubernetes.io/name: kube-term
   ports:
     - name: http
-      port: 7681
+      port: 8080
       targetPort: http

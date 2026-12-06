@@ -1,6 +1,42 @@
 # Sourced by every `bash --login` that ttyd starts (via /etc/profile).
 [ -n "${BASH_VERSION:-}" ] || return 0
 
+_kt_sa=/var/run/secrets/kubernetes.io/serviceaccount
+
+# kubeconfig: the pod's ServiceAccount, with a default namespace of the first
+# app namespace. A kubeconfig file (rather than kubectl's in-cluster fallback)
+# is what lets `kns` switch namespaces. tokenFile is re-read on every request,
+# so the kubelet's token rotation keeps working. $HOME is shared by all
+# sessions, so it's written once (atomically) and then reused.
+export KUBECONFIG="${HOME}/.kube/config"
+if [ -r "${_kt_sa}/token" ] && [ ! -s "$KUBECONFIG" ]; then
+  mkdir -p "${HOME}/.kube"
+  _kt_tmp=$(mktemp "${HOME}/.kube/config.XXXXXX")
+  cat > "$_kt_tmp" <<EOF
+apiVersion: v1
+kind: Config
+clusters:
+  - name: in-cluster
+    cluster:
+      server: https://kubernetes.default.svc
+      certificate-authority: ${_kt_sa}/ca.crt
+users:
+  - name: kube-term
+    user:
+      tokenFile: ${_kt_sa}/token
+contexts:
+  - name: kube-term
+    context:
+      cluster: in-cluster
+      user: kube-term
+      namespace: ${KUBE_TERM_DEFAULT_NAMESPACE:-default}
+current-context: kube-term
+EOF
+  chmod 600 "$_kt_tmp"
+  mv -f "$_kt_tmp" "$KUBECONFIG"
+  unset _kt_tmp
+fi
+
 # Tab completion. kubectl's and helm's completion scripts need bash-completion.
 if ! declare -F _init_completion >/dev/null && [ -r /usr/share/bash-completion/bash_completion ]; then
   . /usr/share/bash-completion/bash_completion
@@ -10,15 +46,27 @@ source <(helm completion bash)
 alias k=kubectl
 complete -o default -F __start_kubectl k
 
-# Show the namespace kubectl defaults to (the pod's own, via in-cluster config).
-_sa_dir=/var/run/secrets/kubernetes.io/serviceaccount
-_ns=$(cat "$_sa_dir/namespace" 2>/dev/null || echo "no-cluster")
-PS1="\[\e[36m\]k8s\[\e[0m\]:${_ns} \w \$ "
+# kns <namespace>: change the default namespace for kubectl and helm.
+kns() {
+  if [ -z "${1:-}" ]; then
+    kubectl config view --minify -o jsonpath='{..namespace}'; echo
+  else
+    kubectl config set-context --current --namespace "$1" >/dev/null && echo "default namespace: $1"
+  fi
+}
 
-if [ -r "$_sa_dir/token" ]; then
-  echo "kubectl and helm act as this pod's ServiceAccount (namespace: ${_ns})."
-  echo "Try: kubectl auth whoami"
+# Prompt shows the current default namespace.
+_kt_ns() { kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null; }
+PS1='\[\e[36m\]k8s\[\e[0m\]:$(_kt_ns) \w \$ '
+
+if [ -r "${_kt_sa}/token" ]; then
+  cat <<EOF
+kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term users)
+  Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
+  Read-only:     everything else (no Secrets; no exec outside your namespaces)
+  Default namespace: $(_kt_ns)   (change with: kns <name>)
+EOF
 else
   echo "No ServiceAccount token mounted: kubectl has no cluster to talk to."
 fi
-unset _sa_dir _ns
+unset _kt_sa

@@ -106,3 +106,15 @@ tasks:
       - |
         PASS=$(kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} -o jsonpath='{.data.credential}' | base64 -d | cut -d: -f2-)
         echo "admin pass = $PASS"
+
+  test-front:
+    desc: Run kube-term-front's tests (needs Go locally; the image build runs them too)
+    dir: front
+    cmds:
+      - go vet ./...
+      - go test ./...
+
+  verify-role:
+    desc: Check the app-dev role's allows and denies by impersonating kube-term (needs an admin kubeconfig)
+    cmds:
+      - bash test/verify-role.sh

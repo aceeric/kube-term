@@ -24,34 +24,108 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: terminal
+        # ---------------------------------------------------------------
+        # front: authenticates users (basic auth here; OIDC with the
+        # oidc-mock component) and proxies them to ttyd. The only port the
+        # Service reaches. Login secrets are given to this container only:
+        # terminal users can't read them.
+        # ---------------------------------------------------------------
+        - name: front
           # Placeholder name: kustomization.yaml (images:) sets the registry
-          # path and tag. IfNotPresent lets a `kind load`ed image be used
-          # before anything is pushed.
+          # path and tag.
+          # Always, for now: every build reuses the :latest tag, so a restart
+          # must re-resolve it to pick up the new image. This needs the
+          # registry (on desktop-kubernetes: ociregistry, fed by
+          # `task image-export`) to serve the image. Switch back to
+          # IfNotPresent once images carry version tags.
           image: kube-term
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
+          command: ["/usr/local/bin/kube-term-front"]
           ports:
             - name: http
-              containerPort: 7681
+              containerPort: 8080
           env:
-            - name: TTYD_CREDENTIAL
+            # basic or oidc. components/oidc-mock switches this to oidc and
+            # adds the OIDC_* settings.
+            - name: KUBE_TERM_AUTH
+              value: basic
+            - name: KUBE_TERM_BASIC_CREDENTIAL
               valueFrom:
                 secretKeyRef:
                   name: kube-term-auth
                   key: credential
+                  # Only needed in basic mode (`task admin-creds` creates it).
+                  optional: true
+            # URL prefix; must match the HTTPRoute's path and TTYD_BASE_PATH.
+            - name: KUBE_TERM_BASE_PATH
+              value: /terminal
+            - name: KUBE_TERM_UPSTREAM
+              value: http://127.0.0.1:7681
+            - name: KUBE_TERM_SESSION_MAX
+              value: 8h
+          securityContext:
+            # A different UID from the terminal container's users.
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+
+        # ---------------------------------------------------------------
+        # terminal: ttyd + bash + kubectl + helm. ttyd listens on the pod's
+        # loopback interface only and trusts the user header the front sets.
+        # ---------------------------------------------------------------
+        - name: terminal
+          image: kube-term
+          imagePullPolicy: Always
+          env:
+            - name: TTYD_BASE_PATH
+              value: /terminal
+            # Used by the shell helpers (appns, banner, default namespace).
+            # Keep in sync with 10-rbac.yaml and 40-admission-policy.yaml.
+            - name: KUBE_TERM_NAMESPACES
+              value: "appdev1 appdev2"
+            - name: KUBE_TERM_DEFAULT_NAMESPACE
+              value: appdev1
+            - name: KUBE_TERM_SERVICEACCOUNT
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.serviceAccountName
+            - name: KUBE_TERM_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
-          # TCP probes: an HTTP probe would get 401 because of basic auth.
+          # ttyd is bound to loopback, which kubelet probes can't reach, so
+          # probe from inside the container.
           readinessProbe:
-            tcpSocket:
-              port: http
+            exec:
+              command: ["bash", "-c", "</dev/tcp/127.0.0.1/7681"]
             periodSeconds: 10
           livenessProbe:
-            tcpSocket:
-              port: http
+            exec:
+              command: ["bash", "-c", "</dev/tcp/127.0.0.1/7681"]
             initialDelaySeconds: 10
             periodSeconds: 20
           resources:

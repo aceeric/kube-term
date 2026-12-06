@@ -4,14 +4,26 @@ kind: Kustomization
 # Usage:
 #   kubectl kustomize deploy | kubectl apply -f -
 #
-# The auth Secret is not part of this directory: it holds a random password,
-# so it is created with a command (see README) rather than committed here.
+# Login: OIDC against desktop-kubernetes' mock-oauth2-server (components/
+# oidc-mock). Without that component the front uses basic auth, with the
+# password from Secret kube-term-auth, created by `task admin-creds` rather
+# than kept here.
 
 resources:
   - 00-namespace.yaml
   - 10-rbac.yaml
   - 20-deployment.yaml
   - 30-service.yaml
+  - 40-admission-policy.yaml
+
+components:
+  # HTTPRoute on desktop-kubernetes' default Gateway (http://<gateway>/terminal/).
+  # Comment out on clusters without that Gateway.
+  - components/dtk-gateway
+  # OIDC login via the mock-oauth2-server add-on. Comment out for basic auth.
+  - components/oidc-mock
+  # Uncomment on EKS (VPC CNI with network policy enforcement):
+  # - components/eks-no-imds
 
 # The Deployment refers to the image as plain "kube-term"; this sets the real
 # repository and tag in one place. Must match IMAGE in ../Taskfile.yml.

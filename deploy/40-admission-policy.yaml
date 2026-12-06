@@ -1,0 +1,125 @@
+# Constraints on the app-dev role, and ONLY on it: each policy's
+# matchConditions limits it to requests made by kube-term's ServiceAccount.
+# Nothing else in the cluster (controllers, DevOps, Argo, add-ons) is ever
+# evaluated by these policies.
+#
+# One policy per kind: the API server type-checks every expression against the
+# schema of every kind a policy matches, so mixing kinds produces "undefined
+# field" warnings. With one kind each, the checks are clean.
+#
+# All three names start with "kube-term-app-dev"; test/verify-role.sh relies
+# on that prefix to tell a policy denial from an RBAC denial.
+#
+# Requires Kubernetes 1.30+ (ValidatingAdmissionPolicy v1).
+
+# 1. Namespaces: only appdev1/appdev2, and only with Pod Security enforcing
+#    baseline or restricted. That stops privileged or host-mounting pods,
+#    which could reach the node's credentials. app-dev has no update on
+#    namespaces, so it can't change the label afterwards.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kube-term-app-dev-namespaces
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["namespaces"]
+  matchConditions:
+    - name: is-kube-term
+      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+  variables:
+    # Keep in sync with 10-rbac.yaml and 20-deployment.yaml.
+    - name: allowedNamespaces
+      expression: "['appdev1', 'appdev2']"
+    - name: psaEnforce
+      expression: "'pod-security.kubernetes.io/enforce'"
+  validations:
+    - expression: "object.metadata.name in variables.allowedNamespaces"
+      message: "app-dev may only create the namespaces appdev1 and appdev2."
+      reason: Forbidden
+    - expression: >-
+        has(object.metadata.labels) &&
+        variables.psaEnforce in object.metadata.labels &&
+        object.metadata.labels[variables.psaEnforce] in ['baseline', 'restricted']
+      message: >-
+        Namespaces created by app-dev must carry the label
+        pod-security.kubernetes.io/enforce=baseline (or restricted).
+        Use `appns create <name>`.
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kube-term-app-dev-namespaces
+spec:
+  policyName: kube-term-app-dev-namespaces
+  validationActions: [Deny]
+---
+# 2. RoleBindings only inside the app namespaces. This is what keeps the
+#    "bind cluster-admin" right in 10-rbac.yaml from reaching other
+#    namespaces. Load-bearing: see README.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kube-term-app-dev-rolebindings
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["rolebindings"]
+  matchConditions:
+    - name: is-kube-term
+      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+  variables:
+    # Keep in sync with 10-rbac.yaml and 20-deployment.yaml.
+    - name: allowedNamespaces
+      expression: "['appdev1', 'appdev2']"
+  validations:
+    - expression: "request.namespace in variables.allowedNamespaces"
+      message: "app-dev may only create RoleBindings in appdev1 and appdev2."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kube-term-app-dev-rolebindings
+spec:
+  policyName: kube-term-app-dev-rolebindings
+  validationActions: [Deny]
+---
+# 3. Services: no externalIPs (CVE-2020-8554: lets a Service intercept
+#    traffic to arbitrary IP addresses from anywhere in the cluster).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: kube-term-app-dev-services
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+  matchConditions:
+    - name: is-kube-term
+      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+  validations:
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "app-dev may not set spec.externalIPs on Services."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: kube-term-app-dev-services
+spec:
+  policyName: kube-term-app-dev-services
+  validationActions: [Deny]

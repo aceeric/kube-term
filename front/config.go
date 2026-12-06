@@ -1,0 +1,121 @@
+package main
+
+import (
+	"fmt"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+// Config is read from environment variables. See README.md for the full list.
+type Config struct {
+	ListenAddr string        // KUBE_TERM_LISTEN, default ":8080"
+	Upstream   *url.URL      // KUBE_TERM_UPSTREAM, default "http://127.0.0.1:7681" (ttyd)
+	BasePath   string        // KUBE_TERM_BASE_PATH, default "/terminal"
+	UserHeader string        // KUBE_TERM_USER_HEADER, default "X-Kube-Term-User" (ttyd --auth-header)
+	AuthMode   string        // KUBE_TERM_AUTH: "oidc" or "basic"
+	SessionMax time.Duration // KUBE_TERM_SESSION_MAX, default 8h
+	// CookieSecure marks cookies Secure (HTTPS only). KUBE_TERM_COOKIE_SECURE;
+	// default true when OIDC_REDIRECT_URL is https.
+	CookieSecure bool
+
+	// basic mode
+	BasicCredential string // KUBE_TERM_BASIC_CREDENTIAL, "user:password"
+
+	// oidc mode
+	Issuer        string   // OIDC_ISSUER_URL, exact issuer (no trailing slash added or removed)
+	ClientID      string   // OIDC_CLIENT_ID
+	ClientSecret  string   // OIDC_CLIENT_SECRET (empty = public client)
+	RedirectURL   string   // OIDC_REDIRECT_URL, must end in <base path>/oauth2/callback
+	Scopes        []string // OIDC_SCOPES, default "openid profile"
+	UsernameClaim string   // OIDC_USERNAME_CLAIM, default "preferred_username" (falls back to "sub")
+	GroupsClaim   string   // OIDC_GROUPS_CLAIM, default "groups"
+	RequiredGroup string   // OIDC_REQUIRED_GROUP: users must be in this group
+}
+
+// LoadConfig reads and validates the configuration from the environment.
+func LoadConfig() (*Config, error) {
+	return loadConfig(os.LookupEnv)
+}
+
+func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
+	get := func(name, def string) string {
+		if v, ok := lookup(name); ok && v != "" {
+			return v
+		}
+		return def
+	}
+	c := &Config{
+		ListenAddr:      get("KUBE_TERM_LISTEN", ":8080"),
+		BasePath:        strings.TrimRight(get("KUBE_TERM_BASE_PATH", "/terminal"), "/"),
+		UserHeader:      get("KUBE_TERM_USER_HEADER", "X-Kube-Term-User"),
+		AuthMode:        get("KUBE_TERM_AUTH", "oidc"),
+		BasicCredential: get("KUBE_TERM_BASIC_CREDENTIAL", ""),
+		Issuer:          get("OIDC_ISSUER_URL", ""),
+		ClientID:        get("OIDC_CLIENT_ID", ""),
+		ClientSecret:    get("OIDC_CLIENT_SECRET", ""),
+		RedirectURL:     get("OIDC_REDIRECT_URL", ""),
+		Scopes:          strings.Fields(get("OIDC_SCOPES", "openid profile")),
+		UsernameClaim:   get("OIDC_USERNAME_CLAIM", "preferred_username"),
+		GroupsClaim:     get("OIDC_GROUPS_CLAIM", "groups"),
+		RequiredGroup:   get("OIDC_REQUIRED_GROUP", ""),
+	}
+	if !strings.HasPrefix(c.BasePath, "/") {
+		return nil, fmt.Errorf("KUBE_TERM_BASE_PATH must start with /: %q", c.BasePath)
+	}
+	up, err := url.Parse(get("KUBE_TERM_UPSTREAM", "http://127.0.0.1:7681"))
+	if err != nil || up.Host == "" {
+		return nil, fmt.Errorf("KUBE_TERM_UPSTREAM is not a URL: %v", err)
+	}
+	c.Upstream = up
+	if c.SessionMax, err = time.ParseDuration(get("KUBE_TERM_SESSION_MAX", "8h")); err != nil || c.SessionMax <= 0 {
+		return nil, fmt.Errorf("KUBE_TERM_SESSION_MAX must be a positive duration like 8h: %v", err)
+	}
+
+	switch c.AuthMode {
+	case "basic":
+		if !strings.Contains(c.BasicCredential, ":") {
+			return nil, fmt.Errorf("basic mode needs KUBE_TERM_BASIC_CREDENTIAL=user:password")
+		}
+	case "oidc":
+		for name, v := range map[string]string{
+			"OIDC_ISSUER_URL": c.Issuer, "OIDC_CLIENT_ID": c.ClientID,
+			"OIDC_REDIRECT_URL": c.RedirectURL, "OIDC_REQUIRED_GROUP": c.RequiredGroup,
+		} {
+			if v == "" {
+				return nil, fmt.Errorf("oidc mode needs %s", name)
+			}
+		}
+		ru, err := url.Parse(c.RedirectURL)
+		if err != nil || ru.Host == "" || (ru.Scheme != "http" && ru.Scheme != "https") {
+			return nil, fmt.Errorf("OIDC_REDIRECT_URL is not an http(s) URL: %q", c.RedirectURL)
+		}
+		if ru.Path != c.CallbackPath() {
+			return nil, fmt.Errorf("OIDC_REDIRECT_URL path must be %s, got %s", c.CallbackPath(), ru.Path)
+		}
+		if !containsString(c.Scopes, "openid") {
+			c.Scopes = append([]string{"openid"}, c.Scopes...)
+		}
+		c.CookieSecure = ru.Scheme == "https"
+	default:
+		return nil, fmt.Errorf("KUBE_TERM_AUTH must be oidc or basic, got %q", c.AuthMode)
+	}
+	if v, ok := lookup("KUBE_TERM_COOKIE_SECURE"); ok && v != "" {
+		c.CookieSecure = v == "true"
+	}
+	return c, nil
+}
+
+func (c *Config) LoginPath() string    { return c.BasePath + "/oauth2/login" }
+func (c *Config) CallbackPath() string { return c.BasePath + "/oauth2/callback" }
+func (c *Config) LogoutPath() string   { return c.BasePath + "/oauth2/logout" }
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}

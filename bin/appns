@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# appns: create or delete one of the namespaces the app-dev role may own.
+#
+#   appns create appdev1   namespace (with Pod Security labels) + a RoleBinding
+#                          that gives kube-term full control inside it
+#   appns delete appdev1   deletes the namespace and everything in it
+#   appns list             shows the app namespaces and whether they exist
+#
+# Without the RoleBinding, a new namespace is read-only to app-dev, so always
+# create namespaces with this helper (or apply the same two objects yourself).
+set -euo pipefail
+
+allowed=" ${KUBE_TERM_NAMESPACES:-} "
+sa_name=${KUBE_TERM_SERVICEACCOUNT:-kube-term}
+sa_ns=${KUBE_TERM_POD_NAMESPACE:-kube-term}
+binding=kube-term-full-control
+
+usage() {
+  echo "usage: appns create|delete <namespace>   |   appns list" >&2
+  echo "app namespaces:${allowed% }" >&2
+  exit 2
+}
+
+require_allowed() {
+  if [[ $allowed != *" $1 "* ]]; then
+    echo "appns: '$1' is not an app namespace. Allowed:${allowed% }" >&2
+    exit 1
+  fi
+}
+
+create() {
+  local ns=$1
+  if kubectl get namespace "$ns" >/dev/null 2>&1; then
+    echo "namespace/$ns already exists"
+  else
+    kubectl create -f - <<EOF
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${ns}
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+EOF
+  fi
+
+  if kubectl -n "$ns" get rolebinding "$binding" >/dev/null 2>&1; then
+    echo "rolebinding/$binding already exists in $ns"
+  else
+    # A RoleBinding to cluster-admin grants full control of THIS namespace only.
+    kubectl create -f - <<EOF
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ${binding}
+  namespace: ${ns}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: ${sa_name}
+    namespace: ${sa_ns}
+EOF
+  fi
+}
+
+delete() {
+  local ns=$1
+  kubectl delete namespace "$ns"
+}
+
+list() {
+  local ns
+  for ns in $allowed; do
+    if kubectl get namespace "$ns" >/dev/null 2>&1; then
+      echo "$ns  exists"
+    else
+      echo "$ns  (not created)"
+    fi
+  done
+}
+
+case "${1:-}" in
+  create) [[ $# -eq 2 ]] || usage; require_allowed "$2"; create "$2" ;;
+  delete) [[ $# -eq 2 ]] || usage; require_allowed "$2"; delete "$2" ;;
+  list)   list ;;
+  *)      usage ;;
+esac
