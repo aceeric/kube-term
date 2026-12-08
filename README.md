@@ -175,6 +175,44 @@ At `debug` the front adds:
 Never logged at any level: the authorization code, `state`, `nonce`, tokens,
 cookies and the client secret.
 
+## Terminal appearance
+
+`deploy/base/terminal-options.conf` sets the browser terminal's fonts and
+colors: one ttyd client option per line, `key=value`, which ttyd passes to
+xterm.js. The default is black text on a white background, with ttyd's other
+defaults kept. The allowed keys are `fontSize`, `fontFamily`, `theme`,
+`fontWeight`, `fontWeightBold`, `lineHeight`, `letterSpacing`, `cursorStyle`,
+`cursorBlink`, `scrollback`, `disableLeaveAlert` and `rendererType`; the file
+documents each one.
+
+- **How it gets to ttyd.** Kustomize turns the file into a ConfigMap
+  (`kube-term-terminal-options-<hash>`) mounted in the terminal container;
+  `entrypoint.sh` turns each line into `--client-option key=value`.
+- **Changing it.** Edit the file and `task kustomize-deploy`. The ConfigMap's
+  name changes with its content, which rolls the Deployment (and ends open
+  sessions). `kubectl apply` leaves the previous ConfigMaps behind; they're
+  harmless, or delete them by name. No image rebuild needed.
+- **Mistakes stop the terminal container** with a message in its log
+  (`kubectl -n kube-term logs deploy/kube-term -c terminal`): an unknown key
+  (e.g. `fontsize`), a line without a value, an `=` inside a value (ttyd would
+  cut it off), or a `theme` that isn't a one-line JSON object.
+- **Value types.** ttyd reads a value as JSON when it can (numbers,
+  `true`/`false`, the `theme` object), otherwise as a string. A string that
+  starts like a number needs JSON quotes: `fontFamily="0xProto,monospace"`.
+- **Fonts** must be installed on each user's machine: the browser draws the
+  text.
+- **The theme** sets the cursor, the selection color (xterm's default is
+  invisible on white) and all 16 ANSI colors, because ttyd's palette is meant
+  for a dark background. Every text color has at least 4.5:1 contrast on white.
+- **Per user**, URL query parameters override the file for that browser, e.g.
+  `https://dtk.io/terminal/?fontSize=18` or
+  `?theme={"background":"#000000","foreground":"#ffffff"}`. Logging in drops
+  the query string, so such a bookmark takes effect once you have a session.
+
+In the Helm chart, the same settings will be a `terminal.clientOptions` map
+in values.yaml, rendered into this file, with a values schema doing the checks
+`entrypoint.sh` does now.
+
 ## Layout
 
 ```
@@ -197,6 +235,7 @@ deploy/                         kustomize
     20-deployment.yaml
     30-service.yaml
     40-admission-policy.yaml    constraints on the app-dev role only
+    terminal-options.conf       the terminal's fonts and colors (ConfigMap via configMapGenerator)
   overlays/<auth>-<tls>/        what you deploy: the base plus components (see "Deploy")
   components/dtk-gateway-http/  HTTPRoute on desktop-kubernetes' Gateway, listener http (tls: none)
   components/dtk-gateway-https/ HTTPRoute on listener https, plus http→https redirect (tls: 1way, mtls)
@@ -269,6 +308,13 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the terminal appearance version
+
+- Rebuild the image (`entrypoint.sh` reads the options file), then
+  `task kustomize-deploy AUTH=<auth> TLS=<tls>`.
+- The terminal turns black on white. To keep ttyd's dark look, empty
+  `deploy/base/terminal-options.conf` (or delete its `theme` line).
 
 ### Upgrading to the TLS modes version
 
@@ -506,6 +552,28 @@ shows the current one. The earlier jailbreak script now fails at its first line
 (`create ns jailbreak`).
 
 ## What was tested before delivery
+
+**Terminal appearance:**
+
+- `entrypoint.sh` against a stub `ttyd` that prints its arguments: the
+  default file becomes one `--client-option` per line, with the value intact
+  (spaces, commas, the theme JSON); comments, blank lines, CRLF line endings
+  and a missing final newline are handled; a missing file gives ttyd's
+  defaults. Refused, each with its line number: an unknown key, a misspelled
+  key, a line without `=` or without a value, `=` inside a value, a theme that
+  isn't a JSON object.
+- How ttyd will read each default value, with the same json-c function ttyd
+  uses (`json_tokener_parse`): numbers and booleans as JSON, font and style
+  names as strings, the theme as an object; a font name starting with a digit
+  is misread unless quoted, hence the note in the file.
+- The theme's colors: each text color's contrast on white computed (WCAG),
+  all at least 4.5:1.
+- The overlays, emulated as before plus the ConfigMap generator: one
+  ConfigMap in `kube-term`, its hashed name referenced by the Deployment's
+  volume, mounted where `entrypoint.sh` reads it; validated against the
+  Kubernetes 1.34 schema.
+
+Not yet run: in a browser.
 
 **Debug logging:**
 

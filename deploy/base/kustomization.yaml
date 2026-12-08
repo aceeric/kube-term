@@ -22,6 +22,18 @@ resources:
   - 30-service.yaml
   - 40-admission-policy.yaml
 
+# The terminal's appearance (fonts, colors): terminal-options.conf, mounted
+# into the terminal container. The generated name carries a hash of the
+# content, so a change rolls the Deployment.
+configMapGenerator:
+  - name: kube-term-terminal-options
+    namespace: kube-term
+    options:
+      labels:
+        app.kubernetes.io/name: kube-term
+    files:
+      - client-options=terminal-options.conf
+
 # Overlays live in ../overlays, not below this directory: kustomize refuses a
 # base whose directory contains the overlay using it.
 #

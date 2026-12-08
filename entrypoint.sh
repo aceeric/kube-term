@@ -9,6 +9,41 @@
 # copy of that header a client sends.
 set -euo pipefail
 
+# TTYD_CLIENT_OPTIONS_FILE: the terminal's appearance, one ttyd client option
+# per line, "key=value" (blank lines and lines starting with # are ignored).
+# Each becomes `--client-option key=value`; ttyd sends them to the browser,
+# where they configure xterm.js. ttyd reads a value as JSON when it can
+# (numbers, true/false, {...} for theme), otherwise as a string. Mounted from
+# ConfigMap kube-term-terminal-options (deploy/base/terminal-options.conf).
+# A missing file means ttyd's defaults.
+#
+# Only these keys are accepted, so a typo stops the container instead of
+# being ignored by the browser:
+allowed=" fontSize fontFamily theme fontWeight fontWeightBold lineHeight letterSpacing
+          cursorStyle cursorBlink scrollback disableLeaveAlert rendererType "
+options_file=${TTYD_CLIENT_OPTIONS_FILE:-/etc/kube-term/terminal/client-options}
+
+client_options=(--client-option titleFixed=kube-term)
+if [[ -f $options_file ]]; then
+  n=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    n=$((n + 1))
+    line=${line%$'\r'}
+    [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+    key=${line%%=*}
+    value=${line#*=}
+    fail() { echo "kube-term: $options_file line $n: $1" >&2; exit 1; }
+    [[ $line == *=* && -n $key && -n $value ]] || fail "expected key=value, got '$line'"
+    [[ $allowed == *[[:space:]]$key[[:space:]]* ]] || fail "unknown option '$key' (allowed:$(tr -s ' \n' ' ' <<<"$allowed"))"
+    # ttyd splits at '=' and drops everything after a second one.
+    [[ $value != *=* ]] || fail "'$key': the value can't contain '='"
+    if [[ $key == theme && ! $value =~ ^\{.*\}$ ]]; then
+      fail "'theme' must be a JSON object on one line: {\"background\":\"#ffffff\",...}"
+    fi
+    client_options+=(--client-option "$key=$value")
+  done <"$options_file"
+fi
+
 # TTYD_BASE_PATH: the URL prefix ttyd serves under, e.g. /terminal (the
 # HTTPRoute's path). Empty means serve at /.
 exec ttyd \
@@ -18,5 +53,5 @@ exec ttyd \
   ${TTYD_BASE_PATH:+--base-path "$TTYD_BASE_PATH"} \
   --writable \
   --check-origin \
-  --client-option titleFixed=kube-term \
+  "${client_options[@]}" \
   bash --login

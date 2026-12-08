@@ -142,6 +142,10 @@ spec:
               mountPath: /home/terminal
             - name: tmp
               mountPath: /tmp
+            # Fonts and colors, read by entrypoint.sh at startup.
+            - name: terminal-options
+              mountPath: /etc/kube-term/terminal
+              readOnly: true
       volumes:
         - name: home
           emptyDir:
@@ -149,3 +153,9 @@ spec:
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi
+        # From deploy/base/terminal-options.conf (configMapGenerator in
+        # kustomization.yaml, which also appends the content hash to the name
+        # used here).
+        - name: terminal-options
+          configMap:
+            name: kube-term-terminal-options
