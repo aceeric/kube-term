@@ -1,0 +1,10 @@
+# kube-term with OIDC via the mock-oauth2-server add-on,
+# behind the istio add-on's Gateway with tls: mtls.
+#   kubectl kustomize deploy/overlays/oidc-mtls | kubectl apply -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+components:
+  - ../../components/dtk-gateway-https
+  - ../../components/oidc-mock-https

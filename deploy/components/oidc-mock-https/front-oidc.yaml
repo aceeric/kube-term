@@ -1,0 +1,56 @@
+# Strategic merge patch: env entries are merged by name, so KUBE_TERM_AUTH
+# replaces the base Deployment's "basic"; volumes and volumeMounts are added.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-term
+  namespace: kube-term
+spec:
+  template:
+    spec:
+      containers:
+        - name: front
+          env:
+            - name: KUBE_TERM_AUTH
+              value: oidc
+            # Must be identical to the issuer the IdP reports. Pods resolve
+            # dtk.io through the CoreDNS rewrite set up with the istio add-on,
+            # and reach the IdP through the gateway's port 8443, which never
+            # asks for a client certificate.
+            - name: OIDC_ISSUER_URL
+              value: https://dtk.io:8443/mock-oauth2-server/kube-term
+            # The gateway's certificate comes from the istio add-on's private
+            # CA; trust it (in addition to the system CAs) for issuer calls.
+            - name: OIDC_CA_FILE
+              value: /etc/kube-term/ca/ca.crt
+            - name: OIDC_CLIENT_ID
+              value: kube-term
+            # mock-oauth2-server doesn't check client secrets; a real IdP does.
+            - name: OIDC_CLIENT_SECRET
+              value: mock-oauth2-server-does-not-check-this
+            # Where the IdP sends the browser back: <gateway URL><base path>/oauth2/callback.
+            # https here also makes the front's cookies Secure.
+            - name: OIDC_REDIRECT_URL
+              value: https://dtk.io/terminal/oauth2/callback
+            - name: OIDC_SCOPES
+              value: openid profile
+            # Keycloak puts the readable username in preferred_username (its
+            # sub is a UUID). Falls back to sub when the claim is absent.
+            - name: OIDC_USERNAME_CLAIM
+              value: preferred_username
+            - name: OIDC_GROUPS_CLAIM
+              value: groups
+            # Only members of this group may open a terminal. A leading "/"
+            # (Keycloak's full group path) is ignored when comparing.
+            - name: OIDC_REQUIRED_GROUP
+              value: kube-term-app-dev
+          volumeMounts:
+            - name: issuer-ca
+              mountPath: /etc/kube-term/ca
+              readOnly: true
+      volumes:
+        # Copied from kube-public/dtk-ca (istio add-on) by `task trust-ca`.
+        # Not optional: the pod waits in ContainerCreating until it exists.
+        - name: issuer-ca
+          configMap:
+            name: kube-term-ca

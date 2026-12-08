@@ -1,0 +1,8 @@
+# OIDC login against desktop-kubernetes' mock-oauth2-server add-on, for the
+# istio add-on's tls: none: everything over plain HTTP, issuer
+# http://dtk.io/mock-oauth2-server/kube-term. For testing only: the code,
+# tokens and session cookie cross the network unencrypted.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: front-oidc.yaml

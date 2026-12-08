@@ -28,7 +28,7 @@ browser ──https://dtk.io/terminal/──▶ Gateway: TLS ends here, HTTPRout
 | **Read** | Everything in every namespace, **except Secrets**, plus cluster-scoped objects (nodes, CRDs, storage classes, …). No exec, attach, port-forward or proxy outside `appdev1`/`appdev2`. |
 | **Nothing else** | No cluster-scoped writes: no CRDs, ClusterRoles, webhooks, other namespaces. DevOps installs and runs anything cluster-level (cert-manager, metrics-server, …) with its own kubectl. |
 
-How it's built (`deploy/10-rbac.yaml`):
+How it's built (`deploy/base/10-rbac.yaml`):
 
 - **Read** is the built-in `view` ClusterRole, bound cluster-wide, plus
   `kube-term-cluster-read`, which lists cluster-scoped kinds **by name**.
@@ -41,7 +41,7 @@ How it's built (`deploy/10-rbac.yaml`):
 - **Creating the namespaces.** RBAC can't say "may create only these names", and
   a namespace's RoleBindings disappear when it's deleted. So app-dev may create
   namespaces and RoleBindings, and may bind `cluster-admin`, and a
-  set of ValidatingAdmissionPolicies (`deploy/40-admission-policy.yaml`, one
+  set of ValidatingAdmissionPolicies (`deploy/base/40-admission-policy.yaml`, one
   per kind) limits those to
   `appdev1`/`appdev2`. Namespaces must also carry
   `pod-security.kubernetes.io/enforce: baseline` (or `restricted`), which blocks
@@ -58,8 +58,8 @@ modify admission policies, but anyone with cluster-admin can, so alert on
 changes to it (audit log) and run `task verify-role` after cluster changes.
 
 The two namespace names are hard-coded in three places; keep them in sync:
-`deploy/10-rbac.yaml`, `deploy/40-admission-policy.yaml`,
-`deploy/20-deployment.yaml` (`KUBE_TERM_NAMESPACES`).
+`deploy/base/10-rbac.yaml`, `deploy/base/40-admission-policy.yaml`,
+`deploy/base/20-deployment.yaml` (`KUBE_TERM_NAMESPACES`).
 
 ### Prerequisites (DevOps, outside this repo)
 
@@ -67,7 +67,7 @@ The two namespace names are hard-coded in three places; keep them in sync:
 - **IMDSv2 with a hop limit of 1 on every node.** Otherwise any pod, the
   terminal included, can get the node's IAM credentials and act as the node.
   On EKS with the VPC CNI and network policy enforcement, also enable the
-  optional `components/eks-no-imds` in `deploy/kustomization.yaml`, which blocks
+  optional `components/eks-no-imds` in your overlay, which blocks
   the metadata address for the kube-term pod. Leave it off on Cilium with
   default settings: there, `ipBlock` doesn't match pod or node addresses, so
   the policy blocks DNS and a node-hosted API server.
@@ -88,7 +88,7 @@ a request only if it carries the `X-Kube-Term-User` header (ttyd
 removes any copy a client sends. Login secrets are given to the front container
 only; terminal users can't read them.
 
-**OIDC** (default, via `deploy/components/oidc-mock`): the authorization code
+**OIDC** (the `oidc-*` overlays, via `deploy/components/oidc-mock-http` or `-https`): the authorization code
 flow with PKCE, `state` and `nonce`. The front verifies the ID token itself:
 signature (RS256/384/512 or ES256/384 from the issuer's JWKS; `none` and HMAC
 are refused), `iss`, `aud`/`azp`, `exp`/`iat`/`nbf` and `nonce`. It then
@@ -104,7 +104,7 @@ The front logs who logged in and who opened which terminal, which gives partial
 attribution; per-user impersonation comes with the per-session mode (see "Design
 goal" below).
 
-**Basic auth** (without the `oidc-mock` component): `KUBE_TERM_AUTH=basic`, with
+**Basic auth** (the `basic-*` overlays): `KUBE_TERM_AUTH=basic`, with
 the `user:password` from Secret `kube-term-auth` (`task admin-creds`). Useful
 with port-forward when there's no IdP.
 
@@ -112,7 +112,7 @@ with port-forward when there's no IdP.
 
 | Variable | Default | |
 |---|---|---|
-| `KUBE_TERM_AUTH` | `oidc` (Deployment sets `basic`; `oidc-mock` sets `oidc`) | `oidc` or `basic` |
+| `KUBE_TERM_AUTH` | `oidc` (Deployment sets `basic`; the `oidc-mock-*` components set `oidc`) | `oidc` or `basic` |
 | `KUBE_TERM_BASE_PATH` | `/terminal` | Must match the HTTPRoute path and ttyd's `TTYD_BASE_PATH` |
 | `KUBE_TERM_UPSTREAM` | `http://127.0.0.1:7681` | ttyd |
 | `KUBE_TERM_SESSION_MAX` | `8h` | Session length; terminals close when it ends |
@@ -126,6 +126,7 @@ with port-forward when there's no IdP.
 | `OIDC_USERNAME_CLAIM` | `preferred_username` | Falls back to `sub` |
 | `OIDC_GROUPS_CLAIM` | `groups` | A list or a single string; missing means no groups |
 | `OIDC_REQUIRED_GROUP` | | Required. A leading `/` (Keycloak's full group path) is ignored |
+| `KUBE_TERM_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`; see "Debug logging" |
 | `OIDC_CA_FILE` | | PEM file of extra CAs to trust, on top of the system's, when calling the issuer (a private CA). Read at startup |
 
 Endpoints: `<base>/oauth2/login`, `<base>/oauth2/callback`,
@@ -145,6 +146,35 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
 | `logout` | `user` |
 
+### Debug logging
+
+`KUBE_TERM_LOG_LEVEL` (`debug`, `info`, `warn`, `error`; default `info`) sets
+the front's minimum level. To turn on debug logging on a running deployment:
+
+```sh
+kubectl -n kube-term set env deploy/kube-term -c front KUBE_TERM_LOG_LEVEL=debug
+kubectl -n kube-term logs deploy/kube-term -c front -f
+```
+
+Changing the environment restarts the pod, which ends everyone's sessions (the
+cookie key is per process), and the next `task kustomize-deploy` sets the level
+back to the manifests' default. `set env ... KUBE_TERM_LOG_LEVEL-` removes it.
+
+At `debug` the front adds:
+
+| `event` | What |
+|---|---|
+| `http_request` | Every request when it ends: `method`, `path` (never the query), `status` (101 for terminals), `duration_ms`, `websocket`, `client`. Not `/healthz`. |
+| `no_session` | Why a request had no session: no cookie, invalid cookie (e.g. signed before the front restarted), expired |
+| `login_start` | The redirect to the IdP: authorization endpoint, `client_id`, `redirect_uri`, `scopes` |
+| `oidc_discovery` | The issuer's endpoints, when the discovery document is fetched |
+| `oidc_jwks` | Signing keys fetched: count, and whether it was a refresh for an unknown key |
+| `oidc_token` | The code was exchanged; token endpoint and client authentication method |
+| `oidc_claims` | Before any checks: the ID token's claim names, `iss`, `sub`, `aud`, `azp`, `exp`, and the username and groups claims as received. Shows at once a missing `groups` claim or a wrong audience. |
+
+Never logged at any level: the authorization code, `state`, `nonce`, tokens,
+cookies and the client secret.
+
 ## Layout
 
 ```
@@ -159,15 +189,19 @@ front/                          kube-term-front (Go, standard library only) and 
 entrypoint.sh                   starts ttyd (loopback only, --auth-header)
 bin/appns                       create/delete the app namespaces
 rootfs/etc/profile.d/kube-term.sh   kubeconfig, completion, `k`/`kns`, prompt, banner
-deploy/                         kustomize directory
-  kustomization.yaml            resource list + image name/tag
-  00-namespace.yaml             kube-term namespace (Pod Security: restricted)
-  10-rbac.yaml                  ServiceAccount + the app-dev role
-  20-deployment.yaml
-  30-service.yaml
-  40-admission-policy.yaml      constraints on the app-dev role only
-  components/dtk-gateway/       HTTPRoute on desktop-kubernetes' Gateway (on by default)
-  components/oidc-mock/         OIDC login via the mock-oauth2-server add-on (on by default)
+deploy/                         kustomize
+  base/                         basic auth, no route
+    kustomization.yaml          resource list + image name/tag
+    00-namespace.yaml           kube-term namespace (Pod Security: restricted)
+    10-rbac.yaml                ServiceAccount + the app-dev role
+    20-deployment.yaml
+    30-service.yaml
+    40-admission-policy.yaml    constraints on the app-dev role only
+  overlays/<auth>-<tls>/        what you deploy: the base plus components (see "Deploy")
+  components/dtk-gateway-http/  HTTPRoute on desktop-kubernetes' Gateway, listener http (tls: none)
+  components/dtk-gateway-https/ HTTPRoute on listener https, plus http→https redirect (tls: 1way, mtls)
+  components/oidc-mock-http/    OIDC via the mock-oauth2-server add-on, over http (tls: none)
+  components/oidc-mock-https/   the same over https on port 8443, trusting the gateway CA (tls: 1way, mtls)
   components/eks-no-imds/       optional (EKS): no instance metadata from the terminal
 test/verify-role.sh             checks every expected allow/deny (task verify-role)
 ```
@@ -214,7 +248,7 @@ task image-export                 # save it into /var/lib/ociregistry/preload/ (
 ```
 
 If you change `REGISTRY`, `ORG` or `TAG`, change `images:` in
-`deploy/kustomization.yaml` to match.
+`deploy/base/kustomization.yaml` to match.
 
 ## Development loop
 
@@ -222,7 +256,7 @@ If you change `REGISTRY`, `ORG` or `TAG`, change `images:` in
 task unzip-increment -- kube-term-increment-1.tar.gz   # unpack a new increment over this directory
 task image KUBECTL_VERSION=1.35
 task image-export
-task kustomize-deploy                                   # apply deploy/, then trust-ca
+task kustomize-deploy TLS=1way                          # apply deploy/overlays/oidc-1way (AUTH=oidc default), then trust-ca
 task admin-creds                                        # basic mode only: create the login Secret, print the password
 kubectl -n kube-term rollout restart deploy/kube-term   # pick up a rebuilt :latest image
 task verify-role                                        # check the role (admin kubeconfig)
@@ -235,6 +269,24 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the TLS modes version
+
+- The base moved to `deploy/base/` (without route or login); you deploy an
+  overlay, `deploy/overlays/<auth>-<tls>`. `task kustomize-deploy`
+  takes `AUTH` (`basic`, `oidc`; default `oidc`) and `TLS` (`none`, `1way`,
+  `mtls`; default `none`, like the istio add-on). **Match `TLS` to the istio
+  add-on's `tls` setting.**
+- `unzip-increment` doesn't delete, so remove the moved and replaced files once:
+  `rm -r deploy/kustomization.yaml deploy/[0-9]*.yaml deploy/components/dtk-gateway deploy/components/oidc-mock`.
+- With TLS, the issuer moved to port 8443: `https://dtk.io:8443/mock-oauth2-server/kube-term`.
+  Reinstall the `istio` add-on (new 8443 listener) and the `mock-oauth2-server`
+  add-on (comments only), then `task kustomize-deploy TLS=<mode>`.
+- In the istio add-on, delete `gateway-template.yaml` (replaced by
+  `gateway-class.yaml` and `gateway-<tls>.yaml`) and add `tls: 1way` (or
+  `mtls`) to its `config.yaml` entry: the default is `none`, which removes the
+  https listeners.
+- No image rebuild needed.
 
 ### Upgrading to the TLS version
 
@@ -267,7 +319,7 @@ kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 ### Upgrading from the earlier increment 1
 
 The earlier version bound `edit` in the kube-term namespace. `kubectl apply`
-doesn't delete objects that disappeared from `deploy/`, so remove it once:
+doesn't delete objects that disappeared from the manifests, so remove it once:
 
 ```sh
 kubectl -n kube-term delete rolebinding kube-term-edit --ignore-not-found
@@ -283,14 +335,42 @@ Also delete anything you installed into the kube-term namespace while testing
 
 ## Deploy
 
+Pick the overlay for your login type and the istio add-on's `tls` setting:
+
+| | istio `tls: none` | `tls: 1way` | `tls: mtls` |
+|---|---|---|---|
+| **basic** | `basic-none` | `basic-1way` | `basic-mtls` |
+| **oidc** (mock-oauth2-server) | `oidc-none` | `oidc-1way` | `oidc-mtls` |
+
 ```sh
-task kustomize-deploy             # = kubectl kustomize deploy | kubectl apply -f -
+task kustomize-deploy AUTH=oidc TLS=1way   # = kubectl kustomize deploy/overlays/oidc-1way | kubectl apply -f -
+                                           #   then task trust-ca (oidc with TLS only)
 kubectl -n kube-term rollout status deploy/kube-term
-task verify-role                  # with your admin kubeconfig
+task verify-role                           # with your admin kubeconfig
 ```
 
-With the `oidc-mock` component (the default), log in through
-mock-oauth2-server; see "Test". In basic mode, `task admin-creds` creates Secret
+What each `TLS` value changes in kube-term:
+
+| | `none` | `1way` | `mtls` |
+|---|---|---|---|
+| Route | listener `http` (80) | listener `https` (443), plus a redirect from `http` | same as `1way` |
+| Browser URL | `http://dtk.io/terminal/` | `https://dtk.io/terminal/` | same, and Firefox asks for your client certificate |
+| Issuer (oidc) | `http://dtk.io/mock-oauth2-server/kube-term` | `https://dtk.io:8443/mock-oauth2-server/kube-term` | same as `1way` |
+| CA for the front (oidc) | none | `kube-term-ca` (`task trust-ca`) | same as `1way` |
+| Cookies | not `Secure` | `Secure` | `Secure` |
+
+`mtls` and `1way` are the same for kube-term: the gateway checks the client
+certificate before any request reaches a route, and nothing is passed to
+kube-term about it. The issuer is on port 8443 in both because the gateway
+exempts that port from client certificates: kube-term's front has none, and
+calls the issuer from inside the cluster. On the site, the IdP is behind a
+different entry point, so the issuer URL there is simply Keycloak's.
+
+Switching modes: change the istio add-on's `tls` and rerun its installer,
+then `task kustomize-deploy TLS=<mode>`. `kubectl apply` removes what the old
+overlay had and the new one doesn't (e.g. the redirect route, the CA volume).
+
+With an `oidc-*` overlay, log in through mock-oauth2-server; see "Test". In basic mode, `task admin-creds` creates Secret
 `kube-term-auth` (`admin:<random hex>`) and prints the password; to rotate it,
 delete the Secret, run `task admin-creds` again and restart the Deployment.
 
@@ -304,9 +384,11 @@ access inside the app namespaces.
 
 ## Access
 
-**Through the Gateway.** The `dtk-gateway` component attaches an HTTPRoute to
-desktop-kubernetes' Gateway from the istio add-on (`istio-ingress/dtk-gateway`,
-listener `https`), for path `/terminal` on any host name. The gateway
+**Through the Gateway.** The overlays attach an HTTPRoute to
+desktop-kubernetes' Gateway from the istio add-on (`istio-ingress/dtk-gateway`),
+for path `/terminal` on any host name: on listener `http` with `tls: none`
+(browse to `http://dtk.io/terminal/`), and as described here with `1way` and
+`mtls`, on listener `https`. The gateway
 terminates TLS with a certificate from the add-on's private CA (for `dtk.io`
 and `*.dtk.io`) and forwards plain HTTP to the kube-term Service. A second
 route, `kube-term-https-redirect` on the `http` listener, sends
@@ -320,8 +402,10 @@ kubectl -n kube-term get httproute kube-term \
 # then browse to https://dtk.io/terminal/
 ```
 
-Still on the nginx-gateway-fabric add-on? Change `namespace` in
-`deploy/components/dtk-gateway/httproute.yaml` to `nginx-gateway`.
+With `tls: mtls`, import your client certificate into Firefox first
+(`generated/dtk-ca/client/dtk-user.p12`, password `dtk`; steps in the istio
+add-on's README). Without it, the page fails with a TLS error before
+kube-term is reached.
 
 Both the front and ttyd serve under `/terminal`, so the route needs no path
 rewrite. `/terminal` without the slash redirects to `/terminal/`.
@@ -338,8 +422,8 @@ With OIDC, port-forward is of limited use: the IdP sends the browser back to
 `dtk.io`, not `localhost`; it's also `Secure` now, so a browser won't send it
 over `http://localhost`. Use basic mode for port-forward.
 
-For another cluster, copy `deploy/components/dtk-gateway`, point `parentRefs`
-at that cluster's Gateway, and add `hostnames`.
+For another cluster, copy `deploy/components/dtk-gateway-https`, point
+`parentRefs` at that cluster's Gateway, and add `hostnames`.
 
 **About the shared listener.** `dtk-gateway`'s listeners accept routes
 from every namespace, including `appdev1`/`appdev2`. app-dev could attach its
@@ -349,13 +433,15 @@ name, which would take precedence and receive kube-term's traffic: the OIDC call
 matters, and TLS doesn't change it: the gateway decrypts before it picks a
 route. The fix is a dedicated listener with its own host name (e.g.
 `kube-term.dtk.io`, already covered by the certificate) whose `allowedRoutes`
-admits only the kube-term namespace (a Gateway change, owned by DevOps);
-planned with the mTLS increment, which needs its own listener anyway.
+admits only the kube-term namespace (a Gateway change, owned by DevOps).
+mTLS doesn't change this either: a route in another namespace gets the same
+protection.
 
 ## Test
 
-Browse to `https://dtk.io/terminal/`. You're sent to mock-oauth2-server's login
-page:
+Browse to `https://dtk.io/terminal/` (`http://` with `TLS=none`; with `mtls`,
+pick your client certificate when Firefox asks). You're sent to
+mock-oauth2-server's login page, on port 8443:
 
 | Field | Value |
 |---|---|
@@ -420,6 +506,44 @@ shows the current one. The earlier jailbreak script now fails at its first line
 (`create ns jailbreak`).
 
 ## What was tested before delivery
+
+**Debug logging:**
+
+- The front's new tests: at `debug`, a whole login and terminal produce each
+  debug event, with the reason for a missing session and the username and
+  groups from the token; the log contains none of the code, `state`, `nonce`,
+  ID token (whole or any part), login or session cookie, or client secret;
+  paths are logged without queries and `/healthz` isn't logged; a WebSocket
+  still upgrades and echoes through the request logger and is logged as 101.
+  At the default level, no debug lines. Invalid levels are refused at startup.
+- Mutation checks: logging the query, or the nonce, each makes a test fail.
+
+**The TLS modes version:**
+
+- All six overlays, rendered by emulating kustomize (resources, components,
+  strategic merge patches, image rewrite; I couldn't run kustomize here),
+  checked against the Kubernetes 1.34 and Gateway API v1.7.0 schemas. For each:
+  every route's `sectionName` exists in the matching `gateway-<tls>.yaml`; with
+  TLS, the issuer's port is an HTTPS listener exempt from client certificates,
+  and the CA volume and `OIDC_CA_FILE` are present; without TLS, neither is.
+- The istio add-on's three Gateways against the Gateway API v1.7.0 schema with
+  unknown fields rejected; its `install` against stub `kubectl`/`helm`/`xec`
+  in each mode (which objects and files it creates; an invalid `tls` value
+  stops it).
+- Istio 1.30.9's source: `spec.tls.frontend` with a ConfigMap CA becomes
+  `MUTUAL` on the ports it covers, and a `perPort` entry without `validation`
+  leaves that port without client certificates.
+- `gen-client-cert` against `openssl s_server` requiring client certificates
+  from the CA: no certificate, the server certificate used as a client
+  certificate, and a certificate from another CA are refused; the PEM files
+  and the `.p12` (password `dtk`) are accepted. A second run changes nothing.
+- mock-oauth2-server 7.0.2's source: with Host `dtk.io:8443` and
+  `X-Forwarded-Proto: https`, the issuer is `https://dtk.io:8443/...`.
+- The `kustomize-deploy` task's condition for `trust-ca` (Go template, all six
+  combinations).
+
+Not yet run: any of it on the cluster, in particular Istio's handling of
+`spec.tls.frontend` and Firefox's client certificate prompt.
 
 **The TLS version:**
 
@@ -523,13 +647,30 @@ bindings and the admission policies' match conditions name kube-term's
 ServiceAccount. The per-session mode will need both to target a group (e.g.
 `kube-term:app-dev`) that sessions impersonate instead.
 
+### Toward the Helm chart
+
+The kustomize overlays are a stand-in for the chart's values, and keep the
+same choices separate so they map one to one:
+
+| Choice | Now (dtk) | Chart value (planned) |
+|---|---|---|
+| Login | `basic-*` / `oidc-*` overlays | `auth.type: basic \| oidc`, `auth.oidc.*` (issuer, client, claims, required group(s)) |
+| Gateway TLS | `*-none` / `*-1way` / `*-mtls` overlays | `gateway.tls: none \| 1way \| mtls`, aligned by DevOps with the Gateway |
+| Gateway | `istio-ingress/dtk-gateway`, listeners `http`/`https` | `gateway.parentRef` (name, namespace, sectionName), `gateway.hostnames` |
+| Issuer CA | `kube-term-ca` copied by `task trust-ca` | `auth.oidc.caBundle` or an existing ConfigMap name (the corp CA on the site) |
+| App namespaces | hard-coded `appdev1`, `appdev2` | `appNamespaces` |
+
+On the site, DevOps installs both the Gateway and kube-term, so they set the
+gateway TLS mode in both places. kube-term only needs it to pick the listener,
+the redirect, and the scheme of its own URLs.
+
 ## Known limitations (on purpose, fixed in later increments)
 
 | Limitation | Why it matters | Fixed by |
 |---|---|---|
 | Everyone acts as one ServiceAccount | The Kubernetes audit log shows kube-term, not the person (the front's log records who logged in) | Per-session mode: per-user impersonation |
 | Shared `$HOME`, lost on restart | Users see each other's files | Per-session pods |
-| Shared listener | Other namespaces' routes can take precedence and receive codes and cookies | mTLS increment: dedicated listener |
+| Shared listener | Other namespaces' routes can take precedence and receive codes and cookies | A dedicated listener or Gateway admitting only kube-term's namespace (a DevOps choice; the chart's gateway values) |
 | Gateway to pod is plain HTTP | Inside the cluster network only; may not meet a re-encryption policy | Later, if required: mesh mTLS or TLS in the front |
 | Logout doesn't end the IdP session or close open terminals | With an IdP session, logging in again may be silent | Possible later: IdP logout (`end_session_endpoint`) |
 | App namespaces hard-coded | Changing them means editing three files | Chart values |

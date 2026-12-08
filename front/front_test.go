@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -238,11 +239,30 @@ type harness struct {
 	srv   *Server
 	ttyd  *seen
 	cfg   *Config
+	logs  *lockedBuffer // the front's log output with "test:debuglog"
+}
+
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }
 
 // newHarness starts a fake IdP, a fake ttyd and the front. extra overrides
 // environment variables; the pseudo-variable "test:tls"="true" serves the IdP
-// over HTTPS and points OIDC_CA_FILE at its CA.
+// over HTTPS and points OIDC_CA_FILE at its CA; "test:debuglog"="true"
+// captures the front's JSON log in h.logs at KUBE_TERM_LOG_LEVEL.
 func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 	useTLS := extra["test:tls"] == "true"
 	idp := newFakeIdPOpt(t, useTLS)
@@ -269,7 +289,7 @@ func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 		envs["OIDC_CA_FILE"] = writeCAFile(t, idp.srv.Certificate())
 	}
 	for k, v := range extra {
-		if k != "test:tls" {
+		if !strings.HasPrefix(k, "test:") {
 			envs[k] = v
 		}
 	}
@@ -287,6 +307,13 @@ func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 		p = NewProvider(cfg, client)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if extra["test:debuglog"] == "true" {
+		h.logs = &lockedBuffer{}
+		log = slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: cfg.LogLevel}))
+		if p != nil {
+			p.log = log
+		}
+	}
 	h.srv, err = NewServer(cfg, p, log)
 	if err != nil {
 		t.Fatal(err)

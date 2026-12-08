@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/subtle"
 	"html"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -75,7 +77,61 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc(s.cfg.BasePath, s.handleTerminal)
 	mux.HandleFunc(s.cfg.BasePath+"/", s.handleTerminal)
-	return securityHeaders(mux)
+	return securityHeaders(s.logRequests(mux))
+}
+
+// logRequests logs each request at debug level when it ends: method, path
+// (never the query, which carries the login code and state), status,
+// duration and client. Probes (/healthz) are skipped.
+func (s *Server) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" || !s.log.Enabled(r.Context(), slog.LevelDebug) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &statusRecorder{ResponseWriter: w}
+		start := s.now()
+		next.ServeHTTP(rec, r)
+		status := rec.status
+		if status == 0 {
+			status = http.StatusOK // nothing written, or a hijacked (WebSocket) connection
+			if rec.hijacked {
+				status = http.StatusSwitchingProtocols
+			}
+		}
+		s.log.Debug("request", "event", "http_request", "method", r.Method, "path", r.URL.Path,
+			"status", status, "duration_ms", s.now().Sub(start).Milliseconds(),
+			"websocket", isWebSocket(r), "client", clientAddr(r))
+	})
+}
+
+// statusRecorder captures the response status. Unwrap lets the proxy reach
+// the real ResponseWriter's Hijack and Flush (http.ResponseController).
+type statusRecorder struct {
+	http.ResponseWriter
+	status   int
+	hijacked bool
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	if r.status == 0 {
+		r.status = code
+	}
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func (r *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	r.hijacked = true
+	return http.NewResponseController(r.ResponseWriter).Hijack()
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -124,8 +180,10 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		}
 		user = u
 	case "oidc":
-		sd, ok := s.currentSession(r)
-		if !ok {
+		sd, why := s.sessionOrReason(r)
+		if sd == nil {
+			s.log.Debug("not logged in", "event", "no_session", "reason", why, "path", r.URL.Path,
+				"websocket", isWebSocket(r), "client", clientAddr(r))
 			// Browsers navigating to the page get sent to the IdP; the page's
 			// own fetches and WebSocket get a plain 401.
 			if r.Method == http.MethodGet && !isWebSocket(r) && strings.Contains(r.Header.Get("Accept"), "text/html") {
@@ -207,6 +265,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setCookie(w, loginCookie, val, s.cfg.BasePath+"/oauth2", loginTTL)
+	s.log.Debug("redirecting to the identity provider", "event", "login_start",
+		"authorization_endpoint", meta.AuthorizationEndpoint, "client_id", s.cfg.ClientID,
+		"redirect_uri", s.cfg.RedirectURL, "scopes", s.cfg.Scopes, "client", clientAddr(r))
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, s.provider.AuthCodeURL(meta, state, nonce, verifier), http.StatusFound)
 }

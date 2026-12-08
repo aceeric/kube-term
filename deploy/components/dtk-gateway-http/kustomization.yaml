@@ -1,5 +1,5 @@
-# HTTPRoute for desktop-kubernetes' Gateway dtk-gateway (istio add-on:
-# istio-ingress/dtk-gateway).
+# HTTPRoute on desktop-kubernetes' Gateway dtk-gateway (istio add-on:
+# istio-ingress/dtk-gateway), listener "http", for the add-on's tls: none.
 # For another cluster, copy this component and change parentRefs (and add
 # hostnames) to match that cluster's Gateway.
 apiVersion: kustomize.config.k8s.io/v1alpha1

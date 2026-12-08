@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"strings"
@@ -36,6 +37,10 @@ type Config struct {
 	// when calling the issuer (OIDC_CA_FILE). Needed when the issuer's
 	// certificate comes from a private CA.
 	CAFile string
+	// LogLevel is the minimum level logged (KUBE_TERM_LOG_LEVEL: debug, info,
+	// warn or error; default info). debug adds a line per request and the
+	// details of each login, never tokens, codes, cookies or secrets.
+	LogLevel slog.Level
 }
 
 // LoadConfig reads and validates the configuration from the environment.
@@ -65,6 +70,9 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 		GroupsClaim:     get("OIDC_GROUPS_CLAIM", "groups"),
 		RequiredGroup:   get("OIDC_REQUIRED_GROUP", ""),
 		CAFile:          get("OIDC_CA_FILE", ""),
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(get("KUBE_TERM_LOG_LEVEL", "info"))); err != nil {
+		return nil, fmt.Errorf("KUBE_TERM_LOG_LEVEL must be debug, info, warn or error: %v", err)
 	}
 	if !strings.HasPrefix(c.BasePath, "/") {
 		return nil, fmt.Errorf("KUBE_TERM_BASE_PATH must start with /: %q", c.BasePath)

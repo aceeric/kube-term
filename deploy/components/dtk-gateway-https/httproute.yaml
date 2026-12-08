@@ -1,8 +1,9 @@
 # Publishes kube-term at https://dtk.io/terminal/ through desktop-kubernetes'
 # Gateway "dtk-gateway", as created by the istio add-on (namespace
-# istio-ingress). The gateway terminates TLS on its "https" listener with a
-# certificate from the add-on's private CA and forwards plain HTTP to the
-# kube-term Service. Both listeners accept routes from all namespaces, so no
+# istio-ingress), with the add-on's tls: 1way or mtls. The gateway terminates
+# TLS on its "https" listener (port 443) with a certificate from the add-on's
+# private CA (and with mtls, requires a client certificate from that CA), then
+# forwards plain HTTP to the kube-term Service. Both listeners accept routes from all namespaces, so no
 # change to the Gateway is needed.
 #
 # No hostnames: the routes answer on any host name the listener receives.

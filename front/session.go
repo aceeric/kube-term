@@ -115,16 +115,26 @@ func (s *Server) clearCookie(w http.ResponseWriter, name, path string) {
 
 // currentSession returns the valid session in the request, if any.
 func (s *Server) currentSession(r *http.Request) (*sessionData, bool) {
+	sd, why := s.sessionOrReason(r)
+	return sd, why == ""
+}
+
+// sessionOrReason returns the valid session in the request, or why there's
+// none (for debug logging).
+func (s *Server) sessionOrReason(r *http.Request) (*sessionData, string) {
 	ck, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return nil, false
+		return nil, "no session cookie"
 	}
 	var sd sessionData
 	if s.cookies.decode(sessionCookie, ck.Value, &sd) != nil {
-		return nil, false
+		return nil, "session cookie invalid (forged, or signed before the front restarted)"
 	}
-	if !validUsername(sd.User) || s.now().Unix() >= sd.Exp {
-		return nil, false
+	if !validUsername(sd.User) {
+		return nil, "session cookie has an invalid user"
 	}
-	return &sd, true
+	if s.now().Unix() >= sd.Exp {
+		return nil, "session expired"
+	}
+	return &sd, ""
 }

@@ -1,0 +1,9 @@
+# kube-term with basic auth (Secret kube-term-auth: task admin-creds),
+# behind the istio add-on's Gateway with tls: none.
+#   kubectl kustomize deploy/overlays/basic-none | kubectl apply -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+components:
+  - ../../components/dtk-gateway-http

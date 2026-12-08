@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+    # Only the terminal pod runs here; users work in their app namespaces.
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,15 @@
+# OIDC login against desktop-kubernetes' mock-oauth2-server add-on, for the
+# istio add-on's tls: 1way and tls: mtls. The issuer is on the gateway's
+# "https-no-client-cert" listener (port 8443), which needs no client
+# certificate in either mode, so the front can call it from inside the
+# cluster: https://dtk.io:8443/mock-oauth2-server/kube-term
+#
+# Needs ConfigMap kube-term-ca with the gateway's CA: `task trust-ca` (run by
+# `task kustomize-deploy`).
+#
+# For a real IdP (e.g. Keycloak), copy this component and change the values;
+# take OIDC_CLIENT_SECRET from a Secret (secretKeyRef) rather than a literal.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+patches:
+  - path: front-oidc.yaml

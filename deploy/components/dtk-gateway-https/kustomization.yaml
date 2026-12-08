@@ -1,0 +1,11 @@
+# HTTPRoutes on desktop-kubernetes' Gateway dtk-gateway (istio add-on:
+# istio-ingress/dtk-gateway), for the add-on's tls: 1way and tls: mtls: the
+# terminal on listener "https" (port 443), and a redirect to it from "http".
+# kube-term needs nothing else for mtls: the gateway requires the client
+# certificate before any request reaches a route.
+# For another cluster, copy this component and change parentRefs (and add
+# hostnames) to match that cluster's Gateway.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - httproute.yaml

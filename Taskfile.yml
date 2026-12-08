@@ -12,11 +12,16 @@ vars:
   REGISTRY: ghcr.io
   ORG: aceeric
   TAG: latest
-  # Must match images: in deploy/kustomization.yaml.
+  # Must match images: in deploy/base/kustomization.yaml.
   IMAGE: '{{.REGISTRY}}/{{.ORG}}/kube-term:{{.TAG}}'
   PRELOAD_DIR: /var/lib/ociregistry/preload
   # Must match deploy/ (namespace and the Secret the Deployment reads).
   NAMESPACE: kube-term
+  # Deployment flavor for kustomize-deploy: deploy/overlays/<AUTH>-<TLS>.
+  # AUTH: basic | oidc. TLS: none | 1way | mtls, matching the istio add-on's
+  # "tls" setting. Override on the command line: task kustomize-deploy TLS=mtls
+  AUTH: oidc
+  TLS: none
   # The istio add-on publishes its gateway CA here; trust-ca copies it.
   CA_SOURCE_NAMESPACE: kube-public
   CA_SOURCE_CONFIGMAP: dtk-ca
@@ -93,10 +98,15 @@ tasks:
       - ls -l {{.PRELOAD_DIR}}/{{.EXPORT_FILE}}
 
   kustomize-deploy:
-    desc: Apply the deploy/ kustomize directory to the current kubectl context, then trust-ca
+    desc: Apply deploy/overlays/<AUTH>-<TLS> (default {{.AUTH}}-{{.TLS}}), then trust-ca when that overlay calls the IdP over https
+    vars:
+      OVERLAY: deploy/overlays/{{.AUTH}}-{{.TLS}}
+    preconditions:
+      - sh: test -f {{.OVERLAY}}/kustomization.yaml
+        msg: "no overlay {{.OVERLAY}}: AUTH must be basic or oidc, TLS none, 1way or mtls"
     cmds:
-      - kubectl kustomize deploy | kubectl apply -f -
-      - task: trust-ca
+      - kubectl kustomize {{.OVERLAY}} | kubectl apply -f -
+      - '{{if and (eq .AUTH "oidc") (ne .TLS "none")}}task trust-ca{{else}}echo "{{.AUTH}}-{{.TLS}}: no CA to copy"{{end}}'
 
   trust-ca:
     desc: Copy the gateway CA into ConfigMap {{.NAMESPACE}}/{{.CA_CONFIGMAP}} for the front's issuer calls

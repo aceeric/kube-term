@@ -1,13 +1,19 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Usage:
-#   kubectl kustomize deploy | kubectl apply -f -
+# The base: namespace, role, Deployment (basic auth), Service and admission
+# policies, with no route and no IdP. Deploy one of the overlays instead, which
+# add those for a given login type and gateway TLS mode:
 #
-# Login: OIDC against desktop-kubernetes' mock-oauth2-server (components/
-# oidc-mock). Without that component the front uses basic auth, with the
-# password from Secret kube-term-auth, created by `task admin-creds` rather
-# than kept here.
+#   kubectl kustomize deploy/overlays/<auth>-<tls> | kubectl apply -f -
+#   (or: task kustomize-deploy AUTH=<auth> TLS=<tls>)
+#
+#   <auth>  basic  user:password from Secret kube-term-auth (task admin-creds)
+#           oidc   login through desktop-kubernetes' mock-oauth2-server add-on
+#   <tls>   none | 1way | mtls: must match the istio add-on's "tls" setting
+#
+# Applying this directory alone gives a kube-term reachable only with
+# kubectl port-forward, using basic auth.
 
 resources:
   - 00-namespace.yaml
@@ -16,14 +22,9 @@ resources:
   - 30-service.yaml
   - 40-admission-policy.yaml
 
-components:
-  # HTTPRoute on desktop-kubernetes' default Gateway (http://<gateway>/terminal/).
-  # Comment out on clusters without that Gateway.
-  - components/dtk-gateway
-  # OIDC login via the mock-oauth2-server add-on. Comment out for basic auth.
-  - components/oidc-mock
-  # Uncomment on EKS (VPC CNI with network policy enforcement):
-  # - components/eks-no-imds
+# On EKS (VPC CNI with network policy enforcement), add to your overlay:
+#   components:
+#     - ../../components/eks-no-imds
 
 # The Deployment refers to the image as plain "kube-term"; this sets the real
 # repository and tag in one place. Must match IMAGE in ../Taskfile.yml.

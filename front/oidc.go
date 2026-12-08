@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -36,13 +38,14 @@ type Provider struct {
 	meta        *discovery
 	keys        []publicKey
 	keysFetched time.Time
+	log         *slog.Logger // debug details; discards unless set
 }
 
 func NewProvider(cfg *Config, client *http.Client) *Provider {
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &Provider{cfg: cfg, client: client, now: time.Now}
+	return &Provider{cfg: cfg, client: client, now: time.Now, log: slog.New(slog.DiscardHandler)}
 }
 
 func (p *Provider) getJSON(ctx context.Context, u string, into any) error {
@@ -92,6 +95,8 @@ func (p *Provider) Metadata(ctx context.Context) (*discovery, error) {
 		return nil, errors.New("discovery: missing authorization_endpoint, token_endpoint or jwks_uri")
 	}
 	p.meta = &d
+	p.log.Debug("discovery document fetched", "event", "oidc_discovery", "issuer", d.Issuer,
+		"authorization_endpoint", d.AuthorizationEndpoint, "token_endpoint", d.TokenEndpoint, "jwks_uri", d.JWKSURI)
 	return p.meta, nil
 }
 
@@ -112,6 +117,7 @@ func (p *Provider) signingKeys(ctx context.Context, meta *discovery, force bool)
 		return nil, err
 	}
 	p.keys, p.keysFetched = keys, p.now()
+	p.log.Debug("signing keys fetched", "event", "oidc_jwks", "jwks_uri", meta.JWKSURI, "keys", len(keys), "refresh", force)
 	return keys, nil
 }
 
@@ -178,6 +184,8 @@ func (p *Provider) Exchange(ctx context.Context, meta *discovery, code, verifier
 	if tr.IDToken == "" {
 		return "", errors.New("token response has no id_token (is the openid scope requested?)")
 	}
+	p.log.Debug("code exchanged for an ID token", "event", "oidc_token", "token_endpoint", meta.TokenEndpoint,
+		"client_auth", map[bool]string{true: "client_secret_basic", false: "none (public client)"}[p.cfg.ClientSecret != ""])
 	return tr.IDToken, nil
 }
 
@@ -207,6 +215,7 @@ func (p *Provider) Verify(ctx context.Context, meta *discovery, rawIDToken, expe
 	if err != nil {
 		return nil, err
 	}
+	p.logClaims(c)
 
 	if iss, _ := c.str("iss"); iss != p.cfg.Issuer {
 		return nil, fmt.Errorf("token issuer is %q, expected %q", iss, p.cfg.Issuer)
@@ -271,4 +280,28 @@ func inGroup(groups []string, want string) bool {
 		}
 	}
 	return false
+}
+
+// logClaims logs, at debug level and before any check, what an ID token
+// says about the user: the claim names, the identifying claims, and the
+// username and groups kube-term would take from it. The token itself, the
+// nonce and anything else that could be replayed are never logged.
+func (p *Provider) logClaims(c claims) {
+	if !p.log.Enabled(context.Background(), slog.LevelDebug) {
+		return
+	}
+	names := make([]string, 0, len(c))
+	for k := range c {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	iss, _ := c.str("iss")
+	sub, _ := c.str("sub")
+	azp, _ := c.str("azp")
+	exp, _ := c.unix("exp")
+	username, _ := c.str(p.cfg.UsernameClaim)
+	p.log.Debug("ID token claims", "event", "oidc_claims", "claims", names,
+		"iss", iss, "sub", sub, "aud", c.strings("aud"), "azp", azp,
+		"exp", time.Unix(exp, 0).UTC().Format(time.RFC3339),
+		p.cfg.UsernameClaim, username, p.cfg.GroupsClaim, c.strings(p.cfg.GroupsClaim))
 }

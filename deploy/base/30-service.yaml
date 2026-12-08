@@ -1,0 +1,18 @@
+# ClusterIP only: reached through the Gateway (components/dtk-gateway) or
+# `kubectl port-forward svc/kube-term 8080:8080`. Targets the front container;
+# ttyd itself is never exposed outside the pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kube-term
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

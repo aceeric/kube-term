@@ -1,0 +1,29 @@
+# Publishes kube-term at http://dtk.io/terminal/ through desktop-kubernetes'
+# Gateway "dtk-gateway" with the istio add-on's tls: none (one listener,
+# "http", port 80). Plain HTTP end to end: for testing only.
+#
+# No hostnames: the route answers on any host name the listener receives.
+# No path rewrite: ttyd itself serves under /terminal (TTYD_BASE_PATH in
+# 20-deployment.yaml), which keeps its redirects and WebSocket URL correct.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: dtk-gateway
+      namespace: istio-ingress
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /terminal
+      backendRefs:
+        - name: kube-term
+          port: 8080
