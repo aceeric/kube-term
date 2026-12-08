@@ -31,11 +31,13 @@ vars:
   KUBECTL_VERSION: ''
   HELM_VERSION: ''
   TTYD_VERSION: ''
+  K9S_VERSION: ''
   ALPINE_VERSION: '3.24'
   BUILD_ARGS: >-
     --build-arg KUBECTL_VERSION={{.KUBECTL_VERSION}}
     --build-arg HELM_VERSION={{.HELM_VERSION}}
     --build-arg TTYD_VERSION={{.TTYD_VERSION}}
+    --build-arg K9S_VERSION={{.K9S_VERSION}}
     --build-arg ALPINE_VERSION={{.ALPINE_VERSION}}
 
 tasks:
@@ -54,6 +56,7 @@ tasks:
       - echo KUBECTL_VERSION={{.KUBECTL_VERSION | default "newest"}}
       - echo HELM_VERSION={{.HELM_VERSION | default "newest"}}
       - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
+      - echo K9S_VERSION={{.K9S_VERSION | default "newest"}}
       - echo ALPINE_VERSION={{.ALPINE_VERSION}}
 
   image:

@@ -128,12 +128,16 @@ spec:
               command: ["bash", "-c", "</dev/tcp/127.0.0.1/7681"]
             initialDelaySeconds: 10
             periodSeconds: 20
+          # All terminal sessions share this container. Each running k9s
+          # keeps watches and caches (typically 100-300Mi on a busy cluster),
+          # and hitting the limit kills the container: every session ends.
+          # Raise the limit if several users run k9s at once.
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
             limits:
-              memory: 512Mi
+              memory: 2Gi
           volumeMounts:
             # The root filesystem is read-only. $HOME holds kubectl's cache,
             # helm's config/cache, shell history and files users write.

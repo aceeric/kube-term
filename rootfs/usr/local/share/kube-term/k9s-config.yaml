@@ -1,0 +1,12 @@
+# kube-term's starting k9s configuration, copied to ~/.config/k9s/config.yaml
+# at the first login after the pod starts (see /etc/profile.d/kube-term.sh).
+# Edit your copy to change it; it lasts until the pod restarts.
+k9s:
+  # No call to api.github.com for the newest k9s version: kube-term's image
+  # pins k9s, and the site may have no internet access.
+  skipLatestRevCheck: true
+  ui:
+    # A light skin to match the terminal's white background. All of k9s's
+    # bundled skins are in ~/.config/k9s/skins; try one with
+    # `K9S_SKIN=<name> k9s` (e.g. dracula with a dark terminal).
+    skin: one-light

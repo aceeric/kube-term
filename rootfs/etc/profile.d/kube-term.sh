@@ -46,6 +46,21 @@ source <(helm completion bash)
 alias k=kubectl
 complete -o default -F __start_kubectl k
 
+# k9s: a starting config (light skin, no update check) and k9s's bundled
+# skins, copied once per pod into $HOME (shared by all sessions). k9s reads
+# skins only from its own config directory.
+if command -v k9s >/dev/null; then
+  _kt_k9s="${XDG_CONFIG_HOME:-$HOME/.config}/k9s"
+  if [ ! -e "${_kt_k9s}/config.yaml" ]; then
+    mkdir -p "${_kt_k9s}/skins"
+    cp -n /usr/local/share/k9s/skins/*.yaml "${_kt_k9s}/skins/" 2>/dev/null || true
+    cp -n /usr/local/share/kube-term/k9s-config.yaml "${_kt_k9s}/config.yaml" 2>/dev/null || true
+  fi
+  unset _kt_k9s
+fi
+# xterm.js renders 24-bit color; tools like k9s use it when told so.
+export COLORTERM=truecolor
+
 # kns <namespace>: change the default namespace for kubectl and helm.
 kns() {
   if [ -z "${1:-}" ]; then
@@ -65,6 +80,7 @@ kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term 
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
   Default namespace: $(_kt_ns)   (change with: kns <name>)
+  Tools: kubectl (k), helm, k9s
 EOF
 else
   echo "No ServiceAccount token mounted: kubectl has no cluster to talk to."

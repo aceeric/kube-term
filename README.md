@@ -1,6 +1,6 @@
 # kube-term: increment 1
 
-A browser terminal running in a pod, with `kubectl` and `helm`, for app teams
+A browser terminal running in a pod, with `kubectl`, `helm` and `k9s`, for app teams
 to support their applications. One pod, reached through the cluster's Gateway
 at `/terminal/` (or with `kubectl port-forward`). Users log in with OIDC (or,
 optionally, basic auth); every user gets the single **app-dev** role.
@@ -213,6 +213,55 @@ In the Helm chart, the same settings will be a `terminal.clientOptions` map
 in values.yaml, rendered into this file, with a values schema doing the checks
 `entrypoint.sh` does now.
 
+## k9s
+
+k9s (`k9s` in any terminal) is installed from its GitHub release, with the
+skins (color schemes) from the same tag in `/usr/local/share/k9s/skins`. It
+uses the same kubeconfig and ServiceAccount as kubectl, so it can see and do
+exactly what the app-dev role allows; nothing more.
+
+- **Config.** At the first login after the pod starts, the profile copies
+  `k9s-config.yaml` to `~/.config/k9s/config.yaml` and the skins to
+  `~/.config/k9s/skins/` (k9s reads skins only from there). The config picks
+  the `one-light` skin, to match the white terminal, and turns off k9s's check
+  for a newer version (a call to api.github.com). Like everything in `$HOME`,
+  it's shared by all sessions and lost when the pod restarts.
+- **Another skin** for one run: `K9S_SKIN=dracula k9s` (any file name in
+  `~/.config/k9s/skins`, without `.yaml`). The profile sets
+  `COLORTERM=truecolor` so skins show their exact colors.
+- **Browser shortcuts.** Some k9s keys are also browser shortcuts. **Ctrl+W**
+  toggles wide columns in k9s but closes the browser tab; the "leave site?"
+  prompt (`disableLeaveAlert=false`, the default) catches it, so keep that
+  setting if users run k9s.
+- **Features the role blocks.** k9s's node shell (a privileged pod on a node)
+  is off by default in k9s, and RBAC and Pod Security would refuse the pod
+  anyway. Port-forwards listen inside the kube-term pod, so browsers can't
+  reach them.
+- **Memory.** Each running k9s keeps watches and caches, typically 100-300Mi
+  on a busy cluster, and all sessions share the terminal container. Its limit
+  is now 2Gi (request 128Mi); if it's exceeded the container is killed and
+  every session ends. The per-session install mode removes this sharing.
+- **Image size.** The k9s binary is about 140MB, more than kubectl and helm
+  together; the image roughly doubles.
+
+### Installation considerations (for the Helm docs)
+
+- k9s adds about 140MB to the image: a one-time pull per node.
+- Memory: size the terminal container's limit for the number of concurrent k9s
+  users (100-300Mi each on a busy cluster, plus the shells); exceeding it ends
+  every session. Make it a chart value.
+- Light terminal theme: k9s's default skin assumes a dark terminal; the image
+  defaults to `one-light`. If the chart's terminal theme is changed to dark,
+  change the k9s skin too.
+- Keep `disableLeaveAlert=false` so Ctrl+W in k9s doesn't silently close the
+  tab.
+- k9s's update check is off, so air-gapped sites see no delays or errors from
+  it.
+- k9s's privileged features (node shell) stay blocked by the app-dev role and
+  Pod Security; port-forwards stay inside the pod.
+- License: Apache 2.0 (the binary and the skins; `LICENSE` is installed next
+  to the skins).
+
 ## Layout
 
 ```
@@ -223,10 +272,12 @@ tools.d/
   10-kubectl.sh                 one script per tool, run in number order
   20-helm.sh
   30-ttyd.sh
+  40-k9s.sh                     k9s, plus its bundled skins
 front/                          kube-term-front (Go, standard library only) and its tests
 entrypoint.sh                   starts ttyd (loopback only, --auth-header)
 bin/appns                       create/delete the app namespaces
-rootfs/etc/profile.d/kube-term.sh   kubeconfig, completion, `k`/`kns`, prompt, banner
+rootfs/etc/profile.d/kube-term.sh   kubeconfig, completion, `k`/`kns`, prompt, banner, k9s config
+rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
 deploy/                         kustomize
   base/                         basic auth, no route
     kustomization.yaml          resource list + image name/tag
@@ -254,7 +305,7 @@ adding a tool means adding a script. Two differences, both to keep the image sma
   there are no GitHub API calls and no API rate limit.
 - **Official release binaries are downloaded and sha256-verified** instead of
   built from source. kubectl comes from `dl.k8s.io`, helm from `get.helm.sh`,
-  and ttyd from its GitHub release (a plain download URL, not the API).
+  ttyd and k9s from their GitHub releases (plain download URLs, not the API).
 
 Everything happens in the first build stage, so `git`, `curl` and the downloads
 never reach the final image.
@@ -266,6 +317,7 @@ Version build args (empty = newest stable):
 | `KUBECTL_VERSION` | `1.35` | newest 1.35.x |
 | `HELM_VERSION` | `4.3.2` | exactly that version |
 | `TTYD_VERSION` | `1.7.7` | (ttyd tags have no `v`) |
+| `K9S_VERSION` | `0.60` | newest 0.60.x |
 | `ALPINE_VERSION` | `3.24` | base image tag |
 
 **Pin `KUBECTL_VERSION` to your cluster's minor version.** kubectl is supported
@@ -308,6 +360,14 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the k9s version
+
+- Rebuild the image (`task image image-export`); it now runs `tools.d/40-k9s.sh`.
+  Docker's cache keeps the earlier tools layer only if nothing in `tools.d`
+  changed, so this build downloads all tools again.
+- `task kustomize-deploy AUTH=<auth> TLS=<tls>`: the terminal container's
+  memory limit goes from 512Mi to 2Gi.
 
 ### Upgrading to the terminal appearance version
 
@@ -552,6 +612,23 @@ shows the current one. The earlier jailbreak script now fails at its first line
 (`create ns jailbreak`).
 
 ## What was tested before delivery
+
+**k9s:**
+
+- `tools.d/40-k9s.sh` run here against the real downloads (only its last
+  line, which runs `k9s version`, left out; the image build runs it): v0.60.0
+  resolved from the tags, the tarball verified against `checksums.sha256`, the
+  binary extracted, and the 44 skins plus `LICENSE` installed from the same
+  tag. A pinned minor (`0.50`) resolves to `v0.50.18`.
+- `k9s-config.yaml` against k9s v0.60.0's own config schema; `one-light`
+  exists in the skins.
+- The profile's k9s part with a fake `HOME`: the first login copies the config
+  and all skins, later logins leave them (and the user's edits) alone.
+- How k9s v0.60.0 finds skins (its source): only in its config directory's
+  `skins/`, and `K9S_SKIN` takes precedence over the config.
+- The overlays (emulated, as before) with the new resource settings.
+
+Not yet run: k9s itself in the terminal.
 
 **Terminal appearance:**
 

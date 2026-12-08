@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# kube-term: ttyd + kubectl + helm on Alpine, plus kube-term-front (the Go
+# kube-term: ttyd + kubectl + helm + k9s on Alpine, plus kube-term-front (the Go
 # login/proxy component). One image; the Deployment runs it as two containers.
 #
 # Build with the Taskfile (tags ghcr.io/aceeric/kube-term:latest, no push):
@@ -24,6 +24,7 @@ RUN apk add --no-cache bash coreutils curl git
 ARG KUBECTL_VERSION=""
 ARG HELM_VERSION=""
 ARG TTYD_VERSION=""
+ARG K9S_VERSION=""
 
 COPY tools.d/ /tools.d/
 RUN set -e; for f in /tools.d/[0-9]*.sh; do bash "$f"; done
@@ -53,6 +54,7 @@ RUN apk add --no-cache bash bash-completion ca-certificates tini \
  && adduser -D -u 1000 -h /home/terminal -s /bin/bash terminal
 
 COPY --from=tools /opt/tools/bin/ /usr/local/bin/
+COPY --from=tools /opt/tools/share/ /usr/local/share/
 COPY --from=front /out/kube-term-front /usr/local/bin/kube-term-front
 COPY rootfs/ /
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
