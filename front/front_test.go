@@ -46,7 +46,11 @@ type codeGrant struct {
 	ClientID, RedirectURI, Challenge, Nonce string
 }
 
-func newFakeIdP(t *testing.T) *fakeIdP {
+func newFakeIdP(t *testing.T) *fakeIdP { return newFakeIdPOpt(t, false) }
+
+// newFakeIdPOpt starts the fake IdP, over HTTPS with a certificate from a
+// private CA when useTLS is set.
+func newFakeIdPOpt(t *testing.T, useTLS bool) *fakeIdP {
 	rk, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +58,11 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	ek, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	f := &fakeIdP{t: t, rsaKey: rk, rsaKid: "rsa-1", ecKey: ek, codes: map[string]codeGrant{}}
 	mux := http.NewServeMux()
-	f.srv = httptest.NewServer(mux)
+	if useTLS {
+		f.srv = httptest.NewTLSServer(mux)
+	} else {
+		f.srv = httptest.NewServer(mux)
+	}
 	// Issuer under a path prefix, like mock-oauth2-server behind the gateway.
 	f.issuer = f.srv.URL + "/mock-oauth2-server/kube-term"
 	base := "/mock-oauth2-server/kube-term"
@@ -232,8 +240,12 @@ type harness struct {
 	cfg   *Config
 }
 
+// newHarness starts a fake IdP, a fake ttyd and the front. extra overrides
+// environment variables; the pseudo-variable "test:tls"="true" serves the IdP
+// over HTTPS and points OIDC_CA_FILE at its CA.
 func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
-	idp := newFakeIdP(t)
+	useTLS := extra["test:tls"] == "true"
+	idp := newFakeIdPOpt(t, useTLS)
 	ttyd, seenBy := newFakeTTYD(t)
 	h := &harness{t: t, idp: idp, ttyd: seenBy}
 	// The redirect URL must point at the front, which isn't listening yet:
@@ -253,8 +265,13 @@ func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 		"OIDC_REDIRECT_URL":          frontURL + "/terminal/oauth2/callback",
 		"OIDC_REQUIRED_GROUP":        "kube-term-app-dev",
 	}
+	if useTLS {
+		envs["OIDC_CA_FILE"] = writeCAFile(t, idp.srv.Certificate())
+	}
 	for k, v := range extra {
-		envs[k] = v
+		if k != "test:tls" {
+			envs[k] = v
+		}
 	}
 	cfg, err := loadConfig(func(k string) (string, bool) { v, ok := envs[k]; return v, ok })
 	if err != nil {
@@ -263,7 +280,11 @@ func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 	h.cfg = cfg
 	var p *Provider
 	if mode == "oidc" {
-		p = NewProvider(cfg, nil)
+		client, err := newHTTPClient(cfg.CAFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p = NewProvider(cfg, client)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	h.srv, err = NewServer(cfg, p, log)

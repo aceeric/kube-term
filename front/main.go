@@ -25,7 +25,12 @@ func main() {
 
 	var provider *Provider
 	if cfg.AuthMode == "oidc" {
-		provider = NewProvider(cfg, nil)
+		client, err := newHTTPClient(cfg.CAFile)
+		if err != nil {
+			log.Error("configuration error", "error", err.Error())
+			os.Exit(2)
+		}
+		provider = NewProvider(cfg, client)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		if _, err := provider.Metadata(ctx); err != nil {
 			// Not fatal: discovery is retried on each login until it works.
@@ -46,7 +51,7 @@ func main() {
 	}
 	log.Info("kube-term-front listening", "addr", cfg.ListenAddr, "auth", cfg.AuthMode,
 		"base_path", cfg.BasePath, "upstream", cfg.Upstream.String(), "issuer", cfg.Issuer,
-		"required_group", cfg.RequiredGroup, "session_max", cfg.SessionMax.String())
+		"required_group", cfg.RequiredGroup, "ca_file", cfg.CAFile, "session_max", cfg.SessionMax.String())
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()

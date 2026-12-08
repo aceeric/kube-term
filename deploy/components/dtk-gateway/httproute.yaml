@@ -1,22 +1,48 @@
-# Publishes kube-term at http://<controller node>/terminal/ through
-# desktop-kubernetes' Gateway "dtk-gateway", as created by the istio add-on
-# (namespace istio-ingress, listener "http"). That listener accepts routes
-# from all namespaces, so no change to the Gateway is needed.
+# Publishes kube-term at https://dtk.io/terminal/ through desktop-kubernetes'
+# Gateway "dtk-gateway", as created by the istio add-on (namespace
+# istio-ingress). The gateway terminates TLS on its "https" listener with a
+# certificate from the add-on's private CA and forwards plain HTTP to the
+# kube-term Service. Both listeners accept routes from all namespaces, so no
+# change to the Gateway is needed.
 #
-# Still on the nginx-gateway-fabric add-on? Change namespace below to
-# nginx-gateway.
-#
-# No hostnames: the route answers on any host name the listener receives.
+# No hostnames: the routes answer on any host name the listener receives.
 # No path rewrite: ttyd itself serves under /terminal (TTYD_BASE_PATH in
 # 20-deployment.yaml), which keeps its redirects and WebSocket URL correct.
 #
 # Envoy (Istio's gateway proxy) keeps the browser's Host header and passes
-# WebSocket upgrades through by default, so ttyd's --check-origin works
-# unchanged. ttyd pings every 5s, so idle terminals aren't closed as idle.
+# WebSocket upgrades through by default, so the front's and ttyd's origin
+# checks work unchanged. ttyd pings every 5s, so idle terminals aren't closed
+# as idle.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: dtk-gateway
+      namespace: istio-ingress
+      sectionName: https
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /terminal
+      backendRefs:
+        - name: kube-term
+          port: 8080
+---
+# http://<host>/terminal... is redirected to https://<host>/terminal... (same
+# host and path, port 443) and never reaches kube-term. 302 rather than 301,
+# so browsers don't cache it while the setup is still changing.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kube-term-https-redirect
   namespace: kube-term
   labels:
     app.kubernetes.io/name: kube-term
@@ -32,6 +58,8 @@ spec:
         - path:
             type: PathPrefix
             value: /terminal
-      backendRefs:
-        - name: kube-term
-          port: 8080
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 302

@@ -32,6 +32,10 @@ type Config struct {
 	UsernameClaim string   // OIDC_USERNAME_CLAIM, default "preferred_username" (falls back to "sub")
 	GroupsClaim   string   // OIDC_GROUPS_CLAIM, default "groups"
 	RequiredGroup string   // OIDC_REQUIRED_GROUP: users must be in this group
+	// CAFile is a PEM bundle of extra CAs to trust, on top of the system's,
+	// when calling the issuer (OIDC_CA_FILE). Needed when the issuer's
+	// certificate comes from a private CA.
+	CAFile string
 }
 
 // LoadConfig reads and validates the configuration from the environment.
@@ -60,6 +64,7 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 		UsernameClaim:   get("OIDC_USERNAME_CLAIM", "preferred_username"),
 		GroupsClaim:     get("OIDC_GROUPS_CLAIM", "groups"),
 		RequiredGroup:   get("OIDC_REQUIRED_GROUP", ""),
+		CAFile:          get("OIDC_CA_FILE", ""),
 	}
 	if !strings.HasPrefix(c.BasePath, "/") {
 		return nil, fmt.Errorf("KUBE_TERM_BASE_PATH must start with /: %q", c.BasePath)

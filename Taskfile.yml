@@ -17,6 +17,10 @@ vars:
   PRELOAD_DIR: /var/lib/ociregistry/preload
   # Must match deploy/ (namespace and the Secret the Deployment reads).
   NAMESPACE: kube-term
+  # The istio add-on publishes its gateway CA here; trust-ca copies it.
+  CA_SOURCE_NAMESPACE: kube-public
+  CA_SOURCE_CONFIGMAP: dtk-ca
+  CA_CONFIGMAP: kube-term-ca
   AUTH_SECRET: kube-term-auth
   # Empty = newest stable. "X.Y" = newest patch of that minor. See README.
   KUBECTL_VERSION: ''
@@ -89,9 +93,23 @@ tasks:
       - ls -l {{.PRELOAD_DIR}}/{{.EXPORT_FILE}}
 
   kustomize-deploy:
-    desc: Apply the deploy/ kustomize directory to the current kubectl context
+    desc: Apply the deploy/ kustomize directory to the current kubectl context, then trust-ca
     cmds:
       - kubectl kustomize deploy | kubectl apply -f -
+      - task: trust-ca
+
+  trust-ca:
+    desc: Copy the gateway CA into ConfigMap {{.NAMESPACE}}/{{.CA_CONFIGMAP}} for the front's issuer calls
+    cmds:
+      - |
+        if ! ca=$(kubectl -n {{.CA_SOURCE_NAMESPACE}} get configmap {{.CA_SOURCE_CONFIGMAP}} -o jsonpath='{.data.ca\.crt}' 2>/dev/null) || [[ -z "$ca" ]]; then
+          echo "ConfigMap {{.CA_SOURCE_NAMESPACE}}/{{.CA_SOURCE_CONFIGMAP}} (key ca.crt) not found: install the istio add-on with TLS support," >&2
+          echo "or create {{.NAMESPACE}}/{{.CA_CONFIGMAP}} yourself. Until it exists, the kube-term pod waits." >&2
+          exit 1
+        fi
+        printf '%s\n' "$ca" | kubectl -n {{.NAMESPACE}} create configmap {{.CA_CONFIGMAP}} \
+          --from-file=ca.crt=/dev/stdin --dry-run=client -o yaml | kubectl apply -f -
+        echo "the front reads the CA at startup; after a CA change: kubectl -n {{.NAMESPACE}} rollout restart deploy/kube-term"
 
   admin-creds:
     desc: Create the admin credential Secret if it doesn't exist, then print the password
