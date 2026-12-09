@@ -50,7 +50,8 @@ FROM docker.io/library/alpine:${ALPINE_VERSION}
 # bash-completion tab completion for kubectl/helm
 # ca-certificates so helm can pull charts from https repositories
 # tini            PID 1: forwards signals and reaps exited shells
-RUN apk add --no-cache bash bash-completion ca-certificates tini \
+# curl, openssl   for users: HTTP checks, certificate inspection
+RUN apk add --no-cache bash bash-completion ca-certificates tini curl openssl \
  && adduser -D -u 1000 -h /home/terminal -s /bin/bash terminal
 
 COPY --from=tools /opt/tools/bin/ /usr/local/bin/

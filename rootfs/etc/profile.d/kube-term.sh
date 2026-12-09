@@ -80,7 +80,7 @@ kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term 
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
   Default namespace: $(_kt_ns)   (change with: kns <name>)
-  Tools: kubectl (k), helm, k9s
+  Tools: kubectl (k), helm, k9s, curl, openssl
 EOF
 else
   echo "No ServiceAccount token mounted: kubectl has no cluster to talk to."

@@ -1,6 +1,6 @@
 # kube-term: increment 1
 
-A browser terminal running in a pod, with `kubectl`, `helm` and `k9s`, for app teams
+A browser terminal running in a pod, with `kubectl`, `helm`, `k9s`, `curl` and `openssl`, for app teams
 to support their applications. One pod, reached through the cluster's Gateway
 at `/terminal/` (or with `kubectl port-forward`). Users log in with OIDC (or,
 optionally, basic auth); every user gets the single **app-dev** role.
@@ -325,8 +325,10 @@ within one minor version of the API server. Docker caches the tools layer, so
 with nothing pinned a rebuild won't pick up new releases until you change an
 arg or build with `--no-cache`.
 
-Alpine is the smallest base with a package manager; `jq`, `yq`, an editor and
-the like are each one `apk add` away. For a RHEL-family base, swap both `FROM`
+`curl` and `openssl` come from Alpine's packages (the `apk add` line in the
+Dockerfile's last stage), not `tools.d`: they're ordinary distribution tools
+with no version to pin. Alpine is the smallest base with a package manager;
+`jq`, `yq`, an editor and the like are each one `apk add` away too. For a RHEL-family base, swap both `FROM`
 lines for `ubi9/ubi-minimal` or `almalinux:10-minimal` and use `microdnf install`.
 
 ## Build
@@ -360,6 +362,15 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the curl and openssl version
+
+- Rebuild the image (`task image image-export`) and restart:
+  `kubectl -n kube-term rollout restart deploy/kube-term`.
+- Both trust the system CAs only. For `https://dtk.io/...` from the terminal,
+  pass the gateway CA: `curl --cacert <file>`, with the file copied in from
+  ConfigMap `kube-public/dtk-ca` (readable with the app-dev role:
+  `kubectl -n kube-public get cm dtk-ca -o jsonpath='{.data.ca\.crt}' > ~/dtk-ca.crt`).
 
 ### Upgrading to the k9s version
 

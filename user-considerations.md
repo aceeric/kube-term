@@ -29,3 +29,8 @@
 - License and air gap. k9s is Apache 2.0. The image is built where the internet
   is reachable, so the site's air gap doesn't matter.
 - Consider two images - one with k9s and one without
+
+## PKI
+
+Helm chart needs an option to mount a CA from a ConfigMap (terraform might create the configmap.)
+
