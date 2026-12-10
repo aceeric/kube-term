@@ -45,7 +45,7 @@ func TestIssuerCertificateVerified(t *testing.T) {
 	envs := map[string]string{
 		"KUBE_TERM_AUTH": "oidc", "OIDC_ISSUER_URL": idp.issuer,
 		"OIDC_CLIENT_ID": "kube-term", "OIDC_REDIRECT_URL": "https://dtk.io/terminal/oauth2/callback",
-		"OIDC_REQUIRED_GROUP": "g",
+		"OIDC_ALLOWED_GROUPS": "g",
 	}
 	cfg, err := loadConfig(func(k string) (string, bool) { v, ok := envs[k]; return v, ok })
 	if err != nil {

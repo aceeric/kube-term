@@ -33,7 +33,8 @@ spec:
               value: preferred_username
             - name: OIDC_GROUPS_CLAIM
               value: groups
-            # Only members of this group may open a terminal. A leading "/"
-            # (Keycloak's full group path) is ignored when comparing.
-            - name: OIDC_REQUIRED_GROUP
+            # Members of any of these groups (comma-separated) may open a
+            # terminal. A leading "/" (Keycloak's full group path) is ignored
+            # when comparing; case counts.
+            - name: OIDC_ALLOWED_GROUPS
               value: kube-term-app-dev

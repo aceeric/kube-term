@@ -92,7 +92,7 @@ only; terminal users can't read them.
 flow with PKCE, `state` and `nonce`. The front verifies the ID token itself:
 signature (RS256/384/512 or ES256/384 from the issuer's JWKS; `none` and HMAC
 are refused), `iss`, `aud`/`azp`, `exp`/`iat`/`nbf` and `nonce`. It then
-requires membership in `OIDC_REQUIRED_GROUP`. On success it sets an HttpOnly,
+requires membership in one of the groups in `OIDC_ALLOWED_GROUPS`. On success it sets an HttpOnly,
 SameSite=Lax session cookie signed with a per-process key, valid for
 `KUBE_TERM_SESSION_MAX`. **Open terminals are closed when the session ends**,
 and restarting the pod ends all sessions. The front also refuses WebSocket
@@ -125,7 +125,7 @@ with port-forward when there's no IdP.
 | `OIDC_SCOPES` | `openid profile` | `openid` is always included |
 | `OIDC_USERNAME_CLAIM` | `preferred_username` | Falls back to `sub` |
 | `OIDC_GROUPS_CLAIM` | `groups` | A list or a single string; missing means no groups |
-| `OIDC_REQUIRED_GROUP` | | Required. A leading `/` (Keycloak's full group path) is ignored |
+| `OIDC_ALLOWED_GROUPS` | | Required. Comma-separated; membership in any one admits the user. Spaces around names and a leading `/` (Keycloak's full group path) are ignored; case counts. Replaces `OIDC_REQUIRED_GROUP`, which is now refused at startup. In the chart: a list in values.yaml, joined with commas |
 | `KUBE_TERM_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`; see "Debug logging" |
 | `OIDC_CA_FILE` | | PEM file of extra CAs to trust, on top of the system's, when calling the issuer (a private CA). Read at startup |
 
@@ -140,7 +140,7 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 
 | `event` | When |
 |---|---|
-| `login` | Successful login: `user`, `groups`, `session_expires` |
+| `login` | Successful login: `user`, `groups`, `allowed_by` (the allowed group that admitted the user), `session_expires` |
 | `login_denied` | `reason`: `not_in_group`, `invalid_id_token`, `state_mismatch`, `token_exchange`, `idp_error` |
 | `terminal_session` | A terminal closed: `user`, `started`, `duration` |
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
@@ -362,6 +362,14 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the allowed-groups version
+
+- `OIDC_REQUIRED_GROUP` is replaced by `OIDC_ALLOWED_GROUPS`, a comma-separated
+  list (e.g. `devops,project-x-dev`). The front refuses to start if the old
+  variable is still set, so a stale manifest can't silently admit the wrong
+  people. The `oidc-mock-*` components are updated; check any copies.
+- Rebuild the image, then `task kustomize-deploy AUTH=oidc TLS=<tls>`.
 
 ### Upgrading to the curl and openssl version
 
@@ -624,6 +632,20 @@ shows the current one. The earlier jailbreak script now fails at its first line
 
 ## What was tested before delivery
 
+**Allowed groups:**
+
+- The front's new tests, through the whole login with the fake IdP and
+  `OIDC_ALLOWED_GROUPS=" devops , /project-x-dev,,kube-term-app-dev "`:
+  admitted by any listed group, with or without full paths on either side and
+  with a single-string `groups` claim, and the `login` line names the group
+  that admitted the user; refused (403, `login_denied` with the allowed list,
+  a page listing the groups) for other groups, a group differing only in case,
+  near-misses (`project-x-devs`, `dev`) and no `groups` claim.
+- Parsing: spaces, slashes and empty entries dropped, inner spaces kept; an
+  empty or separators-only list refused in OIDC mode; not needed in basic
+  mode; `OIDC_REQUIRED_GROUP` refused.
+- Mutation check: comparing case-insensitively makes a test fail.
+
 **k9s:**
 
 - `tools.d/40-k9s.sh` run here against the real downloads (only its last
@@ -810,7 +832,7 @@ same choices separate so they map one to one:
 
 | Choice | Now (dtk) | Chart value (planned) |
 |---|---|---|
-| Login | `basic-*` / `oidc-*` overlays | `auth.type: basic \| oidc`, `auth.oidc.*` (issuer, client, claims, required group(s)) |
+| Login | `basic-*` / `oidc-*` overlays | `auth.type: basic \| oidc`, `auth.oidc.*` (issuer, client, claims, `allowedGroups` list → `OIDC_ALLOWED_GROUPS` via `join ","`) |
 | Gateway TLS | `*-none` / `*-1way` / `*-mtls` overlays | `gateway.tls: none \| 1way \| mtls`, aligned by DevOps with the Gateway |
 | Gateway | `istio-ingress/dtk-gateway`, listeners `http`/`https` | `gateway.parentRef` (name, namespace, sectionName), `gateway.hostnames` |
 | Issuer CA | `kube-term-ca` copied by `task trust-ca` | `auth.oidc.caBundle` or an existing ConfigMap name (the corp CA on the site) |

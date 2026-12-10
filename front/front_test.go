@@ -283,7 +283,7 @@ func newHarness(t *testing.T, mode string, extra map[string]string) *harness {
 		"OIDC_CLIENT_ID":             "kube-term",
 		"OIDC_CLIENT_SECRET":         "s3cret",
 		"OIDC_REDIRECT_URL":          frontURL + "/terminal/oauth2/callback",
-		"OIDC_REQUIRED_GROUP":        "kube-term-app-dev",
+		"OIDC_ALLOWED_GROUPS":        "kube-term-app-dev",
 	}
 	if useTLS {
 		envs["OIDC_CA_FILE"] = writeCAFile(t, idp.srv.Certificate())
@@ -744,7 +744,7 @@ func TestDiscoveryIssuerMismatch(t *testing.T) {
 	envs := map[string]string{
 		"KUBE_TERM_AUTH": "oidc", "OIDC_ISSUER_URL": idp.issuer + "/", // trailing slash: not identical
 		"OIDC_CLIENT_ID": "kube-term", "OIDC_REDIRECT_URL": "http://dtk.io/terminal/oauth2/callback",
-		"OIDC_REQUIRED_GROUP": "g",
+		"OIDC_ALLOWED_GROUPS": "g",
 	}
 	cfg, err := loadConfig(func(k string) (string, bool) { v, ok := envs[k]; return v, ok })
 	if err != nil {
@@ -759,7 +759,7 @@ func TestConfigValidation(t *testing.T) {
 	base := map[string]string{
 		"KUBE_TERM_AUTH": "oidc", "OIDC_ISSUER_URL": "http://dtk.io/mock-oauth2-server/kube-term",
 		"OIDC_CLIENT_ID": "kube-term", "OIDC_REDIRECT_URL": "http://dtk.io/terminal/oauth2/callback",
-		"OIDC_REQUIRED_GROUP": "kube-term-app-dev",
+		"OIDC_ALLOWED_GROUPS": "kube-term-app-dev",
 	}
 	load := func(over map[string]string) (*Config, error) {
 		m := map[string]string{}
@@ -782,7 +782,9 @@ func TestConfigValidation(t *testing.T) {
 		t.Fatal("openid scope not added")
 	}
 	for name, over := range map[string]map[string]string{
-		"missing group":      {"OIDC_REQUIRED_GROUP": ""},
+		"missing group":      {"OIDC_ALLOWED_GROUPS": ""},
+		"only commas":        {"OIDC_ALLOWED_GROUPS": " , ,"},
+		"old variable":       {"OIDC_REQUIRED_GROUP": "x"},
 		"missing issuer":     {"OIDC_ISSUER_URL": ""},
 		"wrong callback":     {"OIDC_REDIRECT_URL": "http://dtk.io/elsewhere"},
 		"bad mode":           {"KUBE_TERM_AUTH": "none"},

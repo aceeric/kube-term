@@ -269,17 +269,20 @@ func validUsername(s string) bool {
 	return true
 }
 
-// inGroup reports whether groups contains want. Keycloak's group mapper sends
-// full paths by default ("/kube-term-app-dev"), so a single leading slash is
-// ignored on either side.
-func inGroup(groups []string, want string) bool {
-	want = strings.TrimPrefix(want, "/")
+// allowedGroup returns the first of the user's groups that is allowed, or
+// "". Keycloak's group mapper sends full paths when configured to
+// ("/kube-term-app-dev"), so a single leading slash is ignored on either side.
+// Names are compared exactly otherwise (case and inner spaces count).
+func allowedGroup(groups, allowed []string) string {
 	for _, g := range groups {
-		if strings.TrimPrefix(g, "/") == want {
-			return true
+		g = strings.TrimPrefix(g, "/")
+		for _, a := range allowed {
+			if g == strings.TrimPrefix(a, "/") {
+				return g
+			}
 		}
 	}
-	return false
+	return ""
 }
 
 // logClaims logs, at debug level and before any check, what an ID token

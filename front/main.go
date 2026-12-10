@@ -54,7 +54,7 @@ func main() {
 	}
 	log.Info("kube-term-front listening", "addr", cfg.ListenAddr, "auth", cfg.AuthMode,
 		"base_path", cfg.BasePath, "upstream", cfg.Upstream.String(), "issuer", cfg.Issuer,
-		"required_group", cfg.RequiredGroup, "ca_file", cfg.CAFile, "session_max", cfg.SessionMax.String(),
+		"allowed_groups", cfg.AllowedGroups, "ca_file", cfg.CAFile, "session_max", cfg.SessionMax.String(),
 		"log_level", cfg.LogLevel.String())
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)

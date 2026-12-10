@@ -315,11 +315,16 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		s.page(w, http.StatusForbidden, "Login failed", "The identity provider's token was not valid for kube-term.")
 		return
 	}
-	if !inGroup(id.Groups, s.cfg.RequiredGroup) {
+	group := allowedGroup(id.Groups, s.cfg.AllowedGroups)
+	if group == "" {
 		s.log.Warn("login rejected", "event", "login_denied", "reason", "not_in_group",
-			"user", id.Username, "groups", id.Groups, "required_group", s.cfg.RequiredGroup, "client", clientAddr(r))
+			"user", id.Username, "groups", id.Groups, "allowed_groups", s.cfg.AllowedGroups, "client", clientAddr(r))
+		need := "group " + s.cfg.AllowedGroups[0]
+		if len(s.cfg.AllowedGroups) > 1 {
+			need = "one of the groups " + strings.Join(s.cfg.AllowedGroups, ", ")
+		}
 		s.page(w, http.StatusForbidden, "Not authorized",
-			"You're logged in as "+id.Username+", but kube-term requires membership in group "+s.cfg.RequiredGroup+".")
+			"You're logged in as "+id.Username+", but kube-term requires membership in "+need+".")
 		return
 	}
 	val, err := s.cookies.encode(sessionCookie, sessionData{User: id.Username, Exp: s.now().Add(s.cfg.SessionMax).Unix()})
@@ -328,7 +333,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setCookie(w, sessionCookie, val, s.cfg.BasePath, s.cfg.SessionMax)
-	s.log.Info("login", "event", "login", "user", id.Username, "groups", id.Groups, "client", clientAddr(r),
+	s.log.Info("login", "event", "login", "user", id.Username, "groups", id.Groups, "allowed_by", group, "client", clientAddr(r),
 		"session_expires", s.now().Add(s.cfg.SessionMax).UTC().Format(time.RFC3339))
 	http.Redirect(w, r, s.cfg.BasePath+"/", http.StatusFound)
 }

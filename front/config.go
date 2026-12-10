@@ -32,7 +32,10 @@ type Config struct {
 	Scopes        []string // OIDC_SCOPES, default "openid profile"
 	UsernameClaim string   // OIDC_USERNAME_CLAIM, default "preferred_username" (falls back to "sub")
 	GroupsClaim   string   // OIDC_GROUPS_CLAIM, default "groups"
-	RequiredGroup string   // OIDC_REQUIRED_GROUP: users must be in this group
+	// AllowedGroups (OIDC_ALLOWED_GROUPS, comma-separated): a user must be in
+	// at least one. Spaces around names are ignored, and so is a leading "/"
+	// (Keycloak's full group path), here and in the token.
+	AllowedGroups []string
 	// CAFile is a PEM bundle of extra CAs to trust, on top of the system's,
 	// when calling the issuer (OIDC_CA_FILE). Needed when the issuer's
 	// certificate comes from a private CA.
@@ -68,7 +71,6 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 		Scopes:          strings.Fields(get("OIDC_SCOPES", "openid profile")),
 		UsernameClaim:   get("OIDC_USERNAME_CLAIM", "preferred_username"),
 		GroupsClaim:     get("OIDC_GROUPS_CLAIM", "groups"),
-		RequiredGroup:   get("OIDC_REQUIRED_GROUP", ""),
 		CAFile:          get("OIDC_CA_FILE", ""),
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("KUBE_TERM_LOG_LEVEL", "info"))); err != nil {
@@ -86,6 +88,15 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 		return nil, fmt.Errorf("KUBE_TERM_SESSION_MAX must be a positive duration like 8h: %v", err)
 	}
 
+	for _, g := range strings.Split(get("OIDC_ALLOWED_GROUPS", ""), ",") {
+		if g = strings.TrimPrefix(strings.TrimSpace(g), "/"); g != "" {
+			c.AllowedGroups = append(c.AllowedGroups, g)
+		}
+	}
+	if _, set := lookup("OIDC_REQUIRED_GROUP"); set {
+		return nil, fmt.Errorf("OIDC_REQUIRED_GROUP was replaced by OIDC_ALLOWED_GROUPS (a comma-separated list)")
+	}
+
 	switch c.AuthMode {
 	case "basic":
 		if !strings.Contains(c.BasicCredential, ":") {
@@ -94,11 +105,14 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 	case "oidc":
 		for name, v := range map[string]string{
 			"OIDC_ISSUER_URL": c.Issuer, "OIDC_CLIENT_ID": c.ClientID,
-			"OIDC_REDIRECT_URL": c.RedirectURL, "OIDC_REQUIRED_GROUP": c.RequiredGroup,
+			"OIDC_REDIRECT_URL": c.RedirectURL,
 		} {
 			if v == "" {
 				return nil, fmt.Errorf("oidc mode needs %s", name)
 			}
+		}
+		if len(c.AllowedGroups) == 0 {
+			return nil, fmt.Errorf("oidc mode needs OIDC_ALLOWED_GROUPS (one or more groups, comma-separated)")
 		}
 		ru, err := url.Parse(c.RedirectURL)
 		if err != nil || ru.Host == "" || (ru.Scheme != "http" && ru.Scheme != "https") {
