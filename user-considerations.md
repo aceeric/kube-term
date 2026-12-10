@@ -34,3 +34,20 @@
 
 Helm chart needs an option to mount a CA from a ConfigMap (terraform might create the configmap.)
 
+## Logging
+
+- Have to enable control plane logging in EKS
+- CloudWatch Logs, group /aws/eks/<cluster>/cluster, streams kube-apiserver-audit-*
+- EKS's audit policy is fixed by AWS, so you can't change what it records.
+  Writes are recorded with their request bodies. Example query (CloudWatch Logs
+  Insights):
+  ```text
+  fields @timestamp, verb, objectRef.resource, objectRef.namespace, objectRef.name, responseStatus.code
+  | filter user.username = "system:serviceaccount:kube-term:kube-term"
+  | sort @timestamp desc
+  ```
+- The alert that covers the guardrails' blind spot. A ValidatingAdmissionPolicy
+  can't protect itself; earlier we chose audit alerting to cover that. That's a
+  CloudWatch metric filter or alarm on create, update or delete of
+  validatingadmissionpolicies, validatingadmissionpolicybindings, and anything
+  in the kube-term namespace, by anyone other than DevOps.
