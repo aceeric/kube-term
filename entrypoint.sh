@@ -23,7 +23,13 @@ allowed=" fontSize fontFamily theme fontWeight fontWeightBold lineHeight letterS
           cursorStyle cursorBlink scrollback disableLeaveAlert rendererType "
 options_file=${TTYD_CLIENT_OPTIONS_FILE:-/etc/kube-term/terminal/client-options}
 
-client_options=(--client-option titleFixed=kube-term)
+# The browser tab's title: the role, in a session pod, so that tabs in
+# different roles are told apart.
+title=kube-term
+if [[ -n ${KUBE_TERM_ROLE:-} ]]; then
+  title="kube-term: ${KUBE_TERM_ROLE}"
+fi
+client_options=(--client-option "titleFixed=${title}")
 if [[ -f $options_file ]]; then
   n=0
   while IFS= read -r line || [[ -n $line ]]; do
