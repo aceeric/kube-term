@@ -150,14 +150,14 @@ func (m *SessionManager) Ensure(ctx context.Context, key sessionKey, expires tim
 	m.mu.Unlock()
 
 	if err := m.createObjects(ctx, sp, expires); err != nil {
-		m.log.Error("session pod not created", "event", "session_error", "user", key.User, "pod", sp.name, "error", err.Error())
+		m.log.Error("session pod not created", "event", "session_error", "user", key.User, "role", key.Role, "pod", sp.name, "error", err.Error())
 		m.mu.Lock()
 		m.forgetLocked(sp)
 		m.mu.Unlock()
 		m.deleteObjects(sp.name)
 		return sessionView{}, err
 	}
-	m.log.Info("session pod created", "event", "session_pod_created", "user", key.User, "pod", sp.name)
+	m.log.Info("session pod created", "event", "session_pod_created", "user", key.User, "role", key.Role, "pod", sp.name)
 	go m.watchStart(sp)
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -226,7 +226,7 @@ func (m *SessionManager) expire(sp *sessionPod) {
 	}
 	m.forgetLocked(sp)
 	m.mu.Unlock()
-	m.log.Info("session pod deleted", "event", "session_pod_deleted", "user", sp.key.User, "pod", sp.name,
+	m.log.Info("session pod deleted", "event", "session_pod_deleted", "user", sp.key.User, "role", sp.key.Role, "pod", sp.name,
 		"lifetime", m.now().Sub(sp.created).Round(time.Second).String())
 	m.deleteObjects(sp.name)
 }
@@ -265,7 +265,7 @@ func (m *SessionManager) watchStart(sp *sessionPod) {
 				sp.state, sp.podIP = podReady, p.Status.PodIP
 			}
 			m.mu.Unlock()
-			m.log.Info("session pod ready", "event", "session_pod_ready", "user", sp.key.User, "pod", sp.name,
+			m.log.Info("session pod ready", "event", "session_pod_ready", "user", sp.key.User, "role", sp.key.Role, "pod", sp.name,
 				"startup", m.now().Sub(sp.created).Round(100*time.Millisecond).String())
 			return
 		}
@@ -283,7 +283,7 @@ func (m *SessionManager) watchStart(sp *sessionPod) {
 				}
 			}
 			m.mu.Unlock()
-			m.log.Error("session pod failed", "event", "session_error", "user", sp.key.User, "pod", sp.name, "reason", why)
+			m.log.Error("session pod failed", "event", "session_error", "user", sp.key.User, "role", sp.key.Role, "pod", sp.name, "reason", why)
 			m.deleteObjects(sp.name)
 			return
 		}

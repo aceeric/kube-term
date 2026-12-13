@@ -171,6 +171,20 @@ func (k *fakeKube) credentialOwner(authHeader string) string {
 	return ""
 }
 
+// credentialRole is the role annotation of the session holding this
+// credential.
+func (k *fakeKube) credentialRole(authHeader string) string {
+	b, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(authHeader, "Basic "))
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, s := range k.objects["secrets"] {
+		if s["stringData"].(map[string]any)["credential"] == string(b) {
+			return s["metadata"].(map[string]any)["annotations"].(map[string]any)[annotationRole].(string)
+		}
+	}
+	return ""
+}
+
 // ---- a fake session-pod ttyd: requires a session's credential
 
 func newFakeSessionTTYD(t *testing.T, k *fakeKube) *httptest.Server {
@@ -180,6 +194,7 @@ func newFakeSessionTTYD(t *testing.T, k *fakeKube) *httptest.Server {
 			http.Error(w, "bad credential", 401)
 			return
 		}
+		w.Header().Set("X-Fake-Role", k.credentialRole(r.Header.Get("Authorization")))
 		if !isWebSocket(r) {
 			fmt.Fprintf(w, "session-of:%s path:%s", user, r.URL.Path)
 			return
@@ -233,7 +248,11 @@ func newSessionHarness(t *testing.T, extra map[string]string) *sessionHarness {
 	for k, v := range extra {
 		env[k] = v
 	}
-	h := newHarness(t, "oidc", env)
+	auth := "oidc"
+	if env["test:auth"] != "" {
+		auth = env["test:auth"]
+	}
+	h := newHarness(t, auth, env)
 	mgr, err := NewSessionManager(h.cfg, kube.client(), slog.New(slog.NewJSONHandler(h.logs, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -243,10 +262,15 @@ func newSessionHarness(t *testing.T, extra map[string]string) *sessionHarness {
 	return &sessionHarness{harness: h, kube: kube, mgr: mgr}
 }
 
-// loginAs logs in as a user (in the allowed group) and returns the cookie.
-func (h *sessionHarness) loginAs(user string) *http.Cookie {
+// loginAs logs in as a user (in the allowed group, or the given groups) and
+// returns the cookie.
+func (h *sessionHarness) loginAs(user string, groups ...string) *http.Cookie {
+	claims := map[string]any{"preferred_username": user}
+	if groups != nil {
+		claims["groups"] = groups
+	}
 	h.idp.mint = func(g codeGrant) string {
-		return h.idp.sign("RS256", h.idp.rsaKid, h.idp.claimsFor(g, map[string]any{"preferred_username": user}))
+		return h.idp.sign("RS256", h.idp.rsaKid, h.idp.claimsFor(g, claims))
 	}
 	ck := sessionFrom(h.login())
 	if ck == nil {
@@ -266,15 +290,22 @@ func (h *sessionHarness) get(ck *http.Cookie, path string) (int, string, http.He
 	return resp.StatusCode, body(resp), resp.Header
 }
 
+// The harness users' only allowed group, and so their only role.
+const roleBase = "/terminal/kube-term-app-dev/"
+
 // openTerminal loads the page until the session pod is ready, as the
 // browser's reloads would, and returns the proxied page.
 func (h *sessionHarness) openTerminal(ck *http.Cookie) string {
+	return h.openTerminalAt(ck, roleBase)
+}
+
+func (h *sessionHarness) openTerminalAt(ck *http.Cookie, path string) string {
 	for i := 0; i < 100; i++ {
-		status, b, _ := h.get(ck, "/terminal/")
+		status, b, _ := h.get(ck, path)
 		if status == 200 && strings.HasPrefix(b, "session-of:") {
 			return b
 		}
-		if status != 200 || !strings.Contains(b, "Starting your terminal") {
+		if status != 200 || !strings.Contains(b, "Starting your") {
 			h.t.Fatalf("terminal page: %d %s", status, b)
 		}
 		time.Sleep(30 * time.Millisecond)
@@ -294,7 +325,11 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func sessionWS(t *testing.T, h *sessionHarness, ck *http.Cookie) (net.Conn, *bufio.Reader) {
-	conn, br, status := wsDial(t, h.front.URL, ck, "")
+	return sessionWSAt(t, h, ck, roleBase)
+}
+
+func sessionWSAt(t *testing.T, h *sessionHarness, ck *http.Cookie, base string) (net.Conn, *bufio.Reader) {
+	conn, br, status := wsDialPath(t, h.front.URL, base+"ws", ck, "", "http://dtk.io")
 	if status != 101 {
 		conn.Close()
 		t.Fatalf("WebSocket upgrade: %d", status)
@@ -323,8 +358,8 @@ func TestSessionLifecycle(t *testing.T) {
 	h.kube.readyAfter = 3
 	alice := h.loginAs("alice")
 
-	status, page, hdr := h.get(alice, "/terminal/")
-	if status != 200 || !strings.Contains(page, "Starting your terminal") || hdr.Get("Cache-Control") != "no-store" {
+	status, page, hdr := h.get(alice, roleBase)
+	if status != 200 || !strings.Contains(page, "Starting your kube-term-app-dev terminal") || hdr.Get("Cache-Control") != "no-store" {
 		t.Fatalf("first load: %d %q", status, page)
 	}
 	if got := h.openTerminal(alice); got != "session-of:alice path:/terminal/" {
@@ -335,7 +370,7 @@ func TestSessionLifecycle(t *testing.T) {
 		t.Fatalf("objects: pods %v secrets %v", pods, h.kube.names("secrets"))
 	}
 	// Assets and the token come from the pod too.
-	if status, b, _ := h.get(alice, "/terminal/token"); status != 200 || b != "session-of:alice path:/terminal/token" {
+	if status, b, _ := h.get(alice, roleBase+"token"); status != 200 || b != "session-of:alice path:/terminal/token" {
 		t.Fatalf("token: %d %q", status, b)
 	}
 	conn, br := sessionWS(t, h, alice)
@@ -418,14 +453,14 @@ func TestSessionNotReady(t *testing.T) {
 	h := newSessionHarness(t, nil)
 	h.kube.readyAfter = 1 << 30
 	alice := h.loginAs("alice")
-	if status, _, _ := h.get(alice, "/terminal/token"); status != 503 {
+	if status, _, _ := h.get(alice, roleBase+"token"); status != 503 {
 		t.Fatalf("token without a pod: %d", status)
 	}
-	h.get(alice, "/terminal/")
-	if status, _, _ := h.get(alice, "/terminal/token"); status != 503 {
+	h.get(alice, roleBase)
+	if status, _, _ := h.get(alice, roleBase+"token"); status != 503 {
 		t.Fatalf("token while starting: %d", status)
 	}
-	conn, _, status := wsDial(t, h.front.URL, alice, "")
+	conn, _, status := wsDialPath(t, h.front.URL, roleBase+"ws", alice, "", "http://dtk.io")
 	conn.Close()
 	if status != 503 {
 		t.Fatalf("WebSocket while starting: %d", status)
@@ -444,9 +479,9 @@ func TestSessionStartFailure(t *testing.T) {
 	h := newSessionHarness(t, nil)
 	h.kube.failWith = "ImagePullBackOff"
 	alice := h.loginAs("alice")
-	h.get(alice, "/terminal/")
+	h.get(alice, roleBase)
 	waitFor(t, "failed pod deleted", func() bool { return len(h.kube.names("pods")) == 0 })
-	status, page, _ := h.get(alice, "/terminal/")
+	status, page, _ := h.get(alice, roleBase)
 	if status != 503 || !strings.Contains(page, "ImagePullBackOff") {
 		t.Fatalf("failure page: %d %q", status, page)
 	}
@@ -510,10 +545,10 @@ func TestSessionManifests(t *testing.T) {
 	// Never the front's app.kubernetes.io/name=kube-term: the Deployment's
 	// ReplicaSet would adopt and delete the pod.
 	if labels[labelComponent] != "session" || labels[labelName] != "kube-term-session" || labels[labelPartOf] != "kube-term" ||
-		labels[labelSession] != (sessionKey{User: "alice"}).hash() {
+		labels[labelSession] != (sessionKey{User: "alice", Role: "kube-term-app-dev"}).hash() {
 		t.Errorf("labels %v", labels)
 	}
-	if md["annotations"].(map[string]any)[annotationUser] != "alice" {
+	if md["annotations"].(map[string]any)[annotationUser] != "alice" || md["annotations"].(map[string]any)[annotationRole] != "kube-term-app-dev" {
 		t.Error("user annotation")
 	}
 	owner := md["ownerReferences"].([]any)[0].(map[string]any)
@@ -544,7 +579,7 @@ func TestSessionManifests(t *testing.T) {
 		v, _ := e["value"].(string)
 		env[e["name"].(string)] = v
 	}
-	for k, want := range map[string]string{"KUBE_TERM_USER": "alice", "TTYD_BASE_PATH": "/terminal",
+	for k, want := range map[string]string{"KUBE_TERM_USER": "alice", "KUBE_TERM_ROLE": "kube-term-app-dev", "TTYD_BASE_PATH": "/terminal",
 		"TTYD_CREDENTIAL_FILE": sessionMount + "/credential", "TTYD_CLIENT_OPTIONS_FILE": sessionMount + "/client-options",
 		"KUBE_TERM_NAMESPACES": "appdev1 appdev2", "KUBE_TERM_SESSION": "1"} {
 		if env[k] != want {

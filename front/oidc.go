@@ -285,6 +285,25 @@ func allowedGroup(groups, allowed []string) string {
 	return ""
 }
 
+// userRoles returns the user's groups that are allowed, in the order of
+// allowed (leading "/" removed), without duplicates.
+func userRoles(groups, allowed []string) []string {
+	have := map[string]bool{}
+	for _, g := range groups {
+		have[strings.TrimPrefix(g, "/")] = true
+	}
+	var roles []string
+	seen := map[string]bool{}
+	for _, a := range allowed {
+		a = strings.TrimPrefix(a, "/")
+		if have[a] && !seen[a] {
+			roles = append(roles, a)
+			seen[a] = true
+		}
+	}
+	return roles
+}
+
 // logClaims logs, at debug level and before any check, what an ID token
 // says about the user: the claim names, the identifying claims, and the
 // username and groups kube-term would take from it. The token itself, the

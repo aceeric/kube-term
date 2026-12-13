@@ -44,7 +44,7 @@ spec:
             # terminal. A leading "/" (Keycloak's full group path) is ignored
             # when comparing; case counts.
             - name: OIDC_ALLOWED_GROUPS
-              value: kube-term-app-dev
+              value: kube-term-app-dev,devops
           volumeMounts:
             - name: issuer-ca
               mountPath: /etc/kube-term/ca

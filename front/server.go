@@ -187,6 +187,7 @@ func clientAddr(r *http.Request) string {
 // handleTerminal serves everything under the base path: authenticate, then proxy.
 func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	var user string
+	var roles []string
 	deadline := time.Time{}
 	switch s.cfg.AuthMode {
 	case "basic":
@@ -212,6 +213,7 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		user = sd.User
+		roles = sd.Roles
 		deadline = time.Unix(sd.Exp, 0)
 	}
 
@@ -231,7 +233,7 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 	}
 	if s.sessions != nil {
-		s.serveSession(w, r.WithContext(ctx), user, deadline)
+		s.serveSession(w, r.WithContext(ctx), user, roles, deadline)
 		return
 	}
 	if !isWebSocket(r) {
@@ -349,7 +351,8 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 			"You're logged in as "+id.Username+", but kube-term requires membership in "+need+".")
 		return
 	}
-	val, err := s.cookies.encode(sessionCookie, sessionData{User: id.Username, Exp: s.now().Add(s.cfg.SessionMax).Unix()})
+	val, err := s.cookies.encode(sessionCookie, sessionData{User: id.Username, Exp: s.now().Add(s.cfg.SessionMax).Unix(),
+		Roles: userRoles(id.Groups, s.cfg.AllowedGroups)})
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

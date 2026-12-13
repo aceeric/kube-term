@@ -143,10 +143,12 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 |---|---|
 | `login` | Successful login: `user`, `groups`, `allowed_by` (the allowed group that admitted the user), `session_expires` |
 | `login_denied` | `reason`: `not_in_group`, `invalid_id_token`, `state_mismatch`, `token_exchange`, `idp_error` |
-| `terminal_session` | A terminal closed: `user`, `started`, `duration` (per-session mode: also `pod`) |
+| `terminal_session` | A terminal closed: `user`, `started`, `duration` (per-session mode: also `role`, `pod`) |
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
 | `logout` | `user` |
-| `session_pod_created`, `session_pod_ready`, `session_pod_deleted` | Per-session mode: `user`, `pod`; ready adds `startup`, deleted adds `lifetime` |
+| `session_pod_created`, `session_pod_ready`, `session_pod_deleted` | Per-session mode: `user`, `role`, `pod`; ready adds `startup`, deleted adds `lifetime` |
+| `role_denied` | Per-session OIDC mode: a URL named a role that isn't one of the user's (`user`, `role`, `roles`, `path`, `client`) |
+| `role_unusable` | Per-session OIDC mode: an allowed group of the user's can't be a URL path segment (e.g. contains a space), so it's not offered |
 | `session_error` | Per-session mode: a session pod couldn't be created or didn't start (`reason`) |
 | `session_sweep` | Per-session mode: leftover session objects deleted at startup or shutdown (`count`) |
 
@@ -183,24 +185,51 @@ cookies and the client secret.
 
 Set by the `*-session` overlays (`task kustomize-deploy MODE=per-session`).
 Instead of a terminal container shared by everyone, each user gets a
-**session pod** of their own, started when they open the terminal and deleted
-when they close it.
+**session pod** of their own for each role they use, started when they open
+the terminal and deleted when they close it.
 
 ```
 browser ──▶ Gateway ──▶ front (Deployment, 1 replica, SA kube-term-front)
                           │ creates/deletes, proxies with a per-pod credential
                           ▼
-                        session pod per user (SA kube-term, the app-dev role)
+                        session pod per user and role (SA kube-term, the app-dev role, for now)
                           └─ ttyd :7681 ── bash ── kubectl / helm / k9s
 ```
 
+**Roles in the URL** (OIDC login). A role is one of the user's groups that
+is also in `OIDC_ALLOWED_GROUPS`, as recorded in the signed session cookie at
+login. Each browser tab picks one in its URL:
+- **`/terminal/<role>/`** opens a terminal in that role, e.g.
+  `/terminal/devops/` and `/terminal/team-a-dev/` side by side in two tabs.
+  Bookmarkable.
+- **`/terminal/`** sends a user with one role straight to it, and shows a
+  page of links (in `OIDC_ALLOWED_GROUPS` order) to a user with several.
+- **A role the user doesn't have** (another allowed group, any other group, a
+  made-up name) gets 403, a page linking back to the choice, and a
+  `role_denied` warning in the log. The check uses only the cookie, so a
+  user's roles change at their next login. No pod is created for a refused
+  role.
+- `/terminal/<role>` gets a trailing slash; a Keycloak full path
+  (`/team-a-dev`) is the role `team-a-dev`. A group that can't be a path
+  segment (spaces, slashes, `oauth2`) isn't offered (`role_unusable` in the log).
+- **The front strips the role before proxying**, so the session pod's ttyd
+  still serves `/terminal/`; the browser's relative URLs (`token`, `ws`) keep
+  the role.
+- **Basic-auth login has no roles:** `/terminal/` is the terminal, one pod
+  per user, as in step 1.
+
+Until impersonation (the next step), every role runs as ServiceAccount
+`kube-term`: the role chooses the pod, not yet its rights.
+
 **Lifecycle**
-- **Opening `/terminal/`** creates the user's session pod if there's none, and
-  shows "Starting your terminal…" (reloading itself every second) until it's
-  ready. A few seconds, more on the first pull of the image.
-- **Every tab is a terminal in the same pod**: its own shell, shared files
-  (`$HOME`).
-- **The pod is deleted when the last terminal has been closed for
+- **Opening `/terminal/<role>/`** creates the user's session pod for that role
+  if there's none, and shows "Starting your <role> terminal…" (reloading
+  itself every second) until it's ready. A few seconds, more on the first pull
+  of the image.
+- **Every tab in the same role is a terminal in the same pod**: its own shell,
+  shared files (`$HOME`). Tabs in different roles are in different pods and
+  share nothing.
+- **A role's pod is deleted when its last terminal has been closed for
   `KUBE_TERM_SESSION_GRACE`** (15s): long enough that reloading the page
   reconnects to the same pod. Files in `$HOME` go with it.
 - **A pod no terminal connects to** (the tab was closed while it started) is
@@ -234,8 +263,10 @@ browser ──▶ Gateway ──▶ front (Deployment, 1 replica, SA kube-term-f
   Service would route to them.
 
 **Identity (this step).** Session pods run as ServiceAccount `kube-term`, the
-app-dev role, exactly like the single-pod terminal. Per-user identities
-(impersonation, roles chosen per tab) come in the next steps.
+app-dev role, exactly like the single-pod terminal, whatever their URL role.
+Each carries `KUBE_TERM_USER`, `KUBE_TERM_ROLE` and the annotations
+`kube-term.io/user` and `kube-term.io/role`. Impersonation (each role's own
+rights) is the next step.
 
 **Front settings in per-session mode** (the overlay sets them):
 
@@ -458,6 +489,16 @@ kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 - Per-session: `task kustomize-deploy AUTH=<auth> TLS=<tls> MODE=per-session`.
   Switching between the two with `kubectl apply` works both ways (the terminal
   container, volumes and ServiceAccount change on the Deployment).
+
+### Upgrading to the roles-in-the-URL version
+
+- Rebuild the image and redeploy with `MODE=per-session`. Bookmarks of
+  `/terminal/` still work (the role page or the single role). Everyone logs in
+  again anyway (the new front has a new signing key), which records the roles.
+- The `oidc-mock-*` components now allow `kube-term-app-dev,devops`, to test
+  two roles. In single-pod mode a `devops` login gets the same app-dev rights
+  as everyone.
+- Single-pod mode and basic login are unchanged.
 
 ### Upgrading to the allowed-groups version
 
@@ -732,17 +773,28 @@ On dtk, with the mock IdP:
 
 1. `task image image-export && task kustomize-deploy AUTH=oidc TLS=<tls> MODE=per-session`
 2. In one shell: `kubectl -n kube-term get pods -w`
-3. Log in at `/terminal/`: "Starting your terminal…", then the terminal. A pod
-   `kube-term-session-<hash>-<suffix>` appears (annotation `kube-term.io/user`).
-4. Open a second tab: same pod. Close one tab: the pod stays. Close the
-   other: the pod and its Secret go about 15 seconds later.
+3. Log in at `/terminal/` with the mock's default claims (one group,
+   `kube-term-app-dev`): redirected to `/terminal/kube-term-app-dev/`,
+   "Starting your kube-term-app-dev terminal…", then the terminal. A pod
+   `kube-term-session-<hash>-<suffix>` appears (annotations `kube-term.io/user`,
+   `kube-term.io/role`; `echo $KUBE_TERM_ROLE` in the terminal).
+4. Open a second tab at the same URL: same pod. Close one tab: the pod stays.
+   Close the other: the pod and its Secret go about 15 seconds later.
 5. Reload the page: same pod (`touch ~/x` survives the reload).
-6. Log in as a second user (a private window, another `preferred_username`):
-   a second pod.
-7. `kubectl -n kube-term logs deploy/kube-term` for the `session_pod_*` events.
-8. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
+6. Type `/terminal/devops/`: 403 "Not authorized", and a `role_denied` line
+   in the front's log. No pod.
+7. Log out, log in with
+   `{"preferred_username": "alice", "groups": ["kube-term-app-dev", "devops"]}`
+   (the mock overlays allow both groups): `/terminal/` shows the role page.
+   Open each role in its own tab: two pods, `~/x` made in one isn't in the
+   other. Close the devops tab: only its pod goes.
+8. Log in as a second user (a private window, another `preferred_username`):
+   their own pods.
+9. `kubectl -n kube-term logs deploy/kube-term` for the `session_pod_*` events
+   (with `role`).
+10. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
    (NetworkPolicy); from the pod list, no credential in `kubectl get pod -o yaml`.
-9. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
+11. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
    go with the old front.
 
 ## What was tested before delivery
@@ -783,7 +835,27 @@ On dtk, with the mock IdP:
   front's labels, and a Deployment selector and Service selector that **don't**
   match session pods.
 
-Not yet run: on the cluster (see "Test per-session mode").
+Step 1 was then run on dtk by the user (the checklist in "Test per-session
+mode"): all as expected.
+
+**Per-session mode, step 2 (roles in the URL):**
+
+- The step-1 tests, moved to `/terminal/<role>/`, with ttyd still seeing
+  `/terminal/` paths.
+- New tests (`front/roles_test.go`): the role page (only the user's usable
+  roles, in configured order, no pod started); a single role redirected to;
+  `/terminal/<role>` without a slash redirected; 403 plus `role_denied` and no
+  pod for another allowed group, an unknown group, `oauth2`, an encoded space,
+  page, token and WebSocket alike; an encoded `/../` in the path refused
+  (400); two roles giving two pods, each tab's requests reaching its own
+  role's pod (checked by the credential the fake ttyd receives), closing one
+  role's last terminal deleting only that pod; no usable role; basic login
+  without roles; `userRoles` (order, full paths, duplicates) and
+  `validRoleName`; all under the race detector.
+- Mutation checks: dropping the membership check, or not stripping the role
+  before proxying, each makes tests fail.
+
+Not yet run on the cluster.
 
 **Allowed groups:**
 
@@ -979,8 +1051,8 @@ ServiceAccount. The per-session mode will need both to target a group (e.g.
 `kube-term:app-dev`) that sessions impersonate instead.
 
 Status: per-session mode is being built in steps. Step 1 (session pods, their
-lifecycle and the proxying, see "Per-session mode") is done; roles in the URL,
-impersonation, shell polish and hardening follow.
+lifecycle and the proxying, see "Per-session mode") and step 2 (roles in the
+URL) are done; impersonation, shell polish and hardening follow.
 
 ### Toward the Helm chart
 

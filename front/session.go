@@ -25,6 +25,10 @@ const (
 type sessionData struct {
 	User string `json:"u"`
 	Exp  int64  `json:"exp"`
+	// Roles are the user's groups that are in OIDC_ALLOWED_GROUPS, fixed at
+	// login, in the order of OIDC_ALLOWED_GROUPS. Per-session mode lets the
+	// user open terminals in each of them (/terminal/<role>/).
+	Roles []string `json:"r,omitempty"`
 }
 
 type loginData struct {

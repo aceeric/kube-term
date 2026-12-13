@@ -1,3 +1,5 @@
+{"preferred_username": "alice", "groups": ["kube-term-app-dev", "devops"]}
+
 ======
 CLAUDE
 ======
@@ -267,13 +269,39 @@ Step 2 is next: the role in the URL and the role page.
 ERIC
 ======
 
-
+This test worked perfectly - please proceed
 
 ======
 CLAUDE
 ======
 
+Now implement roles: the cookie carries the user's allowed groups, and per-session mode routes by `/terminal/<role>/`.
 
+Now the README edits.
+
+Both mutations are caught. Now the README's tested and upgrade notes, then the overlay check and package.
+
+Step 2 (roles in the URL) is done and in `kube-term-increment-2.tar.gz`. All the front's Go tests pass, including under the race detector. I haven't run it on a cluster.
+
+**How it works:**
+- **One role:** `/terminal/` sends the user straight to it.
+- **Several roles:** `/terminal/` shows a page with a link per role, in `OIDC_ALLOWED_GROUPS` order.
+- **Each tab picks its role in the URL**, for example `/terminal/devops/`. Each user gets one pod per role, so tabs in the same role share a pod and tabs in different roles don't.
+- **A role the user doesn't have** gets a 403 page and a `role_denied` warning in the front's log, and no pod is started. This applies to the page, the token and the WebSocket alike.
+- **The front removes the role from the path before passing requests to the session pod**, so the terminal inside still runs at `/terminal/`.
+- **Basic login has no roles:** `/terminal/` is the terminal, as in step 1.
+- **The front's log** now includes the role in its terminal and session-pod events, and logs `role_unusable` for an allowed group that can't be used in a URL (one with a space, say).
+
+**Changes you'll notice:**
+- **Encoded paths:** a path with an encoded `/../` (like `team-a-dev%2F..%2Fdevops`) now gets a 400 instead of being passed to the pod. The tests turned up that case and the front now refuses it.
+- **Mock settings:** the mock login components now allow `kube-term-app-dev,devops`, so you can test two roles. In single-pod mode a `devops` user gets the same app-dev rights as everyone else.
+
+**Rights:** every role still runs as the `kube-term` ServiceAccount. The role decides which pod you get, but not yet what you can do; that comes with impersonation in step 3.
+
+To test on dtk, rebuild the image and deploy with `MODE=per-session`. The full checklist is under "Test per-session mode" in the README. The new checks are:
+- **Default mock login:** you're redirected to `/terminal/kube-term-app-dev/`, and `echo $KUBE_TERM_ROLE` shows that role.
+- **Typing `/terminal/devops/`:** you get a 403, a `role_denied` line in the log, and no pod.
+- **Logging in with `"groups": ["kube-term-app-dev", "devops"]`:** you get the role page. Opening each role in its own tab gives two pods that don't share files, and closing the devops tab deletes only its pod.
 
 
 

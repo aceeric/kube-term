@@ -648,12 +648,16 @@ func wsDial(t *testing.T, frontURL string, ck *http.Cookie, basic string) (net.C
 }
 
 func wsDialOrigin(t *testing.T, frontURL string, ck *http.Cookie, basic, origin string) (net.Conn, *bufio.Reader, int) {
+	return wsDialPath(t, frontURL, "/terminal/ws", ck, basic, origin)
+}
+
+func wsDialPath(t *testing.T, frontURL, path string, ck *http.Cookie, basic, origin string) (net.Conn, *bufio.Reader, int) {
 	u, _ := url.Parse(frontURL)
 	conn, err := net.Dial("tcp", u.Host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := "GET /terminal/ws HTTP/1.1\r\nHost: dtk.io\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+	req := "GET " + path + " HTTP/1.1\r\nHost: dtk.io\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
 		"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n"
 	if origin != "" {
 		req += "Origin: " + origin + "\r\n"
