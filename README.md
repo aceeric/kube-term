@@ -127,6 +127,7 @@ with port-forward when there's no IdP.
 | `OIDC_GROUPS_CLAIM` | `groups` | A list or a single string; missing means no groups |
 | `OIDC_ALLOWED_GROUPS` | | Required. Comma-separated; membership in any one admits the user. Spaces around names and a leading `/` (Keycloak's full group path) are ignored; case counts. Replaces `OIDC_REQUIRED_GROUP`, which is now refused at startup. In the chart: a list in values.yaml, joined with commas |
 | `KUBE_TERM_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`; see "Debug logging" |
+| `KUBE_TERM_MODE` | `single` | `single` or `per-session`; see "Per-session mode" for its settings |
 | `OIDC_CA_FILE` | | PEM file of extra CAs to trust, on top of the system's, when calling the issuer (a private CA). Read at startup |
 
 Endpoints: `<base>/oauth2/login`, `<base>/oauth2/callback`,
@@ -142,9 +143,12 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 |---|---|
 | `login` | Successful login: `user`, `groups`, `allowed_by` (the allowed group that admitted the user), `session_expires` |
 | `login_denied` | `reason`: `not_in_group`, `invalid_id_token`, `state_mismatch`, `token_exchange`, `idp_error` |
-| `terminal_session` | A terminal closed: `user`, `started`, `duration` |
+| `terminal_session` | A terminal closed: `user`, `started`, `duration` (per-session mode: also `pod`) |
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
 | `logout` | `user` |
+| `session_pod_created`, `session_pod_ready`, `session_pod_deleted` | Per-session mode: `user`, `pod`; ready adds `startup`, deleted adds `lifetime` |
+| `session_error` | Per-session mode: a session pod couldn't be created or didn't start (`reason`) |
+| `session_sweep` | Per-session mode: leftover session objects deleted at startup or shutdown (`count`) |
 
 ### Debug logging
 
@@ -174,6 +178,87 @@ At `debug` the front adds:
 
 Never logged at any level: the authorization code, `state`, `nonce`, tokens,
 cookies and the client secret.
+
+## Per-session mode
+
+Set by the `*-session` overlays (`task kustomize-deploy MODE=per-session`).
+Instead of a terminal container shared by everyone, each user gets a
+**session pod** of their own, started when they open the terminal and deleted
+when they close it.
+
+```
+browser ──▶ Gateway ──▶ front (Deployment, 1 replica, SA kube-term-front)
+                          │ creates/deletes, proxies with a per-pod credential
+                          ▼
+                        session pod per user (SA kube-term, the app-dev role)
+                          └─ ttyd :7681 ── bash ── kubectl / helm / k9s
+```
+
+**Lifecycle**
+- **Opening `/terminal/`** creates the user's session pod if there's none, and
+  shows "Starting your terminal…" (reloading itself every second) until it's
+  ready. A few seconds, more on the first pull of the image.
+- **Every tab is a terminal in the same pod**: its own shell, shared files
+  (`$HOME`).
+- **The pod is deleted when the last terminal has been closed for
+  `KUBE_TERM_SESSION_GRACE`** (15s): long enough that reloading the page
+  reconnects to the same pod. Files in `$HOME` go with it.
+- **A pod no terminal connects to** (the tab was closed while it started) is
+  deleted after `KUBE_TERM_SESSION_START_TIMEOUT` plus the grace period.
+- **The login session's end** (`KUBE_TERM_SESSION_MAX`) closes the user's
+  terminals, so their pod goes too.
+- **A pod that can't start** (e.g. the image can't be pulled) is deleted, and
+  the page says why; reloading tries again.
+
+**The front manages everything; session pods know nothing about logins.**
+- The front counts open terminals per pod in memory, so it runs as **one
+  replica**; the overlay's rollout strategy stops the old front before the new
+  one starts.
+- **Backstops when the front can't clean up:** session pods and their Secrets
+  are owned by the front's pod (Kubernetes deletes them with it); each session
+  pod has `activeDeadlineSeconds` at its login session's end plus a minute; and
+  the front deletes leftover session objects (label
+  `app.kubernetes.io/name=kube-term-session`) when it starts and stops. Session
+  cookies don't survive a front restart anyway (the signing key is per
+  process).
+
+**Protection of session pods.** Their ttyd listens on the pod network:
+- It requires a **per-pod credential** (random, HTTP basic auth) that the front
+  creates and passes to the pod in a Secret, never in the pod spec (which
+  everyone with read access can see). The browser of the pod's own user gets
+  it from ttyd's token endpoint, as ttyd's login works; that gives them nothing
+  they don't already have.
+- A **NetworkPolicy** admits only the front's pods to port 7681.
+- Session pods are labeled `kube-term-session`, never `kube-term`: the front
+  Deployment's ReplicaSet would otherwise adopt and delete them, and the
+  Service would route to them.
+
+**Identity (this step).** Session pods run as ServiceAccount `kube-term`, the
+app-dev role, exactly like the single-pod terminal. Per-user identities
+(impersonation, roles chosen per tab) come in the next steps.
+
+**Front settings in per-session mode** (the overlay sets them):
+
+| Variable | Default | |
+|---|---|---|
+| `KUBE_TERM_POD_NAMESPACE`, `KUBE_TERM_POD_NAME`, `KUBE_TERM_POD_UID` | | Required, from the Downward API: session pods run in the front's namespace and are owned by its pod |
+| `KUBE_TERM_SESSION_IMAGE` | | Required. The overlay sets it to the same image as the front (kustomize's `images:` doesn't rewrite env values; keep them in step) |
+| `KUBE_TERM_SESSION_IMAGE_PULL_POLICY` | `IfNotPresent` | The overlay uses `Always`, like the Deployment, while images are tagged `latest` |
+| `KUBE_TERM_SESSION_SERVICEACCOUNT` | `kube-term` | |
+| `KUBE_TERM_SESSION_GRACE` | `15s` | `0s` deletes the pod as soon as its last terminal closes |
+| `KUBE_TERM_SESSION_START_TIMEOUT` | `90s` | |
+| `KUBE_TERM_SESSION_PORT` | `7681` | ttyd in the session pod |
+| `KUBE_TERM_NAMESPACES`, `KUBE_TERM_DEFAULT_NAMESPACE` | | Passed on to session pods |
+| `KUBE_TERM_TERMINAL_OPTIONS_FILE` | | Fonts and colors, copied into each session pod's Secret |
+
+Session pods: requests 50m CPU and 128Mi, limit 1Gi (enough for k9s); `$HOME`
+up to 1Gi; restricted Pod Security; `restartPolicy: Never`.
+
+**The front's own permissions** (`components/per-session/rbac.yaml`): create,
+get, list and delete pods, and create, list and delete Secrets, in its
+namespace. Nothing else: in this mode it holds no cluster role. (A pod creator
+can run pods as any ServiceAccount of its namespace, so the front can start
+pods as `kube-term`: that's the point.)
 
 ## Terminal appearance
 
@@ -274,7 +359,7 @@ tools.d/
   30-ttyd.sh
   40-k9s.sh                     k9s, plus its bundled skins
 front/                          kube-term-front (Go, standard library only) and its tests
-entrypoint.sh                   starts ttyd (loopback only, --auth-header)
+entrypoint.sh                   starts ttyd: loopback + --auth-header beside the front, or pod network + credential in a session pod
 bin/appns                       create/delete the app namespaces
 rootfs/etc/profile.d/kube-term.sh   kubeconfig, completion, `k`/`kns`, prompt, banner, k9s config
 rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
@@ -288,10 +373,12 @@ deploy/                         kustomize
     40-admission-policy.yaml    constraints on the app-dev role only
     terminal-options.conf       the terminal's fonts and colors (ConfigMap via configMapGenerator)
   overlays/<auth>-<tls>/        what you deploy: the base plus components (see "Deploy")
+  overlays/<auth>-<tls>-session/  the same in per-session mode
   components/dtk-gateway-http/  HTTPRoute on desktop-kubernetes' Gateway, listener http (tls: none)
   components/dtk-gateway-https/ HTTPRoute on listener https, plus http→https redirect (tls: 1way, mtls)
   components/oidc-mock-http/    OIDC via the mock-oauth2-server add-on, over http (tls: none)
   components/oidc-mock-https/   the same over https on port 8443, trusting the gateway CA (tls: 1way, mtls)
+  components/per-session/       per-session mode: front ServiceAccount and Role, NetworkPolicy, Deployment patch
   components/eks-no-imds/       optional (EKS): no instance metadata from the terminal
 test/verify-role.sh             checks every expected allow/deny (task verify-role)
 ```
@@ -362,6 +449,15 @@ If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
 or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
+
+### Upgrading to the per-session version
+
+- Rebuild the image (`task image image-export`): the front has the new mode,
+  and `entrypoint.sh` the session-pod way of starting ttyd.
+- Single-pod mode is unchanged: `task kustomize-deploy AUTH=<auth> TLS=<tls>`.
+- Per-session: `task kustomize-deploy AUTH=<auth> TLS=<tls> MODE=per-session`.
+  Switching between the two with `kubectl apply` works both ways (the terminal
+  container, volumes and ServiceAccount change on the Deployment).
 
 ### Upgrading to the allowed-groups version
 
@@ -630,7 +726,64 @@ appns delete appdev1                         # namespace and everything in it
 shows the current one. The earlier jailbreak script now fails at its first line
 (`create ns jailbreak`).
 
+## Test per-session mode
+
+On dtk, with the mock IdP:
+
+1. `task image image-export && task kustomize-deploy AUTH=oidc TLS=<tls> MODE=per-session`
+2. In one shell: `kubectl -n kube-term get pods -w`
+3. Log in at `/terminal/`: "Starting your terminal…", then the terminal. A pod
+   `kube-term-session-<hash>-<suffix>` appears (annotation `kube-term.io/user`).
+4. Open a second tab: same pod. Close one tab: the pod stays. Close the
+   other: the pod and its Secret go about 15 seconds later.
+5. Reload the page: same pod (`touch ~/x` survives the reload).
+6. Log in as a second user (a private window, another `preferred_username`):
+   a second pod.
+7. `kubectl -n kube-term logs deploy/kube-term` for the `session_pod_*` events.
+8. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
+   (NetworkPolicy); from the pod list, no credential in `kubectl get pod -o yaml`.
+9. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
+   go with the old front.
+
 ## What was tested before delivery
+
+**Per-session mode (increment 2, step 1):**
+
+- The front's new tests, against a fake Kubernetes API (pods and Secrets,
+  label selectors, bearer token) and a fake session ttyd that only answers
+  requests carrying a credential stored in one of the Secrets:
+  - the page shows "Starting your terminal…" until the pod is ready, then the
+    pod's page, assets and token; terminals reach the user's own pod;
+  - a second tab shares the pod, closing one of two keeps it, closing the last
+    deletes the pod and Secret after the grace period;
+  - a reload within the grace period keeps the same pod;
+  - two users get two pods, each cookie reaching only its owner's pod, and pod
+    names don't contain user names;
+  - before the pod is ready, assets, the token and the WebSocket get 503;
+  - an image pull failure deletes the pod and shows the reason; the next load
+    starts a new one;
+  - an unused pod is deleted after the start timeout plus grace;
+  - the login session's expiry closes the terminal, and the pod goes;
+  - the manifests: credential in the Secret only, terminal options copied,
+    labels, controller owner reference to the front pod,
+    `activeDeadlineSeconds`, restricted security contexts, image and env;
+  - the startup sweep deletes session objects in the namespace only;
+  - configuration defaults and every invalid value;
+  - all of it under the race detector.
+- Mutation checks: not sending the credential, or deleting a pod while a
+  terminal is still open, each makes a test fail.
+- The session Pod and Secret manifests against the Kubernetes 1.34 schema and
+  Pod Security "restricted".
+- `entrypoint.sh` in both ways of starting ttyd (stub `ttyd`), and a credential
+  file without `user:password` refused.
+- All twelve overlays (emulated kustomize, now with `$patch: delete`):
+  per-session ones have only the front container, the `kube-term-front`
+  ServiceAccount and its Role, the mode's env with the session image equal to
+  the front's, a NetworkPolicy whose selectors match the session pods' and the
+  front's labels, and a Deployment selector and Service selector that **don't**
+  match session pods.
+
+Not yet run: on the cluster (see "Test per-session mode").
 
 **Allowed groups:**
 
@@ -824,6 +977,10 @@ policies. One change is known to be needed for that: today the app-dev role's
 bindings and the admission policies' match conditions name kube-term's
 ServiceAccount. The per-session mode will need both to target a group (e.g.
 `kube-term:app-dev`) that sessions impersonate instead.
+
+Status: per-session mode is being built in steps. Step 1 (session pods, their
+lifecycle and the proxying, see "Per-session mode") is done; roles in the URL,
+impersonation, shell polish and hardening follow.
 
 ### Toward the Helm chart
 

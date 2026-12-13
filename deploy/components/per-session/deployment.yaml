@@ -1,0 +1,73 @@
+# Strategic merge patch on the base Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-term
+  namespace: kube-term
+spec:
+  # One front at a time: it owns all session pods and counts their open
+  # terminals in memory. The old front stops (and its session pods with it)
+  # before the new one starts.
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        # Lets the session NetworkPolicy admit the front only.
+        app.kubernetes.io/component: front
+    spec:
+      serviceAccountName: kube-term-front
+      containers:
+        # Terminals run in session pods instead.
+        - name: terminal
+          $patch: delete
+        - name: front
+          env:
+            - name: KUBE_TERM_MODE
+              value: per-session
+            # The front's own pod: session pods run in its namespace, and are
+            # owned by it (Kubernetes deletes them with it).
+            - name: KUBE_TERM_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: KUBE_TERM_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: KUBE_TERM_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            # The session pods' image: kustomize's images: doesn't rewrite env
+            # values, so keep this in step with base/kustomization.yaml.
+            - name: KUBE_TERM_SESSION_IMAGE
+              value: ghcr.io/aceeric/kube-term:latest
+            - name: KUBE_TERM_SESSION_IMAGE_PULL_POLICY
+              value: Always
+            - name: KUBE_TERM_SESSION_SERVICEACCOUNT
+              value: kube-term
+            # Seconds a session pod stays after its last terminal closes, so
+            # a page reload reconnects to the same pod (and $HOME).
+            - name: KUBE_TERM_SESSION_GRACE
+              value: 15s
+            - name: KUBE_TERM_SESSION_START_TIMEOUT
+              value: 90s
+            # Passed on to session pods (see the terminal container in base).
+            - name: KUBE_TERM_NAMESPACES
+              value: appdev1 appdev2
+            - name: KUBE_TERM_DEFAULT_NAMESPACE
+              value: appdev1
+            - name: KUBE_TERM_TERMINAL_OPTIONS_FILE
+              value: /etc/kube-term/terminal/client-options
+          volumeMounts:
+            - name: terminal-options
+              mountPath: /etc/kube-term/terminal
+              readOnly: true
+      volumes:
+        - name: home
+          $patch: delete
+        - name: tmp
+          $patch: delete

@@ -21,8 +21,16 @@ type Server struct {
 	provider *Provider // nil in basic mode
 	cookies  *cookieCodec
 	proxy    *httputil.ReverseProxy
+	sessions *SessionManager // per-session mode only
 	log      *slog.Logger
 	now      func() time.Time
+}
+
+// upstream is where a request is proxied in per-session mode: the user's
+// session pod, and the credential its ttyd requires.
+type upstream struct {
+	url  *url.URL
+	auth string
 }
 
 type ctxKey int
@@ -30,6 +38,7 @@ type ctxKey int
 const (
 	userKey ctxKey = iota
 	statusKey
+	upstreamKey
 )
 
 func NewServer(cfg *Config, provider *Provider, log *slog.Logger) (*Server, error) {
@@ -40,7 +49,12 @@ func NewServer(cfg *Config, provider *Provider, log *slog.Logger) (*Server, erro
 	s := &Server{cfg: cfg, provider: provider, cookies: codec, log: log, now: time.Now}
 	s.proxy = &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(cfg.Upstream)
+			up, perSession := pr.In.Context().Value(upstreamKey).(upstream)
+			if perSession {
+				pr.SetURL(up.url)
+			} else {
+				pr.SetURL(cfg.Upstream)
+			}
 			// ttyd's --check-origin compares Origin with Host, so keep the
 			// browser's Host rather than the upstream's.
 			pr.Out.Host = pr.In.Host
@@ -52,6 +66,10 @@ func NewServer(cfg *Config, provider *Provider, log *slog.Logger) (*Server, erro
 			pr.Out.Header.Del("Cookie")
 			if user, ok := pr.In.Context().Value(userKey).(string); ok {
 				pr.Out.Header.Set(cfg.UserHeader, user)
+			}
+			if perSession {
+				// A session pod's ttyd requires its own credential instead.
+				pr.Out.Header.Set("Authorization", up.auth)
 			}
 		},
 		ModifyResponse: func(resp *http.Response) error {
@@ -211,6 +229,10 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, deadline)
 		defer cancel()
+	}
+	if s.sessions != nil {
+		s.serveSession(w, r.WithContext(ctx), user, deadline)
+		return
 	}
 	if !isWebSocket(r) {
 		s.proxy.ServeHTTP(w, r.WithContext(ctx))

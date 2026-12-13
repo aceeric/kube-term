@@ -1,0 +1,43 @@
+# The front's own identity in per-session mode: it creates and deletes
+# session pods and their Secrets in this namespace, and nothing else. Session
+# pods run as ServiceAccount kube-term (KUBE_TERM_SESSION_SERVICEACCOUNT).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-term-front
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kube-term-sessions
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+rules:
+  # get: watch a starting pod; list: the startup sweep (by label)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "delete"]
+  # A session pod's ttyd credential (and terminal options)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kube-term-sessions
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kube-term-sessions
+subjects:
+  - kind: ServiceAccount
+    name: kube-term-front
+    namespace: kube-term

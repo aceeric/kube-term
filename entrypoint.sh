@@ -44,12 +44,26 @@ if [[ -f $options_file ]]; then
   done <"$options_file"
 fi
 
+# Two ways to run, depending on where the terminal runs:
+#
+# - Beside the front, in the same pod (single mode): ttyd listens on the pod's
+#   loopback interface only and trusts the user header the front adds.
+# - In a session pod (per-session mode, TTYD_CREDENTIAL_FILE set): ttyd
+#   listens on the pod network, so it requires the front's per-pod credential
+#   (HTTP basic auth) instead, read from the session Secret.
+if [[ -n ${TTYD_CREDENTIAL_FILE:-} ]]; then
+  credential=$(<"$TTYD_CREDENTIAL_FILE")
+  [[ $credential == *:* ]] || { echo "kube-term: no user:password in $TTYD_CREDENTIAL_FILE" >&2; exit 1; }
+  access=(--credential "$credential")
+else
+  access=(--interface lo --auth-header "${TTYD_AUTH_HEADER:-X-Kube-Term-User}")
+fi
+
 # TTYD_BASE_PATH: the URL prefix ttyd serves under, e.g. /terminal (the
 # HTTPRoute's path). Empty means serve at /.
 exec ttyd \
   --port "${TTYD_PORT:-7681}" \
-  --interface lo \
-  --auth-header "${TTYD_AUTH_HEADER:-X-Kube-Term-User}" \
+  "${access[@]}" \
   ${TTYD_BASE_PATH:+--base-path "$TTYD_BASE_PATH"} \
   --writable \
   --check-origin \

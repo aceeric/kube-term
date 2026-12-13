@@ -74,9 +74,14 @@ kns() {
 _kt_ns() { kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null; }
 PS1='\[\e[36m\]k8s\[\e[0m\]:$(_kt_ns) \w \$ '
 
+if [ -n "${KUBE_TERM_SESSION:-}" ]; then
+  _kt_where="(role: app-dev; your own session pod: files last until your last terminal closes)"
+else
+  _kt_where="(role: app-dev, shared by all kube-term users)"
+fi
 if [ -r "${_kt_sa}/token" ]; then
   cat <<EOF
-kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term users)
+kube-term: logged in as ${KUBE_TERM_USER:-${TTYD_USER:-?}} ${_kt_where}
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
   Default namespace: $(_kt_ns)   (change with: kns <name>)
@@ -85,4 +90,4 @@ EOF
 else
   echo "No ServiceAccount token mounted: kubectl has no cluster to talk to."
 fi
-unset _kt_sa
+unset _kt_sa _kt_where

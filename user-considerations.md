@@ -51,3 +51,45 @@ Helm chart needs an option to mount a CA from a ConfigMap (terraform might creat
   CloudWatch metric filter or alarm on create, update or delete of
   validatingadmissionpolicies, validatingadmissionpolicybindings, and anything
   in the kube-term namespace, by anyone other than DevOps.
+
+
+.
+├── docs
+│   ├──docs
+│   │   ├── to-be-determined-1.md
+│   │   ├── to-be-determined-n.md
+│   │   └── etc.
+│   └── mkdocs.yml
+├── front
+│   ├── bin
+│   │   └── appns
+│   ├── rootfs (from ./rootfs)
+│   ├── tools.d
+│   │   ├── 10-kubectl.sh
+│   │   ├── 20-helm.sh
+│   │   ├── 30-ttyd.sh
+│   │   ├── 40-k9s.sh
+│   │   └── _common.bash
+│   ├── cmd (from ./front)
+│   │   ├── config.go
+│   │   ├── front_test.go
+│   │   └── etc...
+│   ├── entrypoint.sh
+│   └── Dockerfile
+├── charts
+│   ├── kube-term
+│   │   └── templates
+│   │       ├── from ./deploy
+│   │       └── ...
+│   ├── Chart.yaml
+│   ├── values.yaml
+│   ├── README.md.gotmpl
+│   └── .helmignore
+├── Taskfile.md
+├── LICENSE
+├── README.md
+├── test
+│   └── verify-role.sh
+├── release-notes
+│   └── 1.0.0.md
+└── CHANGELOG.md

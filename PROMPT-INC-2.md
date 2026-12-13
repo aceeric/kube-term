@@ -1,0 +1,287 @@
+======
+CLAUDE
+======
+
+Here's the per-session design I'd build. A few decisions are yours; questions follow.
+
+**Shape**
+- **The same image and the same front container for both modes,** selected by `KUBE_TERM_MODE=single|per-session`. In single mode nothing changes.
+- **In per-session mode, the front stays in front:**
+  1. It handles the OIDC login, as now.
+  2. It creates one **session pod per user** in a `kube-term-sessions` namespace, or reuses the user's existing one.
+  3. It proxies the user's terminal WebSocket to that pod.
+  
+  The session pod runs ttyd and the tools, exactly as the terminal container does now.
+- **Permissions come from impersonation, as in Rancher.** Per user, the front creates:
+  - a ServiceAccount;
+  - a ClusterRole allowing it to impersonate **only that user's identity and groups**, plus the binding.
+  
+  The session pod runs as that ServiceAccount, and its kubeconfig sets `as`/`as-groups`. So whatever the user does in the shell, the API server authorizes the user's groups, and the audit log names them. A user who reads their own token can only impersonate themselves.
+- **Who gets what is ordinary RBAC on the groups,** for example `project-x-dev` → the app-dev role in that team's namespaces, `devops` → more. The existing ValidatingAdmissionPolicies switch from matching the ServiceAccount to matching groups.
+- **The session pod's ttyd listens on the pod network,** so it needs real protection: a random per-session credential that only the front knows (held in a Secret, not in the pod spec), and a NetworkPolicy allowing only the front.
+- **Cleanup:** the front deletes the pod, ServiceAccount and role after an idle timeout or when the login session expires. A sweep at startup removes leftovers.
+
+======
+ERIC
+======
+
+Agree option A. Question though - consider the following use case:
+
+1. After OIDC authentication user follows redirect back to kube-term front:
+2. browser > redirect with token (two groups /team-a-dev /devops) > kube-term front > user selects the group for the session > begin impersonate and session
+
+======
+CLAUDE
+======
+
+Yes, the front can do that, and it fits the fixed-identity design well. The role choice becomes one more step between login and the terminal:
+
+1. **Login as now.** The front checks the token and keeps the user's groups that are in `OIDC_ALLOWED_GROUPS`, here `team-a-dev` and `devops`.
+2. **Choose a role.** If more than one allowed group remains, the front shows a short page: "Open a terminal as: team-a-dev | devops". With exactly one, it skips the page. The choice is stored in the session cookie, and a "switch role" link brings the page back.
+3. **Impersonate only the chosen group.** The session impersonates `kube-term:session` with **just** `kube-term:team-a-dev`, not all the user's groups. The per-session ClusterRole allows impersonating only that one group, so the shell can't add `devops` on its own.
+4. **One pod per user per role.** Choosing `devops` gives the user a separate pod with its own ServiceAccount and impersonation grant. Switching roles opens new terminals in the other pod; the unused one is cleaned up after its idle timeout.
+5. **Make the role visible.** The banner and the prompt show the active role, for example `[devops] appdev1 $`, so it's obvious when a terminal has cluster-admin.
+
+This works like `sudo`: people work with limited permissions by default and choose `devops` deliberately. The audit log records exactly which role each action used, with the person's name in the impersonation "extra" field.
+
+RBAC stays ordinary bindings, owned by DevOps or the chart. For your example: `kube-term:devops` → `cluster-admin` (ClusterRoleBinding), and `kube-term:team-a-dev` → the app-dev role in team A's namespaces. The guardrail policies would then apply to the app-dev groups only.
+
+For the questions you left open, I'd assume:
+- **Group names:** prefixed, `kube-term:<group>`, so kube-term's grants can't collide with other group sources and are easy to find.
+- **Lifecycle:** one pod per user and role. It's deleted 30 minutes after the last terminal to it closes (configurable), or when the login session expires.
+- **Scope:** the front's per-session mode with tests, plus dtk overlays like the single-pod ones. The Helm chart, covering both modes, comes next.
+
+This is a large build: the front gets a Kubernetes client for pods, Secrets, ServiceAccounts and roles, plus the role page and session-pod proxying, with a fake API server for tests. So I'd like your OK on the role-selection behavior and the three assumptions first. Should I go ahead?
+
+======
+ERIC
+======
+
+Group names: Since the groups come from keycloak and are unique within a realm - agree kube-term:<group>
+All pods should be created in kube-term namespace if this does not add complexity
+Lifecycle: Agree one session pod per user/role. The pod should be destroyed as soon as the terminal is closed. Question on session timeout - is the session managed by front or the tty pod?
+
+======
+CLAUDE
+======
+
+**The front manages the session; the session pod knows nothing about it.**
+- **The session is the front's signed cookie**, with its expiry (`KUBE_TERM_SESSION_MAX`, default 8h) fixed at login. The front checks it on every request.
+- **The front ends terminals at expiry.** Each proxied terminal connection carries a deadline at the session's expiry; when it passes, the front closes the WebSocket. To the front, that's "terminal closed", so the session pod is deleted too.
+- **The session pod is only a worker:** ttyd plus the tools, reachable only by the front, with a credential only the front knows. It has no login or timeout logic of its own.
+- **Backstops in case the front itself fails:**
+  - Each session pod gets `activeDeadlineSeconds` equal to the session maximum, so Kubernetes kills it even if the front crashed.
+  - The front's startup sweep deletes leftover session pods and their ServiceAccounts, roles and Secrets, found by label. A front restart ends all sessions anyway, because the cookie key is per process.
+- **The front stays a single replica.** It counts open terminals per pod in memory, which is how it knows when the last one closes.
+
+**Your other decisions:**
+- **Group names `kube-term:<group>`:** agreed.
+- **Session pods in the `kube-term` namespace:** no added complexity. Users can't create pods there, the app-dev read access doesn't include Secrets (where the ttyd credentials live), and a NetworkPolicy limits connections to session pods to the front.
+- **Pod deleted when the terminal closes,** meaning when the **last** terminal for that user and role closes, since tabs for the same role share a pod.
+
+One consequence of deleting immediately: **reloading the tab closes the terminal**, so the pod would be deleted, along with `$HOME` and any files the user made, and a fresh one created. I'd add a short grace period, **15 seconds by default** (`0` for truly immediate), so a reload or a dropped connection reconnects to the same pod.
+
+If the 15-second default is fine, I'll start building on these decisions.
+
+======
+ERIC
+======
+
+Before deciding the grace period - please elaborate on "tabs for the same role share a pod". How do you envision multiple browser tabs being used (of course users can do anything they want)
+
+======
+CLAUDE
+======
+
+Each browser tab gets its own shell; tabs for the same role share the machine that shell runs on. It's like opening several SSH sessions to one server.
+
+**What's separate per tab:** the shell process and everything that lives only inside it: environment variables, the current directory, running programs. ttyd starts a new `bash` for every WebSocket connection, i.e. for every tab.
+
+**What's shared within a pod:** the filesystem, including `$HOME`.
+- **Files:** a YAML file written in one tab can be `kubectl apply`'d in another.
+- **Shell history:** bash writes it when a shell exits, so it accumulates across tabs.
+- **The kubeconfig, including its default namespace.** `kns appdev2` in one tab changes the namespace for `kubectl` in every tab of that pod. That surprises people; see the caveat below.
+- **Memory and CPU limits** apply to the pod as a whole.
+
+**How I'd expect people to work:**
+- Tab 1 runs `k9s`, tab 2 edits YAML and runs `kubectl apply`/`helm upgrade`, tab 3 follows `kubectl logs -f`. All in the same role, all seeing the same files.
+- A separate tab in the `devops` role for an occasional admin task, deliberately in its own pod with its own `$HOME`. Nothing written there is visible in the `team-a-dev` pod, and the reverse.
+
+**The role should be in the URL, not the cookie.** Earlier I said the cookie would remember the chosen role, but that breaks with tabs:
+- **The problem:** all tabs share one cookie. You open tab A as `devops`, then switch to `team-a-dev` for tab B. Reloading tab A would then reconnect it as `team-a-dev`, quietly changing its permissions.
+- **The fix:** put the role in the path: `https://host/terminal/devops/` and `https://host/terminal/team-a-dev/`.
+  - Each tab keeps its role across reloads, and different roles sit side by side in different tabs.
+  - Each role is bookmarkable.
+  - The cookie then holds only who you are and your allowed groups; the front checks the path's role against them on every request.
+  - `https://host/terminal/` goes straight to your only role, or shows the role page if you have several.
+  - ttyd sees no difference: the front removes the role from the path before passing requests to that role's pod.
+
+**Caveat, the shared namespace:** I'd make `kns` change the namespace for **that tab only**. Each shell would get its own copy of the kubeconfig. Then a namespace switch in one tab can't redirect a `kubectl delete` in another.
+
+**How this affects the grace period:** a pod is deleted when the **last** tab for that user and role closes. Closing one of three tabs changes nothing. Reloading a single open tab closes it and reconnects within a second or so, which is the case the grace period covers. Without one, a reload wipes that role's `$HOME`.
+
+======
+ERIC
+======
+
+if the  role is in the path and a user knows there are three roles in their project A, B, and C but they only have A, can the enter https://host/terminal/C ?
+
+======
+CLAUDE
+======
+
+No. The front checks the role in the path against the groups in the user's verified login on every request, including the terminal's WebSocket. The path only says which role you're asking for; it isn't trusted.
+
+- **Where the groups come from:** at login, the front verifies the ID token (signature, issuer, audience, expiry) and keeps the user's allowed groups in its session cookie. The cookie is signed with a key only the front has, so a user can't edit it to add `C`.
+- **What `https://host/terminal/C/` gets:** if `C` isn't among the user's groups, a 403 page ("you're not a member of C") and a `role_denied` line in the front's log with the user and role. This happens **before** anything is created, so probing role names doesn't start pods.
+- **A second layer, outside the front's code:** the front's own permission to impersonate groups is limited by RBAC to the groups in `OIDC_ALLOWED_GROUPS`. A role that isn't in that list can't be impersonated at all, even if the front had a bug. For roles that *are* in the list, the front's check is what keeps a user to their own.
+- **Group changes take effect at the next login.** The groups are fixed in the cookie when the user logs in. If someone is added to `C` in Keycloak, they get it after logging in again. If they're removed from `A`, they keep it until their session expires (8 hours by default), or until they log in again.
+
+======
+ERIC
+======
+
+I agree. Please recommend a build strategy in increments
+
+======
+CLAUDE
+======
+
+I'd build it in five increments, each deployable and testable on dtk before the next starts. The single-pod mode keeps working throughout: per-session is a new `KUBE_TERM_MODE`, not a replacement.
+
+**1. Session pods: lifecycle and proxying, no impersonation yet**
+- **Front:**
+  - `KUBE_TERM_MODE=per-session`;
+  - a small Kubernetes API client for pods and Secrets, written with Go's standard library like the rest of the front (it also keeps the image lean, and I can't download Go modules in my environment);
+  - one session pod per user, created on the first terminal and proxied to;
+  - deleted when the last terminal closes, after the grace period;
+  - `activeDeadlineSeconds`, and the startup sweep of leftovers.
+- **Session pod:**
+  - the same image, a "session" entrypoint;
+  - ttyd on the pod network with a per-pod credential from a Secret;
+  - a NetworkPolicy allowing only the front.
+- **For now, every session pod runs as the existing `kube-term` ServiceAccount (the app-dev role),** so permissions behave exactly as today and this increment isolates the mechanics.
+- **Test on dtk:** open and close tabs and watch pods come and go; reload within the grace period; restart the front and check the sweep.
+- **Risk:** this is the biggest increment, mostly in the WebSocket proxying and the counting of open terminals.
+
+**2. Roles in the URL**
+- `/terminal/<role>/`, role checks against the signed cookie (403 plus `role_denied`), and the role page for users with several groups.
+- The role selects the pod: one per user and role.
+- **Test** with the mock IdP and `"groups": ["team-a-dev", "devops"]`:
+  - the role page appears;
+  - two tabs in different roles get two pods;
+  - typing a role you don't have gets a 403.
+
+**3. Impersonation**
+- **Per session pod, the front creates:**
+  - a ServiceAccount;
+  - a ClusterRole allowing impersonation of `kube-term:session`, the one group `kube-term:<role>`, and the user's name as the extra;
+  - the binding.
+  
+  All are deleted with the pod.
+- **The session's kubeconfig** sets `as`, `as-groups` and `as-user-extra`.
+- **The front's own RBAC:** impersonation limited to `kube-term:session` and the groups in `OIDC_ALLOWED_GROUPS`.
+- **The dtk overlay binds** `kube-term:kube-term-app-dev` → the app-dev role and `kube-term:devops` → `cluster-admin`. The guardrail policies switch to matching the app-dev group, and `verify-role` tests through impersonation.
+- **Test:**
+  - app-dev limits in one role, admin rights in the other;
+  - the audit annotation shows the person;
+  - a shell can't impersonate other groups with its own token.
+
+**4. Shell polish**
+- The role in the banner and prompt (`[devops] appdev1 $`).
+- `kns` per tab (each shell gets its own kubeconfig copy).
+- Per-role default namespace.
+
+**5. Hardening and docs**
+- Audit events (`session_start`/`session_end` with user, role and pod).
+- Debug logging for the lifecycle.
+- A cap on session pods per user and in total.
+- Resource sizing per session pod.
+- Failure pages: pod didn't start, quota exceeded.
+- README sections for per-session mode and the operational notes for the Helm docs.
+
+**After that, the Helm chart**, covering both modes.
+
+**Why this order:** 1 settles the hard mechanics on known permissions. 2 is mostly front logic and easy to test. 3 changes security, so it comes last among the core pieces, when everything around it already works. Each increment arrives with its own Go tests, using a fake Kubernetes API server alongside the existing fake IdP. Steps 1 and 3 also get a dtk test checklist.
+
+Shall I start with increment 1, using a 15-second grace period?
+
+======
+ERIC
+======
+
+Very good - please go ahead with increment 1, 15-second grace period thank you.
+
+======
+CLAUDE
+======
+
+
+Now the config additions for per-session mode.
+
+Now the README: a per-session section, config, audit events, layout, upgrade notes and test checklist.
+
+Increment 2, step 1 is ready in kube-term-increment-2.tar.gz: session pods, their lifecycle, and proxying terminals to them. Single-pod mode is unchanged. I tested it against a fake Kubernetes API, not on your cluster yet.
+
+**How it works**
+- **A new setting, `KUBE_TERM_MODE=per-session`.** When a user opens `/terminal/`, the front creates their session pod in the `kube-term` namespace. The page says "Starting your terminal…" and reloads itself until the pod is ready, then shows the terminal from that pod.
+- **Tabs share the pod.** Each tab is its own shell in the same pod.
+- **Cleanup:** the pod and its Secret are deleted 15 seconds after the user's last terminal closes, so a reload keeps the same pod. Also deleted:
+  - a pod nobody connects to, after the start timeout;
+  - a pod that fails to start, such as an image pull error, with the reason shown on the page;
+  - everything, when the login session expires.
+- **Backstops if the front can't clean up:** session objects are owned by the front's pod, so Kubernetes deletes them with it. Each pod also has a hard deadline, and the front sweeps leftovers when it starts and stops.
+- **Protecting the session pods:** their ttyd needs a random per-pod credential that only the front knows. It's passed in a Secret, never in the pod spec. A NetworkPolicy also lets only the front connect.
+- **Permissions are unchanged for now:** session pods run as the existing `kube-term` ServiceAccount (the app-dev role). The front gets its own ServiceAccount, allowed only to manage pods and Secrets in its namespace.
+- **The front code** still uses only Go's standard library, including a small Kubernetes API client.
+
+**One bug found during the build: an early label choice would have broken everything.** My first labels gave session pods `app.kubernetes.io/name: kube-term`, the same as the front. The front Deployment's ReplicaSet would have adopted them and deleted them as surplus replicas, and the Service would have sent traffic to them. Session pods are now labeled `kube-term-session`. The overlay checks confirm that neither the Deployment nor the Service selects them, and that the NetworkPolicy selects exactly them.
+
+**How it was tested**
+- **New Go tests** run against a fake Kubernetes API and a fake session ttyd, which only answers requests carrying a credential stored in one of the Secrets. They cover:
+  - the starting page, then proxying;
+  - one pod per user, each user's cookie reaching only their own pod;
+  - shared tabs, a reload within the grace period, and deletion after the last tab;
+  - 503 for assets and the terminal before the pod is ready;
+  - an image pull failure;
+  - an unused pod;
+  - session expiry;
+  - the startup sweep;
+  - the generated manifests;
+  - the configuration settings.
+  
+  Everything passes, also under the race detector.
+- **Mutation checks:** two deliberate bugs were each caught: not sending the credential, and deleting a pod while a terminal is open.
+- **The generated session Pod** passes the Kubernetes schema and the "restricted" Pod Security level, which the namespace enforces.
+- **All twelve overlays** were rendered and checked.
+
+**To try it on dtk:**
+1. Unpack it like the earlier archives (`task unzip-increment`).
+2. `task image image-export`, then `task kustomize-deploy AUTH=oidc TLS=<mode> MODE=per-session`.
+
+The README has a "Test per-session mode" checklist: watching pods come and go, a second user, confirming the NetworkPolicy blocks other pods, and restarting the front. Switching between modes with `kubectl apply` works in both directions.
+
+Step 2 is next: the role in the URL and the role page.
+
+======
+ERIC
+======
+
+
+
+======
+CLAUDE
+======
+
+
+
+
+
+
+
+
+
+
+
+
+

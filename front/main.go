@@ -46,6 +46,12 @@ func main() {
 		log.Error("startup error", "error", err.Error())
 		os.Exit(1)
 	}
+	if cfg.Mode == "per-session" {
+		if srv.sessions, err = startSessions(cfg, log); err != nil {
+			log.Error("startup error", "error", err.Error())
+			os.Exit(1)
+		}
+	}
 
 	httpServer := &http.Server{
 		Addr:              cfg.ListenAddr,
@@ -55,7 +61,7 @@ func main() {
 	log.Info("kube-term-front listening", "addr", cfg.ListenAddr, "auth", cfg.AuthMode,
 		"base_path", cfg.BasePath, "upstream", cfg.Upstream.String(), "issuer", cfg.Issuer,
 		"allowed_groups", cfg.AllowedGroups, "ca_file", cfg.CAFile, "session_max", cfg.SessionMax.String(),
-		"log_level", cfg.LogLevel.String())
+		"log_level", cfg.LogLevel.String(), "mode", cfg.Mode)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
@@ -64,9 +70,41 @@ func main() {
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = httpServer.Shutdown(shutdown)
+		if srv.sessions != nil {
+			// Every session ends with the front; owner references would
+			// delete the pods with the front's pod anyway, but not when only
+			// the container restarts.
+			if err := srv.sessions.Sweep(shutdown); err != nil {
+				log.Warn("deleting session pods at shutdown", "error", err.Error())
+			}
+		}
 	}()
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Error("server error", "error", err.Error())
 		os.Exit(1)
 	}
+}
+
+// startSessions sets up per-session mode: an in-cluster API client, and a
+// sweep of session pods left by a previous run (their sessions can't be
+// resumed: the cookie key changes with every start).
+func startSessions(cfg *Config, log *slog.Logger) (*SessionManager, error) {
+	kube, err := newInClusterClient()
+	if err != nil {
+		return nil, err
+	}
+	m, err := NewSessionManager(cfg, kube, log)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := m.Sweep(ctx); err != nil {
+		// Not fatal: e.g. RBAC not applied yet. Leftovers have owner
+		// references and deadlines.
+		log.Warn("deleting leftover session pods", "error", err.Error())
+	}
+	log.Info("per-session mode", "namespace", cfg.Session.Namespace, "image", cfg.Session.Image,
+		"service_account", cfg.Session.ServiceAccount, "grace", cfg.Session.Grace.String())
+	return m, nil
 }

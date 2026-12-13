@@ -22,6 +22,9 @@ vars:
   # "tls" setting. Override on the command line: task kustomize-deploy TLS=mtls
   AUTH: oidc
   TLS: none
+  # MODE: single (one pod, shared terminal container) or per-session (a
+  # session pod per user): deploy/overlays/<AUTH>-<TLS>[-session]
+  MODE: single
   # The istio add-on publishes its gateway CA here; trust-ca copies it.
   CA_SOURCE_NAMESPACE: kube-public
   CA_SOURCE_CONFIGMAP: dtk-ca
@@ -101,12 +104,12 @@ tasks:
       - ls -l {{.PRELOAD_DIR}}/{{.EXPORT_FILE}}
 
   kustomize-deploy:
-    desc: Apply deploy/overlays/<AUTH>-<TLS> (default {{.AUTH}}-{{.TLS}}), then trust-ca when that overlay calls the IdP over https
+    desc: Apply deploy/overlays/<AUTH>-<TLS>[-session] (default {{.AUTH}}-{{.TLS}}, MODE={{.MODE}}), then trust-ca when that overlay calls the IdP over https
     vars:
-      OVERLAY: deploy/overlays/{{.AUTH}}-{{.TLS}}
+      OVERLAY: deploy/overlays/{{.AUTH}}-{{.TLS}}{{if eq .MODE "per-session"}}-session{{end}}
     preconditions:
       - sh: test -f {{.OVERLAY}}/kustomization.yaml
-        msg: "no overlay {{.OVERLAY}}: AUTH must be basic or oidc, TLS none, 1way or mtls"
+        msg: "no overlay {{.OVERLAY}}: AUTH must be basic or oidc, TLS none, 1way or mtls, MODE single or per-session"
     cmds:
       - kubectl kustomize {{.OVERLAY}} | kubectl apply -f -
       - '{{if and (eq .AUTH "oidc") (ne .TLS "none")}}task trust-ca{{else}}echo "{{.AUTH}}-{{.TLS}}: no CA to copy"{{end}}'

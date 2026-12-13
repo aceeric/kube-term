@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -44,6 +45,31 @@ type Config struct {
 	// warn or error; default info). debug adds a line per request and the
 	// details of each login, never tokens, codes, cookies or secrets.
 	LogLevel slog.Level
+
+	// Mode (KUBE_TERM_MODE): "single" (default) proxies every user to the
+	// ttyd beside the front in the same pod; "per-session" starts a session
+	// pod per user and proxies to it. See sessions.go.
+	Mode    string
+	Session SessionConfig // per-session mode only
+}
+
+// SessionConfig configures session pods (KUBE_TERM_MODE=per-session).
+type SessionConfig struct {
+	Namespace       string        // KUBE_TERM_POD_NAMESPACE (Downward API): where session pods run
+	FrontPodName    string        // KUBE_TERM_POD_NAME (Downward API): owner of session pods
+	FrontPodUID     string        // KUBE_TERM_POD_UID (Downward API)
+	Image           string        // KUBE_TERM_SESSION_IMAGE, required
+	ImagePullPolicy string        // KUBE_TERM_SESSION_IMAGE_PULL_POLICY, default IfNotPresent
+	ServiceAccount  string        // KUBE_TERM_SESSION_SERVICEACCOUNT, default "kube-term"
+	Port            int           // KUBE_TERM_SESSION_PORT, default 7681 (ttyd in the session pod)
+	Grace           time.Duration // KUBE_TERM_SESSION_GRACE, default 15s: delay before deleting an unused pod
+	StartTimeout    time.Duration // KUBE_TERM_SESSION_START_TIMEOUT, default 90s
+	// Passed through to the session pod's environment.
+	AppNamespaces    string // KUBE_TERM_NAMESPACES
+	DefaultNamespace string // KUBE_TERM_DEFAULT_NAMESPACE
+	// TerminalOptionsFile (KUBE_TERM_TERMINAL_OPTIONS_FILE): ttyd client
+	// options (fonts, colors) copied into each session pod. Optional.
+	TerminalOptionsFile string
 }
 
 // LoadConfig reads and validates the configuration from the environment.
@@ -131,7 +157,61 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 	if v, ok := lookup("KUBE_TERM_COOKIE_SECURE"); ok && v != "" {
 		c.CookieSecure = v == "true"
 	}
+
+	c.Mode = get("KUBE_TERM_MODE", "single")
+	switch c.Mode {
+	case "single":
+	case "per-session":
+		if err := c.loadSessionConfig(get); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, fmt.Errorf("KUBE_TERM_MODE must be single or per-session, got %q", c.Mode)
+	}
 	return c, nil
+}
+
+func (c *Config) loadSessionConfig(get func(string, string) string) error {
+	sc := SessionConfig{
+		Namespace:           get("KUBE_TERM_POD_NAMESPACE", ""),
+		FrontPodName:        get("KUBE_TERM_POD_NAME", ""),
+		FrontPodUID:         get("KUBE_TERM_POD_UID", ""),
+		Image:               get("KUBE_TERM_SESSION_IMAGE", ""),
+		ImagePullPolicy:     get("KUBE_TERM_SESSION_IMAGE_PULL_POLICY", "IfNotPresent"),
+		ServiceAccount:      get("KUBE_TERM_SESSION_SERVICEACCOUNT", "kube-term"),
+		AppNamespaces:       get("KUBE_TERM_NAMESPACES", ""),
+		DefaultNamespace:    get("KUBE_TERM_DEFAULT_NAMESPACE", ""),
+		TerminalOptionsFile: get("KUBE_TERM_TERMINAL_OPTIONS_FILE", ""),
+	}
+	for name, v := range map[string]string{"KUBE_TERM_POD_NAMESPACE": sc.Namespace, "KUBE_TERM_POD_NAME": sc.FrontPodName,
+		"KUBE_TERM_POD_UID": sc.FrontPodUID, "KUBE_TERM_SESSION_IMAGE": sc.Image} {
+		if v == "" {
+			return fmt.Errorf("per-session mode needs %s", name)
+		}
+	}
+	switch sc.ImagePullPolicy {
+	case "Always", "IfNotPresent", "Never":
+	default:
+		return fmt.Errorf("KUBE_TERM_SESSION_IMAGE_PULL_POLICY must be Always, IfNotPresent or Never, got %q", sc.ImagePullPolicy)
+	}
+	var err error
+	if sc.Port, err = strconv.Atoi(get("KUBE_TERM_SESSION_PORT", "7681")); err != nil || sc.Port < 1 || sc.Port > 65535 {
+		return fmt.Errorf("KUBE_TERM_SESSION_PORT must be a port number")
+	}
+	for _, d := range []struct {
+		name, def string
+		dst       *time.Duration
+		min       time.Duration
+	}{
+		{"KUBE_TERM_SESSION_GRACE", "15s", &sc.Grace, 0},
+		{"KUBE_TERM_SESSION_START_TIMEOUT", "90s", &sc.StartTimeout, time.Second},
+	} {
+		if *d.dst, err = time.ParseDuration(get(d.name, d.def)); err != nil || *d.dst < d.min {
+			return fmt.Errorf("%s must be a duration like %s", d.name, d.def)
+		}
+	}
+	c.Session = sc
+	return nil
 }
 
 func (c *Config) LoginPath() string    { return c.BasePath + "/oauth2/login" }
