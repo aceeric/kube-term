@@ -318,8 +318,28 @@ How it's enforced:
   The app-dev role can't; `cluster-admin` can, and could do anything anyway.
   Keep Secrets in kube-term's namespace limited to cluster administrators.
 
+**The shell.** Each tab:
+- **Title:** the browser tab is titled `kube-term: <role>`.
+- **Prompt:** `<role>:<namespace> <dir> $`, the role in red when the role is
+  cluster-admin (asked once per tab: `kubectl auth can-i '*' '*' -A`), else
+  cyan. Single-pod mode keeps `k8s:<namespace>`.
+- **Banner:** who and which role, a cluster-admin warning or where the
+  rights come from, the app namespaces only if the role can create
+  namespaces.
+- **Its own namespace:** `kns <name>` (with tab completion of namespace
+  names) changes the namespace of this tab only, for kubectl, helm and k9s.
+  How: `KUBECONFIG=/tmp/kube-term-tabs/<pid>.yaml:$HOME/.kube/config`. The
+  shared file holds the cluster and credentials; the tab's file holds one
+  context (named after the role) with its namespace, and kubectl writes
+  namespace changes back to that file. The tab's file goes when its shell
+  exits (or at the next tab's start, if the shell was killed). The prompt
+  reads it without running kubectl. `k9s` starts in the tab's namespace.
+- Same in single-pod mode, where it also means one user's `kns` no longer
+  changes everyone's namespace.
+
 Inside a session: `kubectl auth whoami` shows the session identity, and
-`kubectl auth can-i --list` its rights. Each session pod also carries
+`kubectl auth can-i --list -n <namespace>` its rights in a namespace (plain
+`can-i` answers for the current namespace: see "Test per-session mode"). Each session pod also carries
 `KUBE_TERM_USER`, `KUBE_TERM_ROLE`, `KUBE_TERM_GROUP` and the annotations
 `kube-term.io/user` and `kube-term.io/role`. `appns create` binds the role's
 group (RoleBinding `kube-term-full-control-<role>`) rather than a
@@ -462,7 +482,7 @@ tools.d/
 front/                          kube-term-front (Go, standard library only) and its tests
 entrypoint.sh                   starts ttyd: loopback + --auth-header beside the front, or pod network + credential in a session pod
 bin/appns                       create/delete the app namespaces
-rootfs/etc/profile.d/kube-term.sh   kubeconfig, completion, `k`/`kns`, prompt, banner, k9s config
+rootfs/etc/profile.d/kube-term.sh   kubeconfig (shared + per tab), completion, `k`/`kns`, prompt, banner, k9s config
 rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
 deploy/                         kustomize
   base/                         basic auth, no route
@@ -561,6 +581,14 @@ kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 - Per-session: `task kustomize-deploy AUTH=<auth> TLS=<tls> MODE=per-session`.
   Switching between the two with `kubectl apply` works both ways (the terminal
   container, volumes and ServiceAccount change on the Deployment).
+
+### Upgrading to the shell polish version
+
+- Rebuild the image (profile script, `entrypoint.sh`); nothing in the
+  manifests changed. Both modes get per-tab namespaces; per-session also the
+  role in tab titles, prompts and banners.
+- In single-pod mode the generated kubeconfig's cluster is now named
+  `kube-term` (was `in-cluster`); it's regenerated in each new pod.
 
 ### Upgrading to the impersonation version
 
@@ -850,8 +878,9 @@ curl -m 3 -s -X PUT http://169.254.169.254/latest/api/token \
 appns delete appdev1                         # namespace and everything in it
 ```
 
-`kns appdev2` switches the default namespace for kubectl and helm; the prompt
-shows the current one. The earlier jailbreak script now fails at its first line
+`kns appdev2` switches the default namespace for kubectl, helm and k9s in
+**this terminal only** (each tab has its own); the prompt shows it, and `kns`
+alone prints it. The earlier jailbreak script now fails at its first line
 (`create ns jailbreak`).
 
 ## Test per-session mode
@@ -895,9 +924,20 @@ On dtk, with the mock IdP:
 14. Copy `~/.kube/config` aside, close the tab, wait 15s: the copied
    kubeconfig gets "this session has ended" (401).
 15. With an admin kubeconfig: `task verify-role AS=session`.
-16. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
+   Note: `kubectl auth can-i` adds the current namespace to its question, so
+   in appdev1 it says yes to cluster-scoped things like
+   `create clusterrolebindings` (the namespace's RoleBinding grants
+   cluster-admin there). Ask with `-A` for cluster scope.
+16. **Shell.** Tab titles read `kube-term: devops` and
+   `kube-term: kube-term-app-dev`. The devops prompt and banner are red
+   (cluster-admin), the app-dev ones cyan, with the app namespaces line. Two
+   tabs in one role: `kns kube-system` in one leaves the other's prompt and
+   `kubectl get pods` in appdev1. `kns <Tab>` completes namespaces. `k9s`
+   opens in the tab's namespace. `ls /tmp/kube-term-tabs` shows one file per
+   open tab of that role; closing a tab removes its file.
+17. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
    (NetworkPolicy); from the pod list, no credential or token in `kubectl get pod -o yaml`.
-17. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
+18. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
    go with the old front.
 
 ## What was tested before delivery
@@ -1010,9 +1050,25 @@ Step 2 was then run on dtk by the user: as expected.
   `kubectl`; the profile script in a session pod's environment (kubeconfig
   copied, mode 600, banner).
 
-Not yet run on the cluster. Can't be tested here: the real API server's
-handling of the impersonation headers and RBAC (`task verify-role
-AS=session`), and kubectl and k9s through the proxy.
+Step 3 was then run on dtk by the user: as expected (the `can-i` answer
+for cluster-scoped resources, explained under "Test per-session mode", is
+kubectl's namespace default, not a gap).
+
+**Per-session mode, step 4 (shell polish):**
+
+- The profile script with a stub `kubectl` (which rewrites the first
+  KUBECONFIG file on `set-context`, as kubectl does for a context defined
+  there), in a session pod's and a single pod's environment: the tab's file
+  and `KUBECONFIG` order, a dead tab's file removed at start and the tab's
+  own at exit, `kns` show/change/unknown namespace (warning), the prompt
+  reading the tab's file, red prompt and cluster-admin banner for an admin
+  role and cyan with the app-namespaces line otherwise, `k9s` started in the
+  tab's namespace with a later `-n` kept.
+- `entrypoint.sh`: the title with and without a role.
+
+Not yet run on the cluster. Can't be tested here: kubectl's own write-back
+to the tab's file (the stub stands in for it), helm and k9s reading the
+merged KUBECONFIG.
 
 **Allowed groups:**
 
@@ -1207,7 +1263,8 @@ either.
 
 Status: per-session mode is being built in steps. Step 1 (session pods, their
 lifecycle and the proxying, see "Per-session mode"), step 2 (roles in the
-URL) and step 3 (impersonation) are done; shell polish and hardening follow.
+URL), step 3 (impersonation) and step 4 (shell polish) are done; hardening
+and docs follow.
 
 ### Toward the Helm chart
 
