@@ -18,6 +18,9 @@ type Config struct {
 	UserHeader string        // KUBE_TERM_USER_HEADER, default "X-Kube-Term-User" (ttyd --auth-header)
 	AuthMode   string        // KUBE_TERM_AUTH: "oidc" or "basic"
 	SessionMax time.Duration // KUBE_TERM_SESSION_MAX, default 8h
+	// IdleTimeout (KUBE_TERM_IDLE_TIMEOUT): close a terminal after this long
+	// without keyboard input. 0 (the default) never does.
+	IdleTimeout time.Duration
 	// CookieSecure marks cookies Secure (HTTPS only). KUBE_TERM_COOKIE_SECURE;
 	// default true when OIDC_REDIRECT_URL is https.
 	CookieSecure bool
@@ -84,6 +87,13 @@ type SessionConfig struct {
 	// default https://kube-term-api.<namespace>.svc:6443. Its host goes in
 	// the proxy's certificate.
 	APIURL string
+
+	// Caps on session pods: at most MaxPods in all
+	// (KUBE_TERM_MAX_SESSION_PODS, default 50) and MaxPodsPerUser for one
+	// person (KUBE_TERM_MAX_SESSION_PODS_PER_USER, default 3: one per role
+	// open at once). A terminal past either cap is refused.
+	MaxPods        int
+	MaxPodsPerUser int
 }
 
 // Group is the Kubernetes group a role's sessions impersonate.
@@ -129,6 +139,9 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 	c.Upstream = up
 	if c.SessionMax, err = time.ParseDuration(get("KUBE_TERM_SESSION_MAX", "8h")); err != nil || c.SessionMax <= 0 {
 		return nil, fmt.Errorf("KUBE_TERM_SESSION_MAX must be a positive duration like 8h: %v", err)
+	}
+	if c.IdleTimeout, err = time.ParseDuration(get("KUBE_TERM_IDLE_TIMEOUT", "0s")); err != nil || c.IdleTimeout < 0 {
+		return nil, fmt.Errorf("KUBE_TERM_IDLE_TIMEOUT must be a duration like 30m, or 0s for none: %v", err)
 	}
 
 	for _, g := range strings.Split(get("OIDC_ALLOWED_GROUPS", ""), ",") {
@@ -232,6 +245,12 @@ func (c *Config) loadSessionConfig(get func(string, string) string) error {
 	var err error
 	if sc.Port, err = strconv.Atoi(get("KUBE_TERM_SESSION_PORT", "7681")); err != nil || sc.Port < 1 || sc.Port > 65535 {
 		return fmt.Errorf("KUBE_TERM_SESSION_PORT must be a port number")
+	}
+	if sc.MaxPods, err = strconv.Atoi(get("KUBE_TERM_MAX_SESSION_PODS", "50")); err != nil || sc.MaxPods < 1 {
+		return fmt.Errorf("KUBE_TERM_MAX_SESSION_PODS must be a number of pods, at least 1")
+	}
+	if sc.MaxPodsPerUser, err = strconv.Atoi(get("KUBE_TERM_MAX_SESSION_PODS_PER_USER", "3")); err != nil || sc.MaxPodsPerUser < 1 {
+		return fmt.Errorf("KUBE_TERM_MAX_SESSION_PODS_PER_USER must be a number of pods, at least 1")
 	}
 	for _, d := range []struct {
 		name, def string

@@ -1,4 +1,2 @@
-*.tar.gz
-*.tgz
-*.tar
-TEMP
+front/front
+__pycache__/

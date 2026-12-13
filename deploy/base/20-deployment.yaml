@@ -63,6 +63,10 @@ spec:
               value: http://127.0.0.1:7681
             - name: KUBE_TERM_SESSION_MAX
               value: 8h
+            # Close a terminal after this long without keyboard input (0s:
+            # never). Output alone (kubectl logs -f) doesn't count.
+            - name: KUBE_TERM_IDLE_TIMEOUT
+              value: 30m
           securityContext:
             # A different UID from the terminal container's users.
             runAsUser: 1001

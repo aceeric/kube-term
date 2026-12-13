@@ -1,9 +1,28 @@
-# kube-term: increment 1
+# kube-term
 
-A browser terminal running in a pod, with `kubectl`, `helm`, `k9s`, `curl` and `openssl`, for app teams
-to support their applications. One pod, reached through the cluster's Gateway
-at `/terminal/` (or with `kubectl port-forward`). Users log in with OIDC (or,
-optionally, basic auth); every user gets the single **app-dev** role.
+A browser terminal in Kubernetes, with `kubectl`, `helm`, `k9s`, `curl` and
+`openssl`, reached through the cluster's Gateway at `/terminal/` (or with
+`kubectl port-forward`). Users log in with OIDC (or, optionally, basic auth).
+Two install modes, one image:
+
+| | Single pod | Per-session |
+|---|---|---|
+| Terminals run in | one shared pod | a pod per person and role, started on demand, deleted when the last terminal closes |
+| Kubernetes identity | kube-term's ServiceAccount (the **app-dev** role), for everyone | the role picked in the URL (`/terminal/<role>/`), one of the person's OIDC groups, impersonated by the front, with the person's name in the audit log |
+| `$HOME` | shared by everyone | the person's, per role |
+| Deploy | `task kustomize-deploy AUTH=… TLS=…` | the same with `MODE=per-session` |
+
+Contents: [The app-dev role](#the-app-dev-role) ·
+[Login](#login) · [Per-session mode](#per-session-mode) ·
+[Security model](#security-model) · [Sizing](#sizing) ·
+[Terminal appearance](#terminal-appearance) · [k9s](#k9s) ·
+[Layout](#layout) · [Build](#build) · [Deploy](#deploy) · [Access](#access) ·
+[Test](#test) · [Design goal](#design-goal-two-install-modes) ·
+[Known limitations](#known-limitations).
+Elsewhere: [docs/UPGRADING.md](docs/UPGRADING.md) (each version's changes),
+[docs/TESTED.md](docs/TESTED.md) (what was tested).
+
+Single-pod mode:
 
 ```
 browser ──https://dtk.io/terminal/──▶ Gateway: TLS ends here, HTTPRoute
@@ -117,6 +136,7 @@ with port-forward when there's no IdP.
 | `KUBE_TERM_BASE_PATH` | `/terminal` | Must match the HTTPRoute path and ttyd's `TTYD_BASE_PATH` |
 | `KUBE_TERM_UPSTREAM` | `http://127.0.0.1:7681` | ttyd |
 | `KUBE_TERM_SESSION_MAX` | `8h` | Session length; terminals close when it ends |
+| `KUBE_TERM_IDLE_TIMEOUT` | `0s` (never; the Deployment sets `30m`) | A terminal without keyboard input for this long is closed (output alone, e.g. `kubectl logs -f`, doesn't count; neither do resizes). ttyd's page offers to reconnect: a new shell, in the same pod if it's still there |
 | `KUBE_TERM_COOKIE_SECURE` | `true` if the redirect URL is https | |
 | `KUBE_TERM_BASIC_CREDENTIAL` | | basic mode: `user:password` |
 | `OIDC_ISSUER_URL` | | Must be **identical** to the issuer the IdP reports |
@@ -144,13 +164,14 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 |---|---|
 | `login` | Successful login: `user`, `groups`, `allowed_by` (the allowed group that admitted the user), `session_expires` |
 | `login_denied` | `reason`: `not_in_group`, `invalid_id_token`, `state_mismatch`, `token_exchange`, `idp_error` |
-| `terminal_session` | A terminal closed: `user`, `started`, `duration` (per-session mode: also `role`, `pod`) |
+| `terminal_session` | A terminal closed: `user`, `started`, `duration`, `ended` (`closed` by the browser, `idle`, or `session_expired`); per-session mode: also `role`, `pod` |
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
 | `logout` | `user` |
 | `session_pod_created`, `session_pod_ready`, `session_pod_deleted` | Per-session mode: `user`, `role`, `pod`; ready adds `startup`, deleted adds `lifetime` |
 | `role_denied` | Per-session OIDC mode: a URL named a role that isn't one of the user's (`user`, `role`, `roles`, `path`, `client`) |
 | `role_unusable` | Per-session OIDC mode: an allowed group of the user's can't be a URL path segment (e.g. contains a space), so it's not offered |
 | `session_error` | Per-session mode: a session pod couldn't be created or didn't start (`reason`) |
+| `session_refused` | Per-session mode: a new session pod would pass a cap. `reason`: `capacity` (all pods) or `user_capacity` (this person's), with `pods` and `max` |
 | `session_sweep` | Per-session mode: leftover session objects deleted at startup or shutdown (`count`) |
 | `api_denied` | Per-session mode: the API proxy refused a request. `reason`: `invalid_token` (none, wrong, or an ended session's), `impersonation` (`kubectl --as`/`--as-group` from a session; with `user`, `role`, `header`) |
 | `api_proxy_error` | Per-session mode: the API server couldn't be reached |
@@ -266,7 +287,9 @@ login. Each browser tab picks one in its URL:
   everyone with read access can see). The browser of the pod's own user gets
   it from ttyd's token endpoint, as ttyd's login works; that gives them nothing
   they don't already have.
-- A **NetworkPolicy** admits only the front's pods to port 7681.
+- A **NetworkPolicy** admits only the front's pods to port 7681, and
+  another admits only session pods to the front's API proxy port (6443); the
+  front's browser port (8080) stays open to the Gateway.
 - Session pods are labeled `kube-term-session`, never `kube-term`: the front
   Deployment's ReplicaSet would otherwise adopt and delete them, and the
   Service would route to them.
@@ -361,6 +384,8 @@ ServiceAccount.
 | `KUBE_TERM_SESSION_GRACE` | `15s` | `0s` deletes the pod as soon as its last terminal closes |
 | `KUBE_TERM_SESSION_START_TIMEOUT` | `90s` | |
 | `KUBE_TERM_SESSION_PORT` | `7681` | ttyd in the session pod |
+| `KUBE_TERM_MAX_SESSION_PODS` | `50` | Session pods in all. Past it: "kube-term is full" (503), `session_refused` |
+| `KUBE_TERM_MAX_SESSION_PODS_PER_USER` | `3` | One person's session pods, i.e. roles open at once. Past it: "Too many terminals" (429) |
 | `KUBE_TERM_NAMESPACES`, `KUBE_TERM_DEFAULT_NAMESPACE` | | Passed on to session pods |
 | `KUBE_TERM_TERMINAL_OPTIONS_FILE` | | Fonts and colors, copied into each session pod's Secret |
 
@@ -380,6 +405,62 @@ single-pod mode), that a session without a role group gets nothing, that
 `kube-term-session` gets nothing, and the front's exact impersonation rights
 (user and groups listed yes; `admin`, `system:masters`, other groups,
 ServiceAccounts, other extras no).
+
+## Security model
+
+What each mode protects, and how. "Enforced" means by Kubernetes or the
+front, not by convention.
+
+| Concern | Single pod | Per-session |
+|---|---|---|
+| Who may open a terminal | OIDC login in an allowed group (or basic auth); the front checks the signed ID token | Same, and the URL's role must be one of the person's groups, as recorded at login |
+| What a terminal may do in the cluster | The app-dev role, for everyone: RBAC, plus the admission policies (no namespaces or RoleBindings beyond the app namespaces) | The role's group's RBAC (`kube-term:<role>`), plus the same policies for kube-term-app-dev. Sessions can't impersonate anything else |
+| Kubernetes credentials in the terminal | The ServiceAccount token, mounted in the shared pod | None of their own: a random per-pod token valid only at the front's API proxy, only while the session lasts |
+| Attribution | Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal | Kubernetes audit events carry the person (`impersonatedUser.extra["kube-term.io/user"]`) and role (group) |
+| Isolation between users | None: one pod, one `$HOME`, one process space | A pod per person and role; NetworkPolicy lets only the front reach a session pod's ttyd, which also needs the front's per-pod credential |
+| The privileged component | n/a | The front: it creates pods and Secrets in its namespace, and impersonates only `kube-term:session`, the listed role groups and the user extra. It holds no other rights |
+| Session end | Login session length (`KUBE_TERM_SESSION_MAX`), idle timeout, pod restart; logout stops new terminals (open ones last until the session's end) | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` and an owner reference to the front's pod |
+| Resource exhaustion | One pod's memory limit, shared | Caps on session pods (all, per person) and a ResourceQuota; per-pod CPU and memory limits |
+| Container | restricted Pod Security; non-root; no privilege escalation; read-only root filesystem | The same, for every session pod |
+| Instance metadata (EKS) | `eks-no-imds` component (optional) | The same component covers session pods and the front |
+
+Trust boundaries to keep:
+- **Secrets in the kube-term namespace** hold session credentials (ttyd's,
+  and the API token in each kubeconfig). Only cluster administrators should
+  read them.
+- **ServiceAccounts in the kube-term namespace**: the front can create pods,
+  so it could run one as any ServiceAccount there. Keep rights-holding
+  ServiceAccounts out, apart from kube-term's own (single-pod mode's).
+- **The impersonation list** (`components/per-session/rbac.yaml`) decides
+  which groups kube-term can act as. Never `system:` groups.
+- **Group bindings** decide what each role may do. Binding a role to
+  `cluster-admin` (as dtk does for devops) gives everyone in that OIDC group
+  cluster-admin through the browser; the prompt turns red as a reminder.
+
+## Sizing
+
+Per-session mode, per session pod: requests 50m CPU and 128Mi memory, limit
+1Gi (k9s on a busy cluster takes 100-300Mi; shells and kubectl little).
+`$HOME` up to 1Gi and `/tmp` up to 256Mi, on the node's disk (emptyDir). A pod
+starts in a few seconds once the image is on the node; the first pull of the
+image on a node (k9s alone is about 140MB of it) takes longer, so pre-pull it
+on large clusters.
+
+- **Capacity:** `KUBE_TERM_MAX_SESSION_PODS` × the requests must fit the
+  nodes the pods may land on: 50 pods request 2.5 CPU and 6.4Gi. The
+  ResourceQuota (`components/per-session/quota.yaml`) must stay above the cap
+  plus the front.
+- **The front:** one replica (sessions are in its memory), requests 10m and
+  32Mi, limit 128Mi; it proxies bytes and holds no terminal state, so 50
+  sessions don't need more. A restart ends every session.
+- **API traffic:** every kubectl call from a session goes through the front
+  to the API server, as the front's ServiceAccount (API Priority and
+  Fairness counts it as one client). k9s polls: many open k9s windows are a
+  steady load; watch the API server's metrics for `kube-term-front` if
+  sessions grow.
+
+Single-pod mode: one pod, terminal container limit 2Gi shared by everyone
+(raise it for many concurrent k9s users; exceeding it ends every session).
 
 ## Terminal appearance
 
@@ -500,10 +581,12 @@ deploy/                         kustomize
   components/oidc-mock-http/    OIDC via the mock-oauth2-server add-on, over http (tls: none)
   components/oidc-mock-https/   the same over https on port 8443, trusting the gateway CA (tls: 1way, mtls)
   components/per-session/       per-session mode: front and session ServiceAccounts, front RBAC (sessions, impersonation),
-                                NetworkPolicy, API proxy Service, Deployment patch
+                                NetworkPolicies, API proxy Service, ResourceQuota, Deployment patch
   components/dtk-roles/         dtk test roles: kube-term:devops → cluster-admin (OIDC per-session overlays)
   components/eks-no-imds/       optional (EKS): no instance metadata from the terminal
 test/verify-role.sh             checks every expected allow/deny (task verify-role [AS=session])
+docs/UPGRADING.md               each version's changes and how to move to it
+docs/TESTED.md                  what was tested before each delivery
 ```
 
 ### How tools are installed
@@ -573,142 +656,7 @@ or a dial timeout to the API server), check for a NetworkPolicy in the
 kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 `eks-no-imds` component is only for EKS with the VPC CNI.
 
-### Upgrading to the per-session version
-
-- Rebuild the image (`task image image-export`): the front has the new mode,
-  and `entrypoint.sh` the session-pod way of starting ttyd.
-- Single-pod mode is unchanged: `task kustomize-deploy AUTH=<auth> TLS=<tls>`.
-- Per-session: `task kustomize-deploy AUTH=<auth> TLS=<tls> MODE=per-session`.
-  Switching between the two with `kubectl apply` works both ways (the terminal
-  container, volumes and ServiceAccount change on the Deployment).
-
-### Upgrading to the shell polish version
-
-- Rebuild the image (profile script, `entrypoint.sh`); nothing in the
-  manifests changed. Both modes get per-tab namespaces; per-session also the
-  role in tab titles, prompts and banners.
-- In single-pod mode the generated kubeconfig's cluster is now named
-  `kube-term` (was `in-cluster`); it's regenerated in each new pod.
-
-### Upgrading to the impersonation version
-
-- Rebuild the image (front, profile script, `appns`), then redeploy. The
-  base changes for both modes: the app-dev bindings gain the group
-  `kube-term:kube-term-app-dev`, and the admission policies match it (their
-  match condition is renamed `is-app-dev`). Single-pod mode behaves as before.
-- Per-session: new objects (ServiceAccount `kube-term-session`, ClusterRole
-  and ClusterRoleBinding `kube-term-front-impersonate`, Service
-  `kube-term-api`, and on OIDC overlays ClusterRoleBinding `kube-term-devops`).
-  Check the front's log for `impersonation_check` without `missing`.
-- App namespaces created in single-pod mode (or before this version) bind
-  kube-term's ServiceAccount only: run `appns create <ns>` again from a
-  kube-term-app-dev session to add the group's binding (the namespace is
-  kept).
-
-### Upgrading to the roles-in-the-URL version
-
-- Rebuild the image and redeploy with `MODE=per-session`. Bookmarks of
-  `/terminal/` still work (the role page or the single role). Everyone logs in
-  again anyway (the new front has a new signing key), which records the roles.
-- The `oidc-mock-*` components now allow `kube-term-app-dev,devops`, to test
-  two roles. In single-pod mode a `devops` login gets the same app-dev rights
-  as everyone.
-- Single-pod mode and basic login are unchanged.
-
-### Upgrading to the allowed-groups version
-
-- `OIDC_REQUIRED_GROUP` is replaced by `OIDC_ALLOWED_GROUPS`, a comma-separated
-  list (e.g. `devops,project-x-dev`). The front refuses to start if the old
-  variable is still set, so a stale manifest can't silently admit the wrong
-  people. The `oidc-mock-*` components are updated; check any copies.
-- Rebuild the image, then `task kustomize-deploy AUTH=oidc TLS=<tls>`.
-
-### Upgrading to the curl and openssl version
-
-- Rebuild the image (`task image image-export`) and restart:
-  `kubectl -n kube-term rollout restart deploy/kube-term`.
-- Both trust the system CAs only. For `https://dtk.io/...` from the terminal,
-  pass the gateway CA: `curl --cacert <file>`, with the file copied in from
-  ConfigMap `kube-public/dtk-ca` (readable with the app-dev role:
-  `kubectl -n kube-public get cm dtk-ca -o jsonpath='{.data.ca\.crt}' > ~/dtk-ca.crt`).
-
-### Upgrading to the k9s version
-
-- Rebuild the image (`task image image-export`); it now runs `tools.d/40-k9s.sh`.
-  Docker's cache keeps the earlier tools layer only if nothing in `tools.d`
-  changed, so this build downloads all tools again.
-- `task kustomize-deploy AUTH=<auth> TLS=<tls>`: the terminal container's
-  memory limit goes from 512Mi to 2Gi.
-
-### Upgrading to the terminal appearance version
-
-- Rebuild the image (`entrypoint.sh` reads the options file), then
-  `task kustomize-deploy AUTH=<auth> TLS=<tls>`.
-- The terminal turns black on white. To keep ttyd's dark look, empty
-  `deploy/base/terminal-options.conf` (or delete its `theme` line).
-
-### Upgrading to the TLS modes version
-
-- The base moved to `deploy/base/` (without route or login); you deploy an
-  overlay, `deploy/overlays/<auth>-<tls>`. `task kustomize-deploy`
-  takes `AUTH` (`basic`, `oidc`; default `oidc`) and `TLS` (`none`, `1way`,
-  `mtls`; default `none`, like the istio add-on). **Match `TLS` to the istio
-  add-on's `tls` setting.**
-- `unzip-increment` doesn't delete, so remove the moved and replaced files once:
-  `rm -r deploy/kustomization.yaml deploy/[0-9]*.yaml deploy/components/dtk-gateway deploy/components/oidc-mock`.
-- With TLS, the issuer moved to port 8443: `https://dtk.io:8443/mock-oauth2-server/kube-term`.
-  Reinstall the `istio` add-on (new 8443 listener) and the `mock-oauth2-server`
-  add-on (comments only), then `task kustomize-deploy TLS=<mode>`.
-- In the istio add-on, delete `gateway-template.yaml` (replaced by
-  `gateway-class.yaml` and `gateway-<tls>.yaml`) and add `tls: 1way` (or
-  `mtls`) to its `config.yaml` entry: the default is `none`, which removes the
-  https listeners.
-- No image rebuild needed.
-
-### Upgrading to the TLS version
-
-- **Rebuild the image**: the front has the new `OIDC_CA_FILE` option.
-- **Reinstall the `istio` add-on** (with the `coredns` add-on's `import`
-  change in place). It creates the gateway CA and certificate, ConfigMap
-  `kube-public/dtk-ca` and the CoreDNS override; see its README.
-- **Reinstall the `mock-oauth2-server` add-on**: its route now attaches to
-  both listeners, so it answers on `https://dtk.io/...`.
-- **Import the CA into Firefox**: `generated/dtk-ca/ca.crt` in your
-  desktop-kubernetes directory (steps in the istio add-on's README, "Trusting
-  the CA in Firefox").
-- `task kustomize-deploy` now also runs `task trust-ca`, which copies the CA
-  into ConfigMap `kube-term/kube-term-ca`. The pod waits in
-  `ContainerCreating` until that ConfigMap exists.
-- Browse to `https://dtk.io/terminal/`. `http://dtk.io/terminal...`
-  redirects there.
-
-### Upgrading to the OIDC version
-
-- **Rebuild the image** (`task image && task image-export`): it now contains
-  `kube-term-front`, and the entrypoint changed.
-- The Service port changed from 7681 to **8080** (port-forward commands too).
-- The Deployment now has two containers, `front` and `terminal`; logs and
-  `kubectl exec` need `-c front` or `-c terminal`.
-- `kube-term-auth` is now only used in basic mode and may be left in place.
-- The `istio` add-on's CoreDNS rewrite must be in place: the front reaches the
-  IdP at `dtk.io` from inside the cluster.
-
-### Upgrading from the earlier increment 1
-
-The earlier version bound `edit` in the kube-term namespace. `kubectl apply`
-doesn't delete objects that disappeared from the manifests, so remove it once:
-
-```sh
-kubectl -n kube-term delete rolebinding kube-term-edit --ignore-not-found
-kubectl -n kube-term delete networkpolicy kube-term-no-imds --ignore-not-found   # unless you enabled eks-no-imds
-kubectl delete validatingadmissionpolicybinding kube-term-app-dev --ignore-not-found   # replaced by three
-kubectl delete validatingadmissionpolicy kube-term-app-dev --ignore-not-found          # kube-term-app-dev-* policies
-rm -f deploy/50-networkpolicy.yaml        # moved to deploy/components/eks-no-imds/
-```
-
-Also delete anything you installed into the kube-term namespace while testing
-(e.g. `helm -n kube-term uninstall demo`): that namespace now enforces the
-`restricted` Pod Security level.
+See [docs/UPGRADING.md](docs/UPGRADING.md) for what each version changed and how to move to it.
 
 ## Deploy
 
@@ -937,315 +885,27 @@ On dtk, with the mock IdP:
    open tab of that role; closing a tab removes its file.
 17. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
    (NetworkPolicy); from the pod list, no credential or token in `kubectl get pod -o yaml`.
-18. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
+18. **Idle timeout.** Set `KUBE_TERM_IDLE_TIMEOUT` to `2m` (`kubectl -n
+   kube-term set env deploy/kube-term -c front KUBE_TERM_IDLE_TIMEOUT=2m`), open
+   a terminal and leave it: after 2 minutes ttyd shows the connection closed,
+   the front logs `terminal_session` with `"ended":"idle"`, and the pod goes
+   15 seconds later. A terminal you type into stays open; one running
+   `kubectl get pods -w` with no typing closes too. Set it back to `30m`.
+19. **Caps.** `kubectl -n kube-term set env deploy/kube-term -c front
+   KUBE_TERM_MAX_SESSION_PODS_PER_USER=1`, then open the devops role and the
+   kube-term-app-dev role as alice: the second shows "Too many terminals" and
+   the front logs `session_refused` (`user_capacity`). Set it back to `3`.
+20. `kubectl -n kube-term get resourcequota kube-term`: pods used vs. 60.
+   `kubectl -n kube-term get networkpolicy`: `kube-term-session` and
+   `kube-term-front`. From a pod outside kube-term (e.g. in appdev1),
+   `curl -k https://kube-term-api.kube-term.svc:6443/` should time out; from a
+   session terminal it answers 401.
+21. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
    go with the old front.
 
-## What was tested before delivery
+## What was tested
 
-**Per-session mode (increment 2, step 1):**
-
-- The front's new tests, against a fake Kubernetes API (pods and Secrets,
-  label selectors, bearer token) and a fake session ttyd that only answers
-  requests carrying a credential stored in one of the Secrets:
-  - the page shows "Starting your terminal…" until the pod is ready, then the
-    pod's page, assets and token; terminals reach the user's own pod;
-  - a second tab shares the pod, closing one of two keeps it, closing the last
-    deletes the pod and Secret after the grace period;
-  - a reload within the grace period keeps the same pod;
-  - two users get two pods, each cookie reaching only its owner's pod, and pod
-    names don't contain user names;
-  - before the pod is ready, assets, the token and the WebSocket get 503;
-  - an image pull failure deletes the pod and shows the reason; the next load
-    starts a new one;
-  - an unused pod is deleted after the start timeout plus grace;
-  - the login session's expiry closes the terminal, and the pod goes;
-  - the manifests: credential in the Secret only, terminal options copied,
-    labels, controller owner reference to the front pod,
-    `activeDeadlineSeconds`, restricted security contexts, image and env;
-  - the startup sweep deletes session objects in the namespace only;
-  - configuration defaults and every invalid value;
-  - all of it under the race detector.
-- Mutation checks: not sending the credential, or deleting a pod while a
-  terminal is still open, each makes a test fail.
-- The session Pod and Secret manifests against the Kubernetes 1.34 schema and
-  Pod Security "restricted".
-- `entrypoint.sh` in both ways of starting ttyd (stub `ttyd`), and a credential
-  file without `user:password` refused.
-- All twelve overlays (emulated kustomize, now with `$patch: delete`):
-  per-session ones have only the front container, the `kube-term-front`
-  ServiceAccount and its Role, the mode's env with the session image equal to
-  the front's, a NetworkPolicy whose selectors match the session pods' and the
-  front's labels, and a Deployment selector and Service selector that **don't**
-  match session pods.
-
-Step 1 was then run on dtk by the user (the checklist in "Test per-session
-mode"): all as expected.
-
-**Per-session mode, step 2 (roles in the URL):**
-
-- The step-1 tests, moved to `/terminal/<role>/`, with ttyd still seeing
-  `/terminal/` paths.
-- New tests (`front/roles_test.go`): the role page (only the user's usable
-  roles, in configured order, no pod started); a single role redirected to;
-  `/terminal/<role>` without a slash redirected; 403 plus `role_denied` and no
-  pod for another allowed group, an unknown group, `oauth2`, an encoded space,
-  page, token and WebSocket alike; an encoded `/../` in the path refused
-  (400); two roles giving two pods, each tab's requests reaching its own
-  role's pod (checked by the credential the fake ttyd receives), closing one
-  role's last terminal deleting only that pod; no usable role; basic login
-  without roles; `userRoles` (order, full paths, duplicates) and
-  `validRoleName`; all under the race detector.
-- Mutation checks: dropping the membership check, or not stripping the role
-  before proxying, each makes tests fail.
-
-Step 2 was then run on dtk by the user: as expected.
-
-**Per-session mode, step 3 (impersonation):**
-
-- The front's new tests (`front/apiproxy_test.go`), with the real API proxy
-  over TLS in front of the fake API server, and clients built only from the
-  kubeconfig in the session Secret (its server, CA and token), as kubectl
-  would:
-  - a session's request reaches the API server with the front's token,
-    `Impersonate-User: kube-term:session`, the role's group and the user
-    extra, nothing else, path and query intact, and the session's token
-    nowhere; the extra's header decodes to `kube-term.io/user`;
-  - two roles of one user: two tokens, two groups; basic auth: the basic
-    role's group;
-  - no token, a wrong token, the front's own token, a closed session's token:
-    401 with a Kubernetes `Status`, `api_denied`, nothing forwarded;
-  - `Impersonate-User`, `-Group` (another role, `system:masters`), `-Extra-*`
-    (any case), `-Uid` from a session: 403, nothing forwarded;
-  - tokens end with the login session and with a failed pod, and are dropped
-    with the pod;
-  - watches stream (the first event arrives before the response ends);
-    `exec`-style upgrades pass through both ways;
-  - the startup check asks exactly the user, each role's group (full paths
-    stripped, unusable names skipped) and the extra, and names what's
-    missing;
-  - the certificate verifies for its host only, and only against its own
-    CA;
-  - the manifests: no ServiceAccount token, `kube-term-session`, kubeconfig
-    in the Secret only (context named after the role, default namespace),
-    `KUBE_TERM_GROUP`; configuration defaults and refused values
-    (`system:` user or prefix, http or path in the API URL, missing or invalid
-    basic role).
-  - All of it under the race detector.
-- Mutation checks: not refusing impersonation headers, not setting the group,
-  accepting unknown tokens, ignoring the login session's end, keeping a
-  forgotten pod's token: each makes tests fail.
-- The session Pod and Secret against the Kubernetes 1.34 schema.
-- The admission policies' new match condition, evaluated with a CEL
-  interpreter: true for kube-term's ServiceAccount and for a session in
-  kube-term-app-dev, false for a devops session and for others (including a
-  request without groups).
-- All twelve overlays (emulated kustomize): per-session ones have the API
-  Service selecting the front and its `api` port (and the `http` port kept),
-  an impersonation ClusterRole whose users are exactly `kube-term:session`,
-  whose groups cover every allowed group (OIDC) or the basic role, with no
-  `system:` names, bound only to `kube-term-front`; a token-less
-  `kube-term-session`; the devops binding only on OIDC overlays. All twelve
-  have the group on the three app-dev bindings and in the three policies.
-- `verify-role.sh session` and `appns` (both subjects) against a stub
-  `kubectl`; the profile script in a session pod's environment (kubeconfig
-  copied, mode 600, banner).
-
-Step 3 was then run on dtk by the user: as expected (the `can-i` answer
-for cluster-scoped resources, explained under "Test per-session mode", is
-kubectl's namespace default, not a gap).
-
-**Per-session mode, step 4 (shell polish):**
-
-- The profile script with a stub `kubectl` (which rewrites the first
-  KUBECONFIG file on `set-context`, as kubectl does for a context defined
-  there), in a session pod's and a single pod's environment: the tab's file
-  and `KUBECONFIG` order, a dead tab's file removed at start and the tab's
-  own at exit, `kns` show/change/unknown namespace (warning), the prompt
-  reading the tab's file, red prompt and cluster-admin banner for an admin
-  role and cyan with the app-namespaces line otherwise, `k9s` started in the
-  tab's namespace with a later `-n` kept.
-- `entrypoint.sh`: the title with and without a role.
-
-Not yet run on the cluster. Can't be tested here: kubectl's own write-back
-to the tab's file (the stub stands in for it), helm and k9s reading the
-merged KUBECONFIG.
-
-**Allowed groups:**
-
-- The front's new tests, through the whole login with the fake IdP and
-  `OIDC_ALLOWED_GROUPS=" devops , /project-x-dev,,kube-term-app-dev "`:
-  admitted by any listed group, with or without full paths on either side and
-  with a single-string `groups` claim, and the `login` line names the group
-  that admitted the user; refused (403, `login_denied` with the allowed list,
-  a page listing the groups) for other groups, a group differing only in case,
-  near-misses (`project-x-devs`, `dev`) and no `groups` claim.
-- Parsing: spaces, slashes and empty entries dropped, inner spaces kept; an
-  empty or separators-only list refused in OIDC mode; not needed in basic
-  mode; `OIDC_REQUIRED_GROUP` refused.
-- Mutation check: comparing case-insensitively makes a test fail.
-
-**k9s:**
-
-- `tools.d/40-k9s.sh` run here against the real downloads (only its last
-  line, which runs `k9s version`, left out; the image build runs it): v0.60.0
-  resolved from the tags, the tarball verified against `checksums.sha256`, the
-  binary extracted, and the 44 skins plus `LICENSE` installed from the same
-  tag. A pinned minor (`0.50`) resolves to `v0.50.18`.
-- `k9s-config.yaml` against k9s v0.60.0's own config schema; `one-light`
-  exists in the skins.
-- The profile's k9s part with a fake `HOME`: the first login copies the config
-  and all skins, later logins leave them (and the user's edits) alone.
-- How k9s v0.60.0 finds skins (its source): only in its config directory's
-  `skins/`, and `K9S_SKIN` takes precedence over the config.
-- The overlays (emulated, as before) with the new resource settings.
-
-Not yet run: k9s itself in the terminal.
-
-**Terminal appearance:**
-
-- `entrypoint.sh` against a stub `ttyd` that prints its arguments: the
-  default file becomes one `--client-option` per line, with the value intact
-  (spaces, commas, the theme JSON); comments, blank lines, CRLF line endings
-  and a missing final newline are handled; a missing file gives ttyd's
-  defaults. Refused, each with its line number: an unknown key, a misspelled
-  key, a line without `=` or without a value, `=` inside a value, a theme that
-  isn't a JSON object.
-- How ttyd will read each default value, with the same json-c function ttyd
-  uses (`json_tokener_parse`): numbers and booleans as JSON, font and style
-  names as strings, the theme as an object; a font name starting with a digit
-  is misread unless quoted, hence the note in the file.
-- The theme's colors: each text color's contrast on white computed (WCAG),
-  all at least 4.5:1.
-- The overlays, emulated as before plus the ConfigMap generator: one
-  ConfigMap in `kube-term`, its hashed name referenced by the Deployment's
-  volume, mounted where `entrypoint.sh` reads it; validated against the
-  Kubernetes 1.34 schema.
-
-Not yet run: in a browser.
-
-**Debug logging:**
-
-- The front's new tests: at `debug`, a whole login and terminal produce each
-  debug event, with the reason for a missing session and the username and
-  groups from the token; the log contains none of the code, `state`, `nonce`,
-  ID token (whole or any part), login or session cookie, or client secret;
-  paths are logged without queries and `/healthz` isn't logged; a WebSocket
-  still upgrades and echoes through the request logger and is logged as 101.
-  At the default level, no debug lines. Invalid levels are refused at startup.
-- Mutation checks: logging the query, or the nonce, each makes a test fail.
-
-**The TLS modes version:**
-
-- All six overlays, rendered by emulating kustomize (resources, components,
-  strategic merge patches, image rewrite; I couldn't run kustomize here),
-  checked against the Kubernetes 1.34 and Gateway API v1.7.0 schemas. For each:
-  every route's `sectionName` exists in the matching `gateway-<tls>.yaml`; with
-  TLS, the issuer's port is an HTTPS listener exempt from client certificates,
-  and the CA volume and `OIDC_CA_FILE` are present; without TLS, neither is.
-- The istio add-on's three Gateways against the Gateway API v1.7.0 schema with
-  unknown fields rejected; its `install` against stub `kubectl`/`helm`/`xec`
-  in each mode (which objects and files it creates; an invalid `tls` value
-  stops it).
-- Istio 1.30.9's source: `spec.tls.frontend` with a ConfigMap CA becomes
-  `MUTUAL` on the ports it covers, and a `perPort` entry without `validation`
-  leaves that port without client certificates.
-- `gen-client-cert` against `openssl s_server` requiring client certificates
-  from the CA: no certificate, the server certificate used as a client
-  certificate, and a certificate from another CA are refused; the PEM files
-  and the `.p12` (password `dtk`) are accepted. A second run changes nothing.
-- mock-oauth2-server 7.0.2's source: with Host `dtk.io:8443` and
-  `X-Forwarded-Proto: https`, the issuer is `https://dtk.io:8443/...`.
-- The `kustomize-deploy` task's condition for `trust-ca` (Go template, all six
-  combinations).
-
-Not yet run: any of it on the cluster, in particular Istio's handling of
-`spec.tls.frontend` and Firefox's client certificate prompt.
-
-**The TLS version:**
-
-- The front's new tests: the whole login against a fake IdP served over HTTPS
-  by a private CA, with `OIDC_CA_FILE` naming it; the same issuer refused
-  without the CA and with an unrelated CA; a missing or non-PEM CA file
-  refused at startup. Mutation checks: skipping certificate verification, or
-  not using the CA file, each makes a test fail.
-- The istio add-on's `gen-certs`: CA and server certificate extensions
-  (CA:TRUE with pathlen 0; leaf CA:FALSE, serverAuth, SANs); `curl` and the
-  front's own HTTP client against `openssl s_server` with that certificate
-  accept `dtk.io`, `kube-term.dtk.io` and the controller name, and refuse
-  another name, no CA, and an old CA; a second run changes nothing; a changed
-  SAN list or a new CA reissues the certificate. The add-on's `install`
-  against stub `kubectl`/`helm`/`xec`.
-- mock-oauth2-server 7.0.2's source: with `X-Forwarded-Proto: https` and a
-  Host without a port it advertises `https://dtk.io/...` (port 443).
-- The kustomize result (emulated patch) against the Kubernetes 1.34 schema;
-  both HTTPRoutes and the mock's route against the Gateway API v1.7.0 schema.
-
-Not yet run: any of it on the cluster (Istio's handling of the certificate
-and the redirect, the login over https).
-
-**The OIDC version:**
-
-- `kube-term-front`'s Go tests (`front/front_test.go`), against a fake IdP with
-  discovery, JWKS and a token endpoint that checks the code, PKCE verifier,
-  redirect URI and client secret:
-  - the whole login flow; proxying with the user header; client-supplied user
-    header, `Authorization` and `Cookie` not passed to ttyd; Host preserved;
-  - 14 rejections: no/other group, wrong `aud`, wrong `azp`, wrong `iss`,
-    expired, no `exp`, future `iat`, wrong nonce, `alg: none`, HS256, tampered
-    payload, unknown key, username with a newline;
-  - 6 acceptances: ES256, Keycloak-style `/group`, group as a string, `sub`
-    fallback, `aud` as a list without `azp`, fractional `exp`;
-  - key rotation (JWKS refetched); missing login cookie, forged `state`, and an
-    IdP error page (not reflected unescaped); forged, foreign-key, expired and
-    swapped cookies; WebSocket proxying, and the terminal closed when the
-    session ends; cross-origin WebSockets refused; basic mode; configuration
-    validation and an issuer mismatch at discovery.
-- Mutation checks: disabling the signature check, the nonce, `state` or
-  audience checks, setting no user header, forwarding the cookie, not
-  preserving Host, or letting terminals outlive the session each makes a test
-  fail.
-- The built binary in front of the real ttyd 1.7.7 (`--interface lo
-  --auth-header`): a WebSocket shell with a heredoc through the front, with
-  `TTYD_USER` set from the front's header; ttyd bound to 127.0.0.1 only and
-  answering 407 without the header; a foreign Origin refused with 403.
-- The kustomize result (emulated: resources, both components, the env patch
-  and image rewrite) against the Kubernetes 1.30 schemas; route, Service, port
-  and base path consistent; no OIDC settings or secrets in the terminal
-  container; both containers meet Pod Security `restricted`.
-
-Not yet run: the image build (Go stage), and the login against the real
-mock-oauth2-server on the cluster.
-
-**Earlier:**
-
-I couldn't build the image or reach a cluster here (no Docker daemon; the
-sandbox blocks `dl.k8s.io`, `get.helm.sh` and Docker Hub). Checked:
-
-- Every manifest, and the two objects `appns` creates, against the Kubernetes
-  1.30 and 1.36 schemas (strict mode).
-- The admission policy's CEL expressions, evaluated with a CEL interpreter
-  against 14 sample requests: allowed and denied cases for each rule, plus
-  requests from other identities, which the policy must ignore.
-- `appns`, the shell profile (kubeconfig generation, banner, `kns`) and
-  `verify-role.sh` against a stub `kubectl`. `verify-role.sh` passed all 50
-  checks against a simulated correct cluster, and reported 29 failures (exit
-  code 1) against a simulated cluster with RBAC wide open and no admission
-  policy.
-- From increment 1 earlier: tool version lookup, the ttyd download and install,
-  and ttyd's basic auth, origin check and heredoc over WebSocket.
-- The HTTPRoute against the Gateway API v1.7.0 CRD schema (unknown fields
-  rejected), and that its path, Service and port match the Deployment.
-- ttyd 1.7.7 under `--base-path /terminal`: `/terminal/` serves the page,
-  `/terminal` redirects there, `/` is 404, no credentials get 401, and a
-  WebSocket shell works with gateway-style Host/Origin headers (host name with
-  and without a port) and through port-forward; a foreign Origin is refused.
-- In the NGINX Gateway Fabric v2.8.1 source: it forwards the original Host
-  header and adds WebSocket upgrade headers on every HTTP route. (The route
-  now targets the istio add-on's Gateway; Envoy does both by default.)
-
-Run on desktop-kubernetes since: everything above, including the route
-through nginx-gateway-fabric. Not yet run: the route through the istio
-add-on's Gateway.
+See [docs/TESTED.md](docs/TESTED.md): what was tested before each delivery, and what was then run on a cluster.
 
 ## Design goal: two install modes
 
@@ -1263,8 +923,9 @@ either.
 
 Status: per-session mode is being built in steps. Step 1 (session pods, their
 lifecycle and the proxying, see "Per-session mode"), step 2 (roles in the
-URL), step 3 (impersonation) and step 4 (shell polish) are done; hardening
-and docs follow.
+URL), step 3 (impersonation), step 4 (shell polish) and step 5 (hardening:
+idle timeout, caps, network policies, quota; docs) are done. Next: the Helm
+chart.
 
 ### Toward the Helm chart
 
@@ -1286,12 +947,15 @@ On the site, DevOps installs both the Gateway and kube-term, so they set the
 gateway TLS mode in both places. kube-term only needs it to pick the listener,
 the redirect, and the scheme of its own URLs.
 
-## Known limitations (on purpose, fixed in later increments)
+## Known limitations
 
 | Limitation | Why it matters | Fixed by |
 |---|---|---|
-| Everyone acts as one ServiceAccount (single-pod mode) | The Kubernetes audit log shows kube-term, not the person (the front's log records who logged in) | Per-session mode: impersonation, the person in the audit log's user extra |
-| Shared `$HOME`, lost on restart | Users see each other's files | Per-session pods |
+| Single-pod mode: everyone acts as one ServiceAccount | The Kubernetes audit log shows kube-term, not the person (the front's log records who logged in) | Per-session mode |
+| Single-pod mode: shared `$HOME`, lost on restart | Users see each other's files | Per-session mode (per person and role; still lost when the pod goes) |
+| Per-session mode: one front replica, sessions in memory | A front restart (upgrade, node drain) ends every session | On purpose: simple and safe. Sessions are short and reconnecting is cheap |
+| Per-session mode: RBAC by role, not by person | Everyone in a role has the same rights | On purpose (option A); the person is in the audit log |
+| Per-session mode: role groups listed twice (allowed groups, impersonation list) | A mismatch makes a role's kubectl fail ("forbidden"); the front logs it at startup | The Helm chart generates both from one list |
 | Shared listener | Other namespaces' routes can take precedence and receive codes and cookies | A dedicated listener or Gateway admitting only kube-term's namespace (a DevOps choice; the chart's gateway values) |
 | Gateway to pod is plain HTTP | Inside the cluster network only; may not meet a re-encryption policy | Later, if required: mesh mTLS or TLS in the front |
 | Logout doesn't end the IdP session or close open terminals | With an IdP session, logging in again may be silent | Possible later: IdP logout (`end_session_endpoint`) |

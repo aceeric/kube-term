@@ -318,8 +318,6 @@ We're good. Please proceed with increment 3.
 CLAUDE
 ======
 
-
-
 Config first.
 
 Now the session manager: per-pod API token, kubeconfig, certificate.
@@ -369,3 +367,92 @@ Step 3 (impersonation) is in `kube-term-increment-2.tar.gz`. All the front's Go 
 4. `--as-group=kube-term:devops` from the app-dev tab is refused.
 5. `exec`, `logs -f`, `get -w`, `port-forward` and k9s work through the proxy.
 6. With your admin kubeconfig, `task verify-role AS=session` checks the role as a session, and the front's exact impersonation rights.
+
+======
+ERIC
+======
+
+Thanks. Let's proceed to the next increment.
+
+======
+CLAUDE
+======
+
+Now rewrite the profile script with per-tab kubeconfigs, a role-aware prompt, and the role in the tab title.
+
+Step 4 (shell polish) is in `kube-term-increment-2.tar.gz`. Only the image changed (the profile script and `entrypoint.sh`); the manifests didn't, so rebuild and redeploy. I tested the shell parts here against a stand-in `kubectl`, not on the cluster.
+
+**Each tab has its own namespace.** `kns <name>` now changes only that terminal's namespace, for kubectl, helm and k9s, and tab-completes namespace names.
+- **How:** each tab's `KUBECONFIG` lists a small file of its own (one context and its namespace, no credentials) ahead of the shared `~/.kube/config` (cluster and credentials). kubectl writes namespace changes back to the tab's file.
+- **Cleanup:** the tab's file goes when the shell exits, or at the next tab's start if the shell was killed.
+- **Single-pod mode** gets this too, which fixes an old problem: one user's `kns` used to change everyone's namespace.
+
+**Telling roles apart:**
+- **Tab title:** browser tabs are titled `kube-term: <role>`.
+- **Prompt:** `<role>:<namespace> ~ $`, in red when the role is cluster-admin (checked once per tab) and cyan otherwise. The prompt now reads the tab's file instead of running kubectl each time.
+- **Banner:** a cluster-admin role gets a red warning. Other roles see where their rights come from, plus the app-namespaces line only if the role can create namespaces.
+- **k9s** starts in the tab's namespace. k9s remembers its last namespace in state shared by the role's tabs; a `-n` you pass still wins.
+
+**Two things to watch on dtk**, since I couldn't run real kubectl, helm or k9s here:
+- **kubectl's write-back:** `kns` in one tab should leave the other tab's prompt and `kubectl get pods` alone. If both change, kubectl wrote to the shared file, and per-tab namespaces don't work.
+- **helm and k9s:** both should follow the tab's namespace.
+
+Checklist step 16 in the README covers these and the prompts, titles and tab files. It also explains the `can-i` answer you hit earlier.
+
+The next step is hardening and docs.
+
+
+======
+ERIC
+======
+
+Tab 1: https://dtk.io/terminal/kube-term-app-dev/
+echo $KUBECONFIG
+/tmp/kube-term-tabs/8.yaml:/home/terminal/.kube/config
+kubectl config set-context --current --namespace=headlamp
+kubectl get po
+NAME                        READY   STATUS    RESTARTS      AGE
+headlamp-75d47cbb58-rcf8l   1/1     Running   1 (15h ago)   18h
+
+Tab 2: https://dtk.io/terminal/kube-term-app-dev/
+echo $KUBECONFIG 
+/tmp/kube-term-tabs/56.yaml:/home/terminal/.kube/config
+kubectl config set-context --current --namespace=cert-manager
+Context "kube-term-app-dev" modified.
+kube-term-app-dev:cert-manager ~ $ kubectl get po
+NAME                                       READY   STATUS    RESTARTS      AGE
+cert-manager-bc8ddc9f6-5qfkq               1/1     Running   1 (15h ago)   18h
+cert-manager-cainjector-557444dc8d-f9ktd   1/1     Running   1 (15h ago)   18h
+cert-manager-webhook-bf7f8b575-6nsrw       1/1     Running   1 (15h ago)   18h
+
+Thanks - please go ahead on step 5.
+
+======
+CLAUDE
+======
+
+Front done. Now manifests.
+
+Manifests done. Now the docs: the README has grown to 1300 lines under an "increment 1" title. Let me see its shape.
+
+Now the README restructure: move the upgrade history and test record into `docs/`, retitle, and add security model and sizing sections.
+
+Step 5 is done, which completes increment 2. It's in `kube-term-increment-2.tar.gz`. The front's tests pass, including under the race detector, and all twelve overlays pass the emulated kustomize checks. None of it has run on a cluster yet.
+
+**What changed:**
+- **Idle timeout, both modes:** a terminal is closed after 30 minutes with no typing (`KUBE_TERM_IDLE_TIMEOUT` in the base Deployment; `0s` turns it off). Output, resizes and the browser's automatic keep-alive replies don't count as activity. So a terminal left on `kubectl logs -f` or `get -w` also closes. ttyd then offers to reconnect; in per-session mode the pod is deleted 15 seconds later as usual. The front's `terminal_session` log line now says how the terminal ended: `closed`, `idle` or `session_expired`.
+- **Caps on session pods:** 50 in all and 3 per person, both settable. Past them, users get a "kube-term is full" (503) or "Too many terminals" (429) page, and the front logs `session_refused`. A ResourceQuota (60 pods, 70 Secrets) backs this up in case the front ever leaks pods.
+- **Network policies:**
+  - A new policy lets only session pods reach the front's API proxy port (6443). The browser port (8080) stays open to the Gateway.
+  - **Fix:** the optional `eks-no-imds` policy, which blocks the EC2 metadata service, only selected `kube-term` pods. In per-session mode it missed the session pods it was meant to protect; it now covers them and the front.
+- **Docs:**
+  - The README now covers both modes, with a contents line, a security model table (what each mode protects and how, plus the trust boundaries to keep) and a sizing section.
+  - The upgrade notes moved to `docs/UPGRADING.md` (newest first), and the test record to `docs/TESTED.md`, which takes the README from about 1300 lines to about 900.
+
+**Also fixed:** earlier tarballs included a 10MB compiled front binary (`front/front`). It's now excluded, and a `.gitignore` covers it.
+
+**One thing to watch on dtk:** the new front policy shouldn't affect readiness on Cilium. But if the kube-term namespace has Istio sidecars or ambient mode, check that the front still becomes ready (the policy's comments say what to allow).
+
+The README's "Test per-session mode" adds steps 18–20: the idle timeout (set it to `2m` to see it), the per-person cap, and the quota and policies (the API port should time out from outside kube-term).
+
+The Helm chart is next.

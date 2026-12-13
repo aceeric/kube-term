@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"html"
 	"net/http"
 	"path"
@@ -65,6 +66,16 @@ func (s *Server) serveSession(w http.ResponseWriter, r *http.Request, user strin
 	if rest == "/" && !isWebSocket(r) {
 		var err error
 		if sv, err = s.sessions.Ensure(r.Context(), key, expires); err != nil {
+			var capErr errCapacity
+			if errors.As(err, &capErr) && capErr.perUser {
+				s.page(w, http.StatusTooManyRequests, "Too many terminals",
+					"You have terminals open in as many roles as kube-term allows. Close every tab of one role, wait a few seconds, and reload this page.")
+				return
+			} else if errors.As(err, &capErr) {
+				s.page(w, http.StatusServiceUnavailable, "kube-term is full",
+					"kube-term is running as many terminals as it's allowed to. Try again later, or ask your administrator.")
+				return
+			}
 			s.page(w, http.StatusServiceUnavailable, "Terminal not available",
 				"kube-term couldn't start your terminal. Try again shortly; if it keeps failing, ask your administrator to check the kube-term logs.")
 			return
@@ -105,7 +116,7 @@ func (s *Server) serveSession(w http.ResponseWriter, r *http.Request, user strin
 	if *status == http.StatusSwitchingProtocols {
 		s.log.Info("terminal session", "event", "terminal_session", "user", user, "role", role, "pod", sv.Name,
 			"client", clientAddr(r), "started", start.UTC().Format(time.RFC3339),
-			"duration", s.now().Sub(start).Round(time.Second).String())
+			"duration", s.now().Sub(start).Round(time.Second).String(), "ended", endReason(r.Context()))
 	} else {
 		s.log.Warn("terminal session refused", "event", "terminal_refused", "reason", "upstream",
 			"user", user, "role", role, "pod", sv.Name, "status", *status, "client", clientAddr(r))

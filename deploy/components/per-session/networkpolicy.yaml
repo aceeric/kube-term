@@ -25,3 +25,36 @@ spec:
       ports:
         - protocol: TCP
           port: 7681
+---
+# The front in per-session mode: the browser side (port 8080, from the
+# Gateway, wherever it runs) stays open; the API proxy (port 6443) takes
+# connections from session pods only. Its tokens are what really protect it;
+# this keeps the rest of the cluster from even trying.
+#
+# If the namespace has an Istio sidecar (or ambient) mesh, or your CNI blocks
+# kubelet probes under an ingress policy, allow those ports here too.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-term-front
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kube-term
+      app.kubernetes.io/component: front
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kube-term-session
+      ports:
+        - protocol: TCP
+          port: 6443

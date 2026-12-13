@@ -691,7 +691,7 @@ func TestSessionConfig(t *testing.T) {
 	if sc.Grace != 15*time.Second || sc.StartTimeout != 90*time.Second || sc.Port != 7681 ||
 		sc.ServiceAccount != "kube-term-session" || sc.ImagePullPolicy != "IfNotPresent" ||
 		sc.User != "kube-term:session" || sc.Group("x") != "kube-term:x" || sc.APIListen != ":6443" ||
-		sc.APIURL != "https://kube-term-api.kube-term.svc:6443" {
+		sc.APIURL != "https://kube-term-api.kube-term.svc:6443" || sc.MaxPods != 50 || sc.MaxPodsPerUser != 3 {
 		t.Errorf("defaults: %+v", sc)
 	}
 	if c, err := load(map[string]string{"KUBE_TERM_SESSION_GRACE": "0s"}); err != nil || c.Session.Grace != 0 {
@@ -708,6 +708,8 @@ func TestSessionConfig(t *testing.T) {
 		"tiny start":     {"KUBE_TERM_SESSION_START_TIMEOUT": "10ms"},
 		"grace not time": {"KUBE_TERM_SESSION_GRACE": "soon"},
 		"no basic role":  {"KUBE_TERM_BASIC_ROLE": ""},
+		"zero max pods":  {"KUBE_TERM_MAX_SESSION_PODS": "0"},
+		"bad per user":   {"KUBE_TERM_MAX_SESSION_PODS_PER_USER": "x"},
 		"bad basic role": {"KUBE_TERM_BASIC_ROLE": "a/b"},
 		"http API URL":   {"KUBE_TERM_API_URL": "http://x:6443"},
 		"API URL path":   {"KUBE_TERM_API_URL": "https://x:6443/api"},

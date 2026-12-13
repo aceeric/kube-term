@@ -61,6 +61,13 @@ spec:
               value: 15s
             - name: KUBE_TERM_SESSION_START_TIMEOUT
               value: 90s
+            # Caps: session pods in all, and per person (one per role open at
+            # once). Size the namespace's ResourceQuota (quota.yaml) above the
+            # first.
+            - name: KUBE_TERM_MAX_SESSION_PODS
+              value: "50"
+            - name: KUBE_TERM_MAX_SESSION_PODS_PER_USER
+              value: "3"
             # Passed on to session pods (see the terminal container in base).
             - name: KUBE_TERM_NAMESPACES
               value: appdev1 appdev2

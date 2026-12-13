@@ -160,6 +160,10 @@ func (m *SessionManager) Ensure(ctx context.Context, key sessionKey, expires tim
 		m.mu.Unlock()
 		return v, nil
 	}
+	if err := m.capacityLocked(key); err != nil {
+		m.mu.Unlock()
+		return sessionView{}, err
+	}
 	sp, err := m.newSessionPod(key)
 	if err != nil {
 		m.mu.Unlock()
@@ -268,6 +272,39 @@ func (m *SessionManager) Identity(token string) (sessionKey, bool) {
 		return sessionKey{}, false
 	}
 	return sp.key, true
+}
+
+// errCapacity: a new session pod would pass a cap.
+type errCapacity struct{ perUser bool }
+
+func (e errCapacity) Error() string {
+	if e.perUser {
+		return "too many session pods for this user"
+	}
+	return "too many session pods"
+}
+
+// capacityLocked refuses a new pod for key past the caps. Failed pods still
+// count until they're forgotten (they hold no resources long).
+func (m *SessionManager) capacityLocked(key sessionKey) error {
+	sc := m.cfg.Session
+	mine := 0
+	for k := range m.pods {
+		if k.User == key.User {
+			mine++
+		}
+	}
+	switch {
+	case len(m.pods) >= sc.MaxPods:
+		m.log.Warn("session pod refused: at capacity", "event", "session_refused", "reason", "capacity",
+			"user", key.User, "role", key.Role, "pods", len(m.pods), "max", sc.MaxPods)
+		return errCapacity{}
+	case mine >= sc.MaxPodsPerUser:
+		m.log.Warn("session pod refused: user at capacity", "event", "session_refused", "reason", "user_capacity",
+			"user", key.User, "role", key.Role, "pods", mine, "max", sc.MaxPodsPerUser)
+		return errCapacity{perUser: true}
+	}
+	return nil
 }
 
 func tokenID(token string) string {

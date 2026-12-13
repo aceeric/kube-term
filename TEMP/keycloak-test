@@ -1,0 +1,308 @@
+#!/usr/bin/env bash
+#
+# Simulates a browser-based OIDC login to Keycloak. E.g.:
+#
+# browser > APP_URL > redirect > KEYCLOAK_URL > redirect APP_URL (now with
+# keycloak cookie)
+#
+
+set -euo pipefail
+
+usage() {
+  cat <<'EOF'
+Usage: keycloak-test \
+  --client-id CLIENT_ID \
+  --client-secret CLIENT_SECRET \
+  --app-url APP_URL \
+  --cert CERT_PATH \
+  --key KEY_PATH \
+  [--realm REALM] \
+  [--keycloak-url KEYCLOAK_URL]
+EOF
+}
+
+CLIENT_ID=""
+CLIENT_SECRET=""
+APP_URL=""
+CLIENT_CERT=""
+CLIENT_KEY=""
+REALM="THEREALM"
+KEYCLOAK_URL="https://keycloak.myco.org/auth"
+
+while (($#)); do
+  case "$1" in
+    --client-id)
+      [[ $# -ge 2 ]] || { echo "--client-id requires a value" >&2; usage >&2; exit 2; }
+      CLIENT_ID="$2"
+      shift 2
+      ;;
+    --client-secret)
+      [[ $# -ge 2 ]] || { echo "--client-secret requires a value" >&2; usage >&2; exit 2; }
+      CLIENT_SECRET="$2"
+      shift 2
+      ;;
+    --app-url)
+      [[ $# -ge 2 ]] || { echo "--app-url requires a value" >&2; usage >&2; exit 2; }
+      APP_URL="$2"
+      shift 2
+      ;;
+    --cert)
+      [[ $# -ge 2 ]] || { echo "--cert requires a value" >&2; usage >&2; exit 2; }
+      CLIENT_CERT="$2"
+      shift 2
+      ;;
+    --key)
+      [[ $# -ge 2 ]] || { echo "--key requires a value" >&2; usage >&2; exit 2; }
+      CLIENT_KEY="$2"
+      shift 2
+      ;;
+    --realm)
+      [[ $# -ge 2 ]] || { echo "--realm requires a value" >&2; usage >&2; exit 2; }
+      REALM="$2"
+      shift 2
+      ;;
+    --keycloak-url)
+      [[ $# -ge 2 ]] || { echo "--keycloak-url requires a value" >&2; usage >&2; exit 2; }
+      KEYCLOAK_URL="$2"
+      shift 2
+      ;;
+    --help|-h)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+require_value() {
+  local option="$1"
+  local value="$2"
+
+  if [[ -z "$value" ]]; then
+    echo "$option is required" >&2
+    usage >&2
+    exit 2
+  fi
+}
+
+require_value --client-id "$CLIENT_ID"
+require_value --client-secret "$CLIENT_SECRET"
+require_value --app-url "$APP_URL"
+require_value --cert "$CLIENT_CERT"
+require_value --key "$CLIENT_KEY"
+
+ISSUER="${KEYCLOAK_URL}/realms/${REALM}"
+REDIRECT_URI="${APP_URL}/auth/callback"
+
+CURL_CERT_ARGS=(
+  --cert "$CLIENT_CERT"
+  --key "$CLIENT_KEY"
+)
+
+WORKDIR="$(mktemp -d)"
+echo "WORKDIR=$WORKDIR"
+#trap 'rm -rf -- "$WORKDIR"' EXIT
+
+umask 077
+
+COOKIE_JAR="${WORKDIR}/cookies.txt"
+AUTH_HEADERS="${WORKDIR}/auth.headers"
+TOKEN_JSON="${WORKDIR}/token.json"
+
+STATE="$(openssl rand -hex 24)"
+NONCE="$(openssl rand -hex 24)"
+
+# 64 hex characters is a valid PKCE verifier.
+CODE_VERIFIER="$(openssl rand -hex 32)"
+
+CODE_CHALLENGE="$(
+  printf '%s' "$CODE_VERIFIER" |
+    openssl dgst -sha256 -binary |
+    openssl base64 -A |
+    tr '+/' '-_' |
+    tr -d '='
+)"
+
+# retrieve Keycloak OIDC metadata using the PKI client certificate. Note that in
+# this script the end user's cert is provided to Keycloak.
+
+CONFIG="$(
+  curl -fsS \
+    "${CURL_CERT_ARGS[@]}" \
+    -H 'Accept: application/json' \
+    "${ISSUER}/.well-known/openid-configuration"
+)"
+
+AUTH_ENDPOINT="$(jq -er '.authorization_endpoint' <<<"$CONFIG")"
+TOKEN_ENDPOINT="$(jq -er '.token_endpoint' <<<"$CONFIG")"
+
+echo "Issuer:            $ISSUER"
+echo "Authorization URL: $AUTH_ENDPOINT"
+echo "Token URL:         $TOKEN_ENDPOINT"
+echo "Redirect URI:      $REDIRECT_URI"
+
+# start the authorization request
+
+curl -sS \
+  "${CURL_CERT_ARGS[@]}" \
+  -c "$COOKIE_JAR" \
+  -b "$COOKIE_JAR" \
+  -D "$AUTH_HEADERS" \
+  -o /dev/null \
+  -L \
+  --max-redirs 10 \
+  --get "$AUTH_ENDPOINT" \
+  --data-urlencode "client_id=$CLIENT_ID" \
+  --data-urlencode "redirect_uri=$REDIRECT_URI" \
+  --data-urlencode 'response_type=code' \
+  --data-urlencode 'scope=openid profile email groups' \
+  --data-urlencode "state=$STATE" \
+  --data-urlencode "nonce=$NONCE" \
+  --data-urlencode "code_challenge=$CODE_CHALLENGE" \
+  --data-urlencode 'code_challenge_method=S256'
+
+# extract the last redirect containing code= or error=. Avoid grep in a pipe
+# that can terminate the script under pipefail
+
+CALLBACK_URL="$(
+  awk 'BEGIN { IGNORECASE=1 }
+       /^Location:/ {
+         sub(/\r$/, "")
+         sub(/^[^:]*:[[:space:]]*/, "")
+         if ($0 ~ /[?&](code|error)=/) {
+           callback=$0
+         }
+       }
+       END {
+         if (callback != "") print callback
+       }' "$AUTH_HEADERS"
+)"
+
+if [[ -z "$CALLBACK_URL" ]]; then
+  echo "No OAuth callback was found." >&2
+  echo >&2
+  echo "Keycloak did not complete the PKI-authenticated authorization flow." >&2
+  echo "Inspect the redirect chain:" >&2
+  cat "$AUTH_HEADERS" >&2
+  exit 1
+fi
+
+# parse the callback parameters individually so descriptions with spaces are
+# not truncated by shell word splitting.
+
+AUTH_CODE="$(
+  python3 - "$CALLBACK_URL" <<'PY'
+import sys
+from urllib.parse import urlparse, parse_qs
+params = parse_qs(urlparse(sys.argv[1]).query)
+print(params.get("code", [""])[0])
+PY
+)"
+
+RETURNED_STATE="$(
+  python3 - "$CALLBACK_URL" <<'PY'
+import sys
+from urllib.parse import urlparse, parse_qs
+params = parse_qs(urlparse(sys.argv[1]).query)
+print(params.get("state", [""])[0])
+PY
+)"
+
+OAUTH_ERROR="$(
+  python3 - "$CALLBACK_URL" <<'PY'
+import sys
+from urllib.parse import urlparse, parse_qs
+params = parse_qs(urlparse(sys.argv[1]).query)
+print(params.get("error", [""])[0])
+PY
+)"
+
+OAUTH_ERROR_DESC="$(
+  python3 - "$CALLBACK_URL" <<'PY'
+import sys
+from urllib.parse import urlparse, parse_qs
+params = parse_qs(urlparse(sys.argv[1]).query)
+print(params.get("error_description", [""])[0])
+PY
+)"
+
+if [[ -n "$OAUTH_ERROR" ]]; then
+  printf 'OIDC error: %s\n' "$OAUTH_ERROR" >&2
+  printf 'Description: %s\n' "$OAUTH_ERROR_DESC" >&2
+  exit 1
+fi
+
+if [[ "$RETURNED_STATE" != "$STATE" ]]; then
+  echo "OIDC state validation failed." >&2
+  exit 1
+fi
+
+if [[ -z "$AUTH_CODE" ]]; then
+  echo "No authorization code was returned." >&2
+  exit 1
+fi
+
+echo "CALLBACK_URL     = $CALLBACK_URL"
+echo "AUTH_CODE        = $AUTH_CODE"
+echo "RETURNED_STATE   = $RETURNED_STATE"
+echo "OAUTH_ERROR      = $OAUTH_ERROR"
+echo "OAUTH_ERROR_DESC = $OAUTH_ERROR_DESC"
+
+# exchange the authorization code once
+
+curl -fsS \
+  "${CURL_CERT_ARGS[@]}" \
+  -X POST "$TOKEN_ENDPOINT" \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode "client_id=$CLIENT_ID" \
+  --data-urlencode "client_secret=$CLIENT_SECRET" \
+  --data-urlencode "redirect_uri=$REDIRECT_URI" \
+  --data-urlencode "code=$AUTH_CODE" \
+  --data-urlencode "code_verifier=$CODE_VERIFIER" \
+  > "$TOKEN_JSON"
+
+# validate that an access token exists without printing token contents.
+
+ACCESS_TOKEN="$(jq -er '.access_token' "$TOKEN_JSON")"
+EXPIRES_IN="$(jq -r '.expires_in // "unknown"' "$TOKEN_JSON")"
+TOKEN_TYPE="$(jq -r '.token_type // "unknown"' "$TOKEN_JSON")"
+
+echo "Token obtained."
+echo "Token type: $TOKEN_TYPE"
+echo "Expires in: $EXPIRES_IN seconds"
+echo "Token JSON: $TOKEN_JSON"
+
+echo
+echo "Testing the secured application:"
+curl -i \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  "$APP_URL"
+
+echo
+echo "Decoded access-token JWT payload:"
+python3 - "$ACCESS_TOKEN" <<'PY'
+import base64
+import json
+import sys
+
+token = sys.argv[1]
+parts = token.split(".")
+if len(parts) != 3:
+    raise SystemExit("Access token is not a JWT")
+
+payload = parts[1]
+payload += "=" * (-len(payload) % 4)
+
+try:
+    decoded = base64.urlsafe_b64decode(payload)
+    claims = json.loads(decoded)
+except Exception as exc:
+    raise SystemExit(f"Unable to decode JWT payload: {exc}")
+
+print(json.dumps(claims, indent=2, sort_keys=True))
+PY

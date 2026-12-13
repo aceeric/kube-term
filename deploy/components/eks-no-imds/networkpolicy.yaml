@@ -1,4 +1,4 @@
-# Keep the terminal away from the EC2 instance metadata service, which hands
+# Keep the terminals (and the front) away from the EC2 instance metadata service, which hands
 # out the node's IAM credentials (and with them, the node's Kubernetes
 # identity). Everything else may leave the pod.
 #
@@ -19,9 +19,13 @@ metadata:
   name: kube-term-no-imds
   namespace: kube-term
 spec:
+  # The single-pod terminal and the front (kube-term), and session pods
+  # (kube-term-session).
   podSelector:
-    matchLabels:
-      app.kubernetes.io/name: kube-term
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [kube-term, kube-term-session]
   policyTypes: [Egress]
   egress:
     # Any pod in any namespace: CoreDNS, and app pods for troubleshooting.

@@ -1,0 +1,15 @@
+# A backstop under the front's own caps (KUBE_TERM_MAX_SESSION_PODS): if the
+# front ever leaked session pods, the namespace stops at this many pods. Keep
+# it above the cap plus the front's pods (2 during a rollout: the strategy is
+# maxSurge 0, but evicted and completed pods can linger).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: kube-term
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  hard:
+    pods: "60"
+    count/secrets: "70"

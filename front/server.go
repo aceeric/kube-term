@@ -232,6 +232,11 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel = context.WithDeadline(ctx, deadline)
 		defer cancel()
 	}
+	if isWebSocket(r) && s.cfg.IdleTimeout > 0 {
+		var stop func()
+		ctx, w, stop = withIdleTimeout(ctx, w, s.cfg.IdleTimeout, s.now)
+		defer stop()
+	}
 	if s.sessions != nil {
 		s.serveSession(w, r.WithContext(ctx), user, roles, deadline)
 		return
@@ -247,7 +252,8 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	s.proxy.ServeHTTP(w, r.WithContext(context.WithValue(ctx, statusKey, status)))
 	if *status == http.StatusSwitchingProtocols {
 		s.log.Info("terminal session", "event", "terminal_session", "user", user, "client", clientAddr(r),
-			"started", start.UTC().Format(time.RFC3339), "duration", s.now().Sub(start).Round(time.Second).String())
+			"started", start.UTC().Format(time.RFC3339), "duration", s.now().Sub(start).Round(time.Second).String(),
+			"ended", endReason(ctx))
 	} else {
 		s.log.Warn("terminal session refused", "event", "terminal_refused", "reason", "upstream",
 			"user", user, "status", *status, "client", clientAddr(r))
