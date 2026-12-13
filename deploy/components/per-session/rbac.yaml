@@ -1,6 +1,12 @@
-# The front's own identity in per-session mode: it creates and deletes
-# session pods and their Secrets in this namespace, and nothing else. Session
-# pods run as ServiceAccount kube-term (KUBE_TERM_SESSION_SERVICEACCOUNT).
+# Identities in per-session mode.
+#
+# kube-term-front (the front): creates and deletes session pods and their
+# Secrets in this namespace, and forwards sessions' API requests
+# impersonating ONLY user kube-term:session, the groups of the allowed roles,
+# and the user extra kube-term.io/user. Nothing else.
+#
+# kube-term-session (session pods): no token, no rights. Session pods reach
+# the API only through the front, as their role's group.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -21,7 +27,7 @@ rules:
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["create", "get", "list", "delete"]
-  # A session pod's ttyd credential (and terminal options)
+  # A session pod's ttyd credential, kubeconfig (and terminal options)
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create", "list", "delete"]
@@ -37,6 +43,59 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: kube-term-sessions
+subjects:
+  - kind: ServiceAccount
+    name: kube-term-front
+    namespace: kube-term
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-term-session
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+automountServiceAccountToken: false
+---
+# What the front may impersonate. The groups are the allowed roles
+# (OIDC_ALLOWED_GROUPS, and KUBE_TERM_BASIC_ROLE) with the prefix
+# "kube-term:": KEEP THEM IN STEP with those settings (the front checks at
+# startup and logs `impersonation_check` with anything missing). A role whose
+# group isn't listed can open a terminal, but its kubectl gets "forbidden".
+# Never list system: groups: impersonating system:masters is cluster-admin
+# without RBAC.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-term-front-impersonate
+  labels:
+    app.kubernetes.io/name: kube-term
+rules:
+  - apiGroups: [""]
+    resources: ["users"]
+    resourceNames: ["kube-term:session"]
+    verbs: ["impersonate"]
+  - apiGroups: [""]
+    resources: ["groups"]
+    resourceNames:
+      - kube-term:kube-term-app-dev
+      - kube-term:devops
+    verbs: ["impersonate"]
+  # The person's login name, any value.
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["userextras/kube-term.io/user"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kube-term-front-impersonate
+  labels:
+    app.kubernetes.io/name: kube-term
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-term-front-impersonate
 subjects:
   - kind: ServiceAccount
     name: kube-term-front

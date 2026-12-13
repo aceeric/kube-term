@@ -101,8 +101,9 @@ handshakes from other origins.
 **Single-pod mode: OIDC decides who may open a terminal, not what they can
 do.** Everyone still acts as kube-term's ServiceAccount (the app-dev role).
 The front logs who logged in and who opened which terminal, which gives partial
-attribution; per-user impersonation comes with the per-session mode (see "Design
-goal" below).
+attribution. In per-session mode, each session acts as its role's group,
+impersonated by the front, with the person's name in the Kubernetes audit
+log (see "Per-session mode").
 
 **Basic auth** (the `basic-*` overlays): `KUBE_TERM_AUTH=basic`, with
 the `user:password` from Secret `kube-term-auth` (`task admin-creds`). Useful
@@ -151,6 +152,10 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 | `role_unusable` | Per-session OIDC mode: an allowed group of the user's can't be a URL path segment (e.g. contains a space), so it's not offered |
 | `session_error` | Per-session mode: a session pod couldn't be created or didn't start (`reason`) |
 | `session_sweep` | Per-session mode: leftover session objects deleted at startup or shutdown (`count`) |
+| `api_denied` | Per-session mode: the API proxy refused a request. `reason`: `invalid_token` (none, wrong, or an ended session's), `impersonation` (`kubectl --as`/`--as-group` from a session; with `user`, `role`, `header`) |
+| `api_proxy_error` | Per-session mode: the API server couldn't be reached |
+| `impersonation_check` | Per-session mode, at startup: whether the front may impersonate the session user, every role's group and the user extra; `missing` lists what RBAC lacks (warning) |
+| `api_request` (debug) | Per-session mode: each API request a session makes: `user`, `role`, `method`, `path`, `query` |
 
 ### Debug logging
 
@@ -192,8 +197,14 @@ the terminal and deleted when they close it.
 browser ──▶ Gateway ──▶ front (Deployment, 1 replica, SA kube-term-front)
                           │ creates/deletes, proxies with a per-pod credential
                           ▼
-                        session pod per user and role (SA kube-term, the app-dev role, for now)
+                        session pod per user and role (SA kube-term-session: no token)
                           └─ ttyd :7681 ── bash ── kubectl / helm / k9s
+                                                     │ kubeconfig: per-pod token
+                                                     ▼
+                        front's API proxy (Service kube-term-api :6443, TLS)
+                          │ the front's token + Impersonate-User/Group/Extra
+                          ▼
+                        Kubernetes API server: RBAC of group kube-term:<role>
 ```
 
 **Roles in the URL** (OIDC login). A role is one of the user's groups that
@@ -218,8 +229,6 @@ login. Each browser tab picks one in its URL:
 - **Basic-auth login has no roles:** `/terminal/` is the terminal, one pod
   per user, as in step 1.
 
-Until impersonation (the next step), every role runs as ServiceAccount
-`kube-term`: the role chooses the pod, not yet its rights.
 
 **Lifecycle**
 - **Opening `/terminal/<role>/`** creates the user's session pod for that role
@@ -262,11 +271,59 @@ Until impersonation (the next step), every role runs as ServiceAccount
   Deployment's ReplicaSet would otherwise adopt and delete them, and the
   Service would route to them.
 
-**Identity (this step).** Session pods run as ServiceAccount `kube-term`, the
-app-dev role, exactly like the single-pod terminal, whatever their URL role.
-Each carries `KUBE_TERM_USER`, `KUBE_TERM_ROLE` and the annotations
-`kube-term.io/user` and `kube-term.io/role`. Impersonation (each role's own
-rights) is the next step.
+**Identity: impersonation.** A session in role `<role>` acts on the cluster
+as:
+
+| | Value | In the API server's audit events |
+|---|---|---|
+| User | `kube-term:session` (`KUBE_TERM_SESSION_USER`) | `impersonatedUser.username` |
+| Group | `kube-term:<role>` (`KUBE_TERM_GROUP_PREFIX` + role), plus `system:authenticated` | `impersonatedUser.groups` |
+| User extra | `kube-term.io/user` = the person's login name | `impersonatedUser.extra["kube-term.io/user"]`: filter on this to find a person's actions |
+| Real caller | ServiceAccount `kube-term-front` | `user` (`system:serviceaccount:kube-term:kube-term-front`) |
+
+So **RBAC binds groups, never people**: whatever `kube-term:<role>` is bound to
+is what everyone in that role may do. The person's name is for the audit log
+only. On dtk: `kube-term:kube-term-app-dev` holds the app-dev role
+(`base/10-rbac.yaml`, beside kube-term's ServiceAccount; the admission policies
+match both), and `kube-term:devops` is bound to `cluster-admin`
+(`components/dtk-roles`, OIDC overlays only). Basic-auth users all get
+`KUBE_TERM_BASIC_ROLE` (`kube-term-app-dev`).
+
+How it's enforced:
+- **Session pods have no Kubernetes credentials.** ServiceAccount
+  `kube-term-session`, no token mounted, no bindings. Their kubeconfig
+  (`$HOME/.kube/config`, copied from the session Secret) points at the
+  front's **API proxy** with a random token for that pod.
+- **The front decides the identity.** For a token of a live session it
+  forwards the request with its own ServiceAccount token and the
+  impersonation headers of that session's user and role. Tokens end with the
+  pod (last terminal closed), the login session, or the front.
+- **Sessions can't impersonate.** A request with any `Impersonate-*` header
+  (`kubectl --as`, `--as-group`) is refused (403, `api_denied`), never
+  forwarded. To act in another role, open a terminal in that role.
+- **The front can impersonate only that.** `components/per-session/rbac.yaml`
+  (ClusterRole `kube-term-front-impersonate`): user `kube-term:session`, the
+  listed groups, the user extra `kube-term.io/user`. Not other users, not
+  `system:` groups, not ServiceAccounts. **Keep the group list in step with
+  `OIDC_ALLOWED_GROUPS`** (and `KUBE_TERM_BASIC_ROLE`): at startup the front
+  checks each one (SelfSubjectAccessReview) and logs `impersonation_check`
+  with what's missing; a role missing there opens a terminal whose kubectl
+  gets "forbidden". The Helm chart will generate the list from one value.
+- **TLS:** the proxy's certificate is made by the front at startup, for the
+  host of `KUBE_TERM_API_URL`; each session's kubeconfig trusts exactly that
+  certificate. A restarted front makes a new one (and all sessions end
+  anyway).
+- **Who can read the session Secrets can act as those sessions** (the
+  kubeconfig token): anyone with `get` on Secrets in the kube-term namespace.
+  The app-dev role can't; `cluster-admin` can, and could do anything anyway.
+  Keep Secrets in kube-term's namespace limited to cluster administrators.
+
+Inside a session: `kubectl auth whoami` shows the session identity, and
+`kubectl auth can-i --list` its rights. Each session pod also carries
+`KUBE_TERM_USER`, `KUBE_TERM_ROLE`, `KUBE_TERM_GROUP` and the annotations
+`kube-term.io/user` and `kube-term.io/role`. `appns create` binds the role's
+group (RoleBinding `kube-term-full-control-<role>`) rather than a
+ServiceAccount.
 
 **Front settings in per-session mode** (the overlay sets them):
 
@@ -275,7 +332,12 @@ rights) is the next step.
 | `KUBE_TERM_POD_NAMESPACE`, `KUBE_TERM_POD_NAME`, `KUBE_TERM_POD_UID` | | Required, from the Downward API: session pods run in the front's namespace and are owned by its pod |
 | `KUBE_TERM_SESSION_IMAGE` | | Required. The overlay sets it to the same image as the front (kustomize's `images:` doesn't rewrite env values; keep them in step) |
 | `KUBE_TERM_SESSION_IMAGE_PULL_POLICY` | `IfNotPresent` | The overlay uses `Always`, like the Deployment, while images are tagged `latest` |
-| `KUBE_TERM_SESSION_SERVICEACCOUNT` | `kube-term` | |
+| `KUBE_TERM_SESSION_SERVICEACCOUNT` | `kube-term-session` | Session pods' ServiceAccount. No token is mounted, whichever it is |
+| `KUBE_TERM_SESSION_USER` | `kube-term:session` | The impersonated user. Not a `system:` name |
+| `KUBE_TERM_GROUP_PREFIX` | `kube-term:` | Role → impersonated group. Not `system:` |
+| `KUBE_TERM_BASIC_ROLE` | | Required with basic auth: every basic-auth user's role (the overlay: `kube-term-app-dev`) |
+| `KUBE_TERM_API_LISTEN` | `:6443` | The API proxy (TLS) |
+| `KUBE_TERM_API_URL` | `https://kube-term-api.<namespace>.svc:6443` | The API proxy as session pods reach it; its host is in the proxy's certificate |
 | `KUBE_TERM_SESSION_GRACE` | `15s` | `0s` deletes the pod as soon as its last terminal closes |
 | `KUBE_TERM_SESSION_START_TIMEOUT` | `90s` | |
 | `KUBE_TERM_SESSION_PORT` | `7681` | ttyd in the session pod |
@@ -286,10 +348,18 @@ Session pods: requests 50m CPU and 128Mi, limit 1Gi (enough for k9s); `$HOME`
 up to 1Gi; restricted Pod Security; `restartPolicy: Never`.
 
 **The front's own permissions** (`components/per-session/rbac.yaml`): create,
-get, list and delete pods, and create, list and delete Secrets, in its
-namespace. Nothing else: in this mode it holds no cluster role. (A pod creator
-can run pods as any ServiceAccount of its namespace, so the front can start
-pods as `kube-term`: that's the point.)
+get, list and delete pods, and create, list and delete Secrets (never read),
+in its namespace; and impersonating the session identity, as above. (A pod
+creator can run pods as any ServiceAccount of its namespace: keep
+ServiceAccounts with rights out of the kube-term namespace, apart from
+kube-term's own, which single-pod mode uses.)
+
+**Verify** with an admin kubeconfig: `task verify-role AS=session` checks the
+app-dev role as a `kube-term-app-dev` session (the same allows and denies as
+single-pod mode), that a session without a role group gets nothing, that
+`kube-term-session` gets nothing, and the front's exact impersonation rights
+(user and groups listed yes; `admin`, `system:masters`, other groups,
+ServiceAccounts, other extras no).
 
 ## Terminal appearance
 
@@ -409,9 +479,11 @@ deploy/                         kustomize
   components/dtk-gateway-https/ HTTPRoute on listener https, plus http→https redirect (tls: 1way, mtls)
   components/oidc-mock-http/    OIDC via the mock-oauth2-server add-on, over http (tls: none)
   components/oidc-mock-https/   the same over https on port 8443, trusting the gateway CA (tls: 1way, mtls)
-  components/per-session/       per-session mode: front ServiceAccount and Role, NetworkPolicy, Deployment patch
+  components/per-session/       per-session mode: front and session ServiceAccounts, front RBAC (sessions, impersonation),
+                                NetworkPolicy, API proxy Service, Deployment patch
+  components/dtk-roles/         dtk test roles: kube-term:devops → cluster-admin (OIDC per-session overlays)
   components/eks-no-imds/       optional (EKS): no instance metadata from the terminal
-test/verify-role.sh             checks every expected allow/deny (task verify-role)
+test/verify-role.sh             checks every expected allow/deny (task verify-role [AS=session])
 ```
 
 ### How tools are installed
@@ -489,6 +561,21 @@ kube-term namespace: `kubectl -n kube-term get networkpolicy`. The optional
 - Per-session: `task kustomize-deploy AUTH=<auth> TLS=<tls> MODE=per-session`.
   Switching between the two with `kubectl apply` works both ways (the terminal
   container, volumes and ServiceAccount change on the Deployment).
+
+### Upgrading to the impersonation version
+
+- Rebuild the image (front, profile script, `appns`), then redeploy. The
+  base changes for both modes: the app-dev bindings gain the group
+  `kube-term:kube-term-app-dev`, and the admission policies match it (their
+  match condition is renamed `is-app-dev`). Single-pod mode behaves as before.
+- Per-session: new objects (ServiceAccount `kube-term-session`, ClusterRole
+  and ClusterRoleBinding `kube-term-front-impersonate`, Service
+  `kube-term-api`, and on OIDC overlays ClusterRoleBinding `kube-term-devops`).
+  Check the front's log for `impersonation_check` without `missing`.
+- App namespaces created in single-pod mode (or before this version) bind
+  kube-term's ServiceAccount only: run `appns create <ns>` again from a
+  kube-term-app-dev session to add the group's binding (the namespace is
+  kept).
 
 ### Upgrading to the roles-in-the-URL version
 
@@ -791,10 +878,26 @@ On dtk, with the mock IdP:
 8. Log in as a second user (a private window, another `preferred_username`):
    their own pods.
 9. `kubectl -n kube-term logs deploy/kube-term` for the `session_pod_*` events
-   (with `role`).
-10. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
-   (NetworkPolicy); from the pod list, no credential in `kubectl get pod -o yaml`.
-11. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
+   (with `role`), and `impersonation_check` at startup with nothing missing.
+10. **Identity.** In the kube-term-app-dev tab: `kubectl auth whoami` shows
+   `kube-term:session`, groups `kube-term:kube-term-app-dev` and
+   `system:authenticated`, extra `kube-term.io/user: alice`. The app-dev
+   checks from "Test" behave as before (`appns create appdev1`, read
+   everywhere, no Secrets in kube-system, `kubectl create namespace jailbreak`
+   denied by the policy). `ls /var/run/secrets/kubernetes.io` finds nothing.
+11. In the devops tab: `kubectl auth whoami` shows group `kube-term:devops`;
+   `kubectl get secrets -n kube-system` works (cluster-admin).
+12. In the app-dev tab: `kubectl get secrets -n kube-system --as-group=kube-term:devops`
+   is refused by kube-term ("sessions can't impersonate"), and the front logs
+   `api_denied` / `impersonation`.
+13. `kubectl exec`, `kubectl logs -f`, `kubectl get pods -w`, `kubectl
+   port-forward` and k9s work through the proxy (in appdev1).
+14. Copy `~/.kube/config` aside, close the tab, wait 15s: the copied
+   kubeconfig gets "this session has ended" (401).
+15. With an admin kubeconfig: `task verify-role AS=session`.
+16. From the first user's terminal: `curl -s <second pod's IP>:7681` must fail
+   (NetworkPolicy); from the pod list, no credential or token in `kubectl get pod -o yaml`.
+17. `kubectl -n kube-term rollout restart deploy/kube-term`: all session pods
    go with the old front.
 
 ## What was tested before delivery
@@ -855,7 +958,61 @@ mode"): all as expected.
 - Mutation checks: dropping the membership check, or not stripping the role
   before proxying, each makes tests fail.
 
-Not yet run on the cluster.
+Step 2 was then run on dtk by the user: as expected.
+
+**Per-session mode, step 3 (impersonation):**
+
+- The front's new tests (`front/apiproxy_test.go`), with the real API proxy
+  over TLS in front of the fake API server, and clients built only from the
+  kubeconfig in the session Secret (its server, CA and token), as kubectl
+  would:
+  - a session's request reaches the API server with the front's token,
+    `Impersonate-User: kube-term:session`, the role's group and the user
+    extra, nothing else, path and query intact, and the session's token
+    nowhere; the extra's header decodes to `kube-term.io/user`;
+  - two roles of one user: two tokens, two groups; basic auth: the basic
+    role's group;
+  - no token, a wrong token, the front's own token, a closed session's token:
+    401 with a Kubernetes `Status`, `api_denied`, nothing forwarded;
+  - `Impersonate-User`, `-Group` (another role, `system:masters`), `-Extra-*`
+    (any case), `-Uid` from a session: 403, nothing forwarded;
+  - tokens end with the login session and with a failed pod, and are dropped
+    with the pod;
+  - watches stream (the first event arrives before the response ends);
+    `exec`-style upgrades pass through both ways;
+  - the startup check asks exactly the user, each role's group (full paths
+    stripped, unusable names skipped) and the extra, and names what's
+    missing;
+  - the certificate verifies for its host only, and only against its own
+    CA;
+  - the manifests: no ServiceAccount token, `kube-term-session`, kubeconfig
+    in the Secret only (context named after the role, default namespace),
+    `KUBE_TERM_GROUP`; configuration defaults and refused values
+    (`system:` user or prefix, http or path in the API URL, missing or invalid
+    basic role).
+  - All of it under the race detector.
+- Mutation checks: not refusing impersonation headers, not setting the group,
+  accepting unknown tokens, ignoring the login session's end, keeping a
+  forgotten pod's token: each makes tests fail.
+- The session Pod and Secret against the Kubernetes 1.34 schema.
+- The admission policies' new match condition, evaluated with a CEL
+  interpreter: true for kube-term's ServiceAccount and for a session in
+  kube-term-app-dev, false for a devops session and for others (including a
+  request without groups).
+- All twelve overlays (emulated kustomize): per-session ones have the API
+  Service selecting the front and its `api` port (and the `http` port kept),
+  an impersonation ClusterRole whose users are exactly `kube-term:session`,
+  whose groups cover every allowed group (OIDC) or the basic role, with no
+  `system:` names, bound only to `kube-term-front`; a token-less
+  `kube-term-session`; the devops binding only on OIDC overlays. All twelve
+  have the group on the three app-dev bindings and in the three policies.
+- `verify-role.sh session` and `appns` (both subjects) against a stub
+  `kubectl`; the profile script in a session pod's environment (kubeconfig
+  copied, mode 600, banner).
+
+Not yet run on the cluster. Can't be tested here: the real API server's
+handling of the impersonation headers and RBAC (`task verify-role
+AS=session`), and kubectl and k9s through the proxy.
 
 **Allowed groups:**
 
@@ -1043,16 +1200,14 @@ When the project is finished, kube-term should install in either of two modes:
 | **Single pod** (this increment's design) | One chart, one pod; all users share the pod and its ServiceAccount | One role for everyone |
 | **Per-session** (the Rancher-inspired design) | A front component holds the only privileged credential and starts one pod per login session | Each session impersonates exactly its OIDC user and groups |
 
-Choices made in the single-pod increments should keep the per-session mode
-possible, so both modes can share the role definitions and the admission
-policies. One change is known to be needed for that: today the app-dev role's
-bindings and the admission policies' match conditions name kube-term's
-ServiceAccount. The per-session mode will need both to target a group (e.g.
-`kube-term:app-dev`) that sessions impersonate instead.
+Both modes share the role definitions and the admission policies: the
+app-dev role is bound to kube-term's ServiceAccount (single-pod) and to the
+group `kube-term:kube-term-app-dev` (per-session), and the policies match
+either.
 
 Status: per-session mode is being built in steps. Step 1 (session pods, their
-lifecycle and the proxying, see "Per-session mode") and step 2 (roles in the
-URL) are done; impersonation, shell polish and hardening follow.
+lifecycle and the proxying, see "Per-session mode"), step 2 (roles in the
+URL) and step 3 (impersonation) are done; shell polish and hardening follow.
 
 ### Toward the Helm chart
 
@@ -1066,6 +1221,9 @@ same choices separate so they map one to one:
 | Gateway | `istio-ingress/dtk-gateway`, listeners `http`/`https` | `gateway.parentRef` (name, namespace, sectionName), `gateway.hostnames` |
 | Issuer CA | `kube-term-ca` copied by `task trust-ca` | `auth.oidc.caBundle` or an existing ConfigMap name (the corp CA on the site) |
 | App namespaces | hard-coded `appdev1`, `appdev2` | `appNamespaces` |
+| Install mode | `MODE=single` / `MODE=per-session` | `mode: single \| per-session` |
+| Roles' impersonation | group list in `components/per-session/rbac.yaml`, kept in step with `OIDC_ALLOWED_GROUPS` by hand | generated from `auth.oidc.allowedGroups` (and the basic role) |
+| Role rights | app-dev in base; `components/dtk-roles` for devops | `roles:` map of role → ClusterRole bindings (optional; DevOps may bind groups themselves) |
 
 On the site, DevOps installs both the Gateway and kube-term, so they set the
 gateway TLS mode in both places. kube-term only needs it to pick the listener,
@@ -1075,7 +1233,7 @@ the redirect, and the scheme of its own URLs.
 
 | Limitation | Why it matters | Fixed by |
 |---|---|---|
-| Everyone acts as one ServiceAccount | The Kubernetes audit log shows kube-term, not the person (the front's log records who logged in) | Per-session mode: per-user impersonation |
+| Everyone acts as one ServiceAccount (single-pod mode) | The Kubernetes audit log shows kube-term, not the person (the front's log records who logged in) | Per-session mode: impersonation, the person in the audit log's user extra |
 | Shared `$HOME`, lost on restart | Users see each other's files | Per-session pods |
 | Shared listener | Other namespaces' routes can take precedence and receive codes and cookies | A dedicated listener or Gateway admitting only kube-term's namespace (a DevOps choice; the chart's gateway values) |
 | Gateway to pod is plain HTTP | Inside the cluster network only; may not meet a re-encryption policy | Later, if required: mesh mTLS or TLS in the front |

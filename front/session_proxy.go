@@ -18,7 +18,8 @@ import (
 // at login). /terminal/ goes to the only role, or lists them. Each user and
 // role gets its own session pod. The role is removed from the path before
 // the request reaches the pod's ttyd, which serves under /terminal/.
-// With basic auth there are no roles: /terminal/ is the terminal.
+// With basic auth there's no choice: /terminal/ is the terminal, in
+// KUBE_TERM_BASIC_ROLE.
 //
 //   - The terminal page creates the pod if there's none, and shows a
 //     "starting" page that reloads itself until the pod is ready.
@@ -33,7 +34,7 @@ func (s *Server) serveSession(w http.ResponseWriter, r *http.Request, user strin
 		http.Redirect(w, r, base+"/", http.StatusFound)
 		return
 	}
-	role := ""
+	role := s.cfg.Session.BasicRole // basic auth: everyone has this one role
 	if s.cfg.AuthMode == "oidc" {
 		if rest == "/" {
 			s.chooseRole(w, r, user, roles)

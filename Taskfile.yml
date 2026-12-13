@@ -151,4 +151,4 @@ tasks:
   verify-role:
     desc: Check the app-dev role's allows and denies by impersonating kube-term (needs an admin kubeconfig)
     cmds:
-      - bash test/verify-role.sh
+      - bash test/verify-role.sh {{.AS | default "sa"}}

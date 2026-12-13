@@ -3,13 +3,23 @@
 
 _kt_sa=/var/run/secrets/kubernetes.io/serviceaccount
 
-# kubeconfig: the pod's ServiceAccount, with a default namespace of the first
-# app namespace. A kubeconfig file (rather than kubectl's in-cluster fallback)
-# is what lets `kns` switch namespaces. tokenFile is re-read on every request,
-# so the kubelet's token rotation keeps working. $HOME is shared by all
-# sessions, so it's written once (atomically) and then reused.
+# kubeconfig, in $HOME so that `kns` can switch namespaces. $HOME is shared
+# by the pod's terminals, so it's written once (atomically) and then reused.
+#   - Session pod (per-session mode): a copy of the kubeconfig the front made
+#     for this pod: the front's API proxy, with this pod's token. No
+#     ServiceAccount token is mounted.
+#   - Single-pod mode: the pod's ServiceAccount, with a default namespace of
+#     the first app namespace. tokenFile is re-read on every request, so the
+#     kubelet's token rotation keeps working.
 export KUBECONFIG="${HOME}/.kube/config"
-if [ -r "${_kt_sa}/token" ] && [ ! -s "$KUBECONFIG" ]; then
+if [ ! -s "$KUBECONFIG" ] && [ -n "${KUBE_TERM_KUBECONFIG:-}" ] && [ -r "$KUBE_TERM_KUBECONFIG" ]; then
+  mkdir -p "${HOME}/.kube"
+  _kt_tmp=$(mktemp "${HOME}/.kube/config.XXXXXX")
+  cat "$KUBE_TERM_KUBECONFIG" > "$_kt_tmp"
+  chmod 600 "$_kt_tmp"
+  mv -f "$_kt_tmp" "$KUBECONFIG"
+  unset _kt_tmp
+elif [ -r "${_kt_sa}/token" ] && [ ! -s "$KUBECONFIG" ]; then
   mkdir -p "${HOME}/.kube"
   _kt_tmp=$(mktemp "${HOME}/.kube/config.XXXXXX")
   cat > "$_kt_tmp" <<EOF
@@ -74,20 +84,25 @@ kns() {
 _kt_ns() { kubectl config view --minify -o jsonpath='{..namespace}' 2>/dev/null; }
 PS1='\[\e[36m\]k8s\[\e[0m\]:$(_kt_ns) \w \$ '
 
-if [ -n "${KUBE_TERM_SESSION:-}" ]; then
-  _kt_where="(role: app-dev; your own session pod: files last until your last terminal closes)"
-else
-  _kt_where="(role: app-dev, shared by all kube-term users)"
-fi
-if [ -r "${_kt_sa}/token" ]; then
+if [ ! -s "$KUBECONFIG" ]; then
+  echo "No kubeconfig: kubectl has no cluster to talk to."
+elif [ -n "${KUBE_TERM_SESSION:-}" ]; then
   cat <<EOF
-kube-term: logged in as ${KUBE_TERM_USER:-${TTYD_USER:-?}} ${_kt_where}
+kube-term: logged in as ${KUBE_TERM_USER:-?}, role ${KUBE_TERM_ROLE:-?}
+  Kubernetes sees you as group ${KUBE_TERM_GROUP:-?}   (kubectl auth whoami)
+  Rights: whatever that group is bound to   (kubectl auth can-i --list)
+  App namespaces: ${KUBE_TERM_NAMESPACES:-none}   (create with: appns create <name>, if your role may)
+  Default namespace: $(_kt_ns)   (change with: kns <name>)
+  This role's own pod: files last until its last terminal closes.
+  Tools: kubectl (k), helm, k9s, curl, openssl
+EOF
+else
+  cat <<EOF
+kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term users)
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
   Default namespace: $(_kt_ns)   (change with: kns <name>)
   Tools: kubectl (k), helm, k9s, curl, openssl
 EOF
-else
-  echo "No ServiceAccount token mounted: kubectl has no cluster to talk to."
 fi
-unset _kt_sa _kt_where
+unset _kt_sa

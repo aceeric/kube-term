@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -30,6 +31,11 @@ type fakeKube struct {
 	failWith   string
 	gets       map[string]int
 	podIP      string
+	// other answers every request that isn't for the front's own pods and
+	// Secrets (requests that came through the API proxy, access reviews,
+	// subresources). Set before use.
+	other http.HandlerFunc
+	seen  int // requests that reached other
 }
 
 const fakeToken = "test-token"
@@ -50,6 +56,20 @@ func (k *fakeKube) client() *kubeClient {
 func (k *fakeKube) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer "+fakeToken {
 		http.Error(w, `{"reason":"Unauthorized"}`, 401)
+		return
+	}
+	nsParts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/namespaces/"), "/")
+	if !strings.HasPrefix(r.URL.Path, "/api/v1/namespaces/") || len(nsParts) > 3 ||
+		(len(nsParts) >= 2 && k.objects[nsParts[1]] == nil) {
+		k.mu.Lock()
+		k.seen++
+		other := k.other
+		k.mu.Unlock()
+		if other == nil {
+			http.Error(w, `{"reason":"NotFound"}`, 404)
+			return
+		}
+		other(w, r)
 		return
 	}
 	// /api/v1/namespaces/<ns>/<resource>[/<name>]
@@ -225,6 +245,7 @@ type sessionHarness struct {
 	*harness
 	kube *fakeKube
 	mgr  *SessionManager
+	api  *httptest.Server // the API proxy
 }
 
 func newSessionHarness(t *testing.T, extra map[string]string) *sessionHarness {
@@ -248,6 +269,13 @@ func newSessionHarness(t *testing.T, extra map[string]string) *sessionHarness {
 	for k, v := range extra {
 		env[k] = v
 	}
+	// The API proxy: its URL (and so its certificate) must be known before
+	// the config is loaded.
+	apiLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env["KUBE_TERM_API_URL"] = "https://" + apiLn.Addr().String()
 	auth := "oidc"
 	if env["test:auth"] != "" {
 		auth = env["test:auth"]
@@ -259,7 +287,13 @@ func newSessionHarness(t *testing.T, extra map[string]string) *sessionHarness {
 	}
 	mgr.poll = 20 * time.Millisecond
 	h.srv.sessions = mgr
-	return &sessionHarness{harness: h, kube: kube, mgr: mgr}
+	api := httptest.NewUnstartedServer(newAPIProxy(h.cfg, kube.client(), mgr, slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+	api.Listener.Close()
+	api.Listener = apiLn
+	api.TLS = &tls.Config{Certificates: []tls.Certificate{mgr.apiCert}}
+	api.StartTLS()
+	t.Cleanup(api.Close)
+	return &sessionHarness{harness: h, kube: kube, mgr: mgr, api: api}
 }
 
 // loginAs logs in as a user (in the allowed group, or the given groups) and
@@ -559,8 +593,29 @@ func TestSessionManifests(t *testing.T) {
 	if d := spec["activeDeadlineSeconds"].(float64); d < 3600 || d > 3600+61 {
 		t.Errorf("activeDeadlineSeconds %v", d)
 	}
-	if spec["serviceAccountName"] != "kube-term" || spec["restartPolicy"] != "Never" {
-		t.Errorf("spec %v %v", spec["serviceAccountName"], spec["restartPolicy"])
+	if spec["serviceAccountName"] != "kube-term-session" || spec["restartPolicy"] != "Never" || spec["automountServiceAccountToken"] != false {
+		t.Errorf("spec %v %v %v", spec["serviceAccountName"], spec["restartPolicy"], spec["automountServiceAccountToken"])
+	}
+	// The API token is in the Secret's kubeconfig, never in the pod spec.
+	kc := secret["stringData"].(map[string]any)["kubeconfig"].(string)
+	var cfg struct {
+		Users []struct {
+			User struct{ Token string } `json:"user"`
+		} `json:"users"`
+		Contexts []struct {
+			Name    string                     `json:"name"`
+			Context struct{ Namespace string } `json:"context"`
+		} `json:"contexts"`
+		CurrentContext string `json:"current-context"`
+	}
+	if err := json.Unmarshal([]byte(kc), &cfg); err != nil || len(cfg.Users) != 1 || len(cfg.Users[0].User.Token) < 40 {
+		t.Fatalf("kubeconfig %v: %s", err, kc)
+	}
+	if strings.Contains(string(podJSON), cfg.Users[0].User.Token) {
+		t.Fatal("the API token is in the pod spec")
+	}
+	if cfg.CurrentContext != "kube-term-app-dev" || cfg.Contexts[0].Context.Namespace != "appdev1" {
+		t.Errorf("kubeconfig context %+v", cfg)
 	}
 	psc := spec["securityContext"].(map[string]any)
 	c := spec["containers"].([]any)[0].(map[string]any)
@@ -581,7 +636,8 @@ func TestSessionManifests(t *testing.T) {
 	}
 	for k, want := range map[string]string{"KUBE_TERM_USER": "alice", "KUBE_TERM_ROLE": "kube-term-app-dev", "TTYD_BASE_PATH": "/terminal",
 		"TTYD_CREDENTIAL_FILE": sessionMount + "/credential", "TTYD_CLIENT_OPTIONS_FILE": sessionMount + "/client-options",
-		"KUBE_TERM_NAMESPACES": "appdev1 appdev2", "KUBE_TERM_SESSION": "1"} {
+		"KUBE_TERM_NAMESPACES": "appdev1 appdev2", "KUBE_TERM_SESSION": "1",
+		"KUBE_TERM_GROUP": "kube-term:kube-term-app-dev", "KUBE_TERM_KUBECONFIG": sessionMount + "/kubeconfig"} {
 		if env[k] != want {
 			t.Errorf("env %s=%q, want %q", k, env[k], want)
 		}
@@ -615,7 +671,7 @@ func TestSessionConfig(t *testing.T) {
 	base := map[string]string{
 		"KUBE_TERM_AUTH": "basic", "KUBE_TERM_BASIC_CREDENTIAL": "a:b", "KUBE_TERM_MODE": "per-session",
 		"KUBE_TERM_POD_NAMESPACE": "kube-term", "KUBE_TERM_POD_NAME": "front", "KUBE_TERM_POD_UID": "u",
-		"KUBE_TERM_SESSION_IMAGE": "img",
+		"KUBE_TERM_SESSION_IMAGE": "img", "KUBE_TERM_BASIC_ROLE": "app-dev",
 	}
 	load := func(over map[string]string) (*Config, error) {
 		env := map[string]string{}
@@ -633,7 +689,9 @@ func TestSessionConfig(t *testing.T) {
 	}
 	sc := c.Session
 	if sc.Grace != 15*time.Second || sc.StartTimeout != 90*time.Second || sc.Port != 7681 ||
-		sc.ServiceAccount != "kube-term" || sc.ImagePullPolicy != "IfNotPresent" {
+		sc.ServiceAccount != "kube-term-session" || sc.ImagePullPolicy != "IfNotPresent" ||
+		sc.User != "kube-term:session" || sc.Group("x") != "kube-term:x" || sc.APIListen != ":6443" ||
+		sc.APIURL != "https://kube-term-api.kube-term.svc:6443" {
 		t.Errorf("defaults: %+v", sc)
 	}
 	if c, err := load(map[string]string{"KUBE_TERM_SESSION_GRACE": "0s"}); err != nil || c.Session.Grace != 0 {
@@ -649,10 +707,25 @@ func TestSessionConfig(t *testing.T) {
 		"bad grace":      {"KUBE_TERM_SESSION_GRACE": "-1s"},
 		"tiny start":     {"KUBE_TERM_SESSION_START_TIMEOUT": "10ms"},
 		"grace not time": {"KUBE_TERM_SESSION_GRACE": "soon"},
+		"no basic role":  {"KUBE_TERM_BASIC_ROLE": ""},
+		"bad basic role": {"KUBE_TERM_BASIC_ROLE": "a/b"},
+		"http API URL":   {"KUBE_TERM_API_URL": "http://x:6443"},
+		"API URL path":   {"KUBE_TERM_API_URL": "https://x:6443/api"},
+		"system user":    {"KUBE_TERM_SESSION_USER": "system:admin"},
+		"system groups":  {"KUBE_TERM_GROUP_PREFIX": "system:"},
 	} {
 		if _, err := load(over); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+	if c, err := load(map[string]string{"KUBE_TERM_API_URL": "https://10.0.0.1:443/"}); err != nil || c.Session.APIURL != "https://10.0.0.1:443" {
+		t.Errorf("API URL: %v", err)
+	}
+	// OIDC sessions take their roles from the groups: no basic role needed.
+	if _, err := load(map[string]string{"KUBE_TERM_AUTH": "oidc", "KUBE_TERM_BASIC_ROLE": "", "OIDC_ISSUER_URL": "https://i",
+		"OIDC_CLIENT_ID": "c", "OIDC_CLIENT_SECRET": "s", "OIDC_REDIRECT_URL": "https://x/terminal/oauth2/callback",
+		"OIDC_ALLOWED_GROUPS": "g"}); err != nil {
+		t.Errorf("oidc without a basic role: %v", err)
 	}
 	if c, err := load(map[string]string{"KUBE_TERM_MODE": ""}); err != nil || c.Mode != "single" {
 		t.Errorf("default mode: %v", err)

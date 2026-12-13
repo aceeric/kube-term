@@ -1,0 +1,20 @@
+# The API proxy, for session pods' kubectl (KUBE_TERM_API_URL defaults to
+# https://kube-term-api.<namespace>.svc:6443). TLS with a certificate the
+# front makes at startup; each session's kubeconfig trusts it. Requests need
+# a live session's token.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-term-api
+  namespace: kube-term
+  labels:
+    app.kubernetes.io/name: kube-term
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kube-term
+    app.kubernetes.io/component: front
+  ports:
+    - name: api
+      port: 6443
+      targetPort: api

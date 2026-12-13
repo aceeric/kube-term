@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
 # Verify the app-dev role from OUTSIDE kube-term, with an admin kubeconfig.
 #
-# Impersonates kube-term's ServiceAccount and checks every expected allow and
-# deny: RBAC with `kubectl auth can-i`, admission policy with server-side
+# Impersonates one of the role's two subjects and checks every expected allow
+# and deny: RBAC with `kubectl auth can-i`, admission policy with server-side
 # dry-run (nothing is created). Exits non-zero if any check fails.
 #
-#   test/verify-role.sh            # or: task verify-role
+#   test/verify-role.sh            # kube-term's ServiceAccount (single-pod mode)
+#   test/verify-role.sh session    # a per-session session in role
+#                                  # kube-term-app-dev, plus the front's and
+#                                  # session pods' own identities
+#   (or: task verify-role [AS=session])
 set -uo pipefail
 
+MODE="${1:-sa}"
 SA="${KUBE_TERM_SA:-system:serviceaccount:kube-term:kube-term}"
+SESSION_USER="kube-term:session"
+GROUP="kube-term:kube-term-app-dev"
 # Prefix shared by the three kube-term-app-dev-* admission policies.
 POLICY="kube-term-app-dev"
-AS=(--as="$SA")
+case $MODE in
+  sa)      AS=(--as="$SA"); WHO="$SA" ;;
+  session) AS=(--as="$SESSION_USER" --as-group="$GROUP"); WHO="user $SESSION_USER, group $GROUP" ;;
+  *)       echo "usage: $0 [sa|session]" >&2; exit 2 ;;
+esac
 pass=0; fail=0
 
 ok()  { printf '  PASS  %s\n' "$1"; pass=$((pass + 1)); }
@@ -73,7 +84,7 @@ subjects:
 EOF
 }
 
-echo "Verifying the app-dev role as ${SA}"
+echo "Verifying the app-dev role as ${WHO}"
 echo
 echo "Read access"
 can list pods -A
@@ -152,9 +163,45 @@ spec:
 EOF
 )"
   else
-    bad "full control in $ns" "namespace exists but has no RoleBinding for kube-term; run 'appns create $ns'"
+    bad "full control in $ns" "namespace exists but has no RoleBinding for ${WHO}; run 'appns create $ns' in a kube-term terminal of this mode"
   fi
 done
+
+if [[ $MODE == session ]]; then
+  echo
+  echo "A session without a role group has no app-dev rights"
+  AS=(--as="$SESSION_USER")
+  cannot list pods -A
+  cannot create namespaces
+  AS=(--as="$SESSION_USER" --as-group=kube-term:no-such-role)
+  cannot list pods -A
+
+  echo
+  echo "Session pods' ServiceAccount (kube-term-session): nothing"
+  AS=(--as=system:serviceaccount:kube-term:kube-term-session)
+  cannot list pods -n kube-term
+  cannot get secrets -n kube-term
+  cannot impersonate users/"$SESSION_USER"
+
+  echo
+  echo "The front (kube-term-front): its session objects, and impersonating only the session identity"
+  AS=(--as=system:serviceaccount:kube-term:kube-term-front)
+  can create pods -n kube-term
+  can delete secrets -n kube-term
+  cannot create pods -n kube-system
+  cannot get secrets -n kube-system
+  cannot get secrets/x -n kube-term          # create/list/delete only, never read
+  can impersonate users/"$SESSION_USER"
+  can impersonate groups/"$GROUP"
+  can impersonate userextras.authentication.k8s.io --subresource=kube-term.io/user
+  cannot impersonate users/admin
+  cannot impersonate users/system:admin
+  cannot impersonate groups/system:masters
+  cannot impersonate groups/kube-term:no-such-role
+  cannot impersonate serviceaccounts -n kube-system
+  cannot impersonate userextras.authentication.k8s.io --subresource=scopes
+  cannot impersonate uids.authentication.k8s.io
+fi
 
 echo
 echo "${pass} passed, ${fail} failed"

@@ -9,3 +9,4 @@ components:
   - ../../components/dtk-gateway-http
   - ../../components/oidc-mock-http
   - ../../components/per-session
+  - ../../components/dtk-roles

@@ -60,7 +60,7 @@ type SessionConfig struct {
 	FrontPodUID     string        // KUBE_TERM_POD_UID (Downward API)
 	Image           string        // KUBE_TERM_SESSION_IMAGE, required
 	ImagePullPolicy string        // KUBE_TERM_SESSION_IMAGE_PULL_POLICY, default IfNotPresent
-	ServiceAccount  string        // KUBE_TERM_SESSION_SERVICEACCOUNT, default "kube-term"
+	ServiceAccount  string        // KUBE_TERM_SESSION_SERVICEACCOUNT, default "kube-term-session" (no token is mounted)
 	Port            int           // KUBE_TERM_SESSION_PORT, default 7681 (ttyd in the session pod)
 	Grace           time.Duration // KUBE_TERM_SESSION_GRACE, default 15s: delay before deleting an unused pod
 	StartTimeout    time.Duration // KUBE_TERM_SESSION_START_TIMEOUT, default 90s
@@ -70,7 +70,24 @@ type SessionConfig struct {
 	// TerminalOptionsFile (KUBE_TERM_TERMINAL_OPTIONS_FILE): ttyd client
 	// options (fonts, colors) copied into each session pod. Optional.
 	TerminalOptionsFile string
+
+	// Identity. Session pods reach the Kubernetes API only through the
+	// front's API proxy, which impersonates User, the group GroupPrefix+role,
+	// and the person's name as the user extra "kube-term.io/user".
+	User        string // KUBE_TERM_SESSION_USER, default "kube-term:session"
+	GroupPrefix string // KUBE_TERM_GROUP_PREFIX, default "kube-term:"
+	// BasicRole (KUBE_TERM_BASIC_ROLE): the role of every basic-auth user,
+	// who has no groups. Required with KUBE_TERM_AUTH=basic.
+	BasicRole string
+	APIListen string // KUBE_TERM_API_LISTEN, default ":6443": the API proxy (TLS)
+	// APIURL (KUBE_TERM_API_URL): the API proxy as session pods reach it,
+	// default https://kube-term-api.<namespace>.svc:6443. Its host goes in
+	// the proxy's certificate.
+	APIURL string
 }
+
+// Group is the Kubernetes group a role's sessions impersonate.
+func (sc SessionConfig) Group(role string) string { return sc.GroupPrefix + role }
 
 // LoadConfig reads and validates the configuration from the environment.
 func LoadConfig() (*Config, error) {
@@ -178,10 +195,28 @@ func (c *Config) loadSessionConfig(get func(string, string) string) error {
 		FrontPodUID:         get("KUBE_TERM_POD_UID", ""),
 		Image:               get("KUBE_TERM_SESSION_IMAGE", ""),
 		ImagePullPolicy:     get("KUBE_TERM_SESSION_IMAGE_PULL_POLICY", "IfNotPresent"),
-		ServiceAccount:      get("KUBE_TERM_SESSION_SERVICEACCOUNT", "kube-term"),
+		ServiceAccount:      get("KUBE_TERM_SESSION_SERVICEACCOUNT", "kube-term-session"),
 		AppNamespaces:       get("KUBE_TERM_NAMESPACES", ""),
 		DefaultNamespace:    get("KUBE_TERM_DEFAULT_NAMESPACE", ""),
 		TerminalOptionsFile: get("KUBE_TERM_TERMINAL_OPTIONS_FILE", ""),
+		User:                get("KUBE_TERM_SESSION_USER", "kube-term:session"),
+		GroupPrefix:         get("KUBE_TERM_GROUP_PREFIX", "kube-term:"),
+		BasicRole:           get("KUBE_TERM_BASIC_ROLE", ""),
+		APIListen:           get("KUBE_TERM_API_LISTEN", ":6443"),
+	}
+	sc.APIURL = get("KUBE_TERM_API_URL", "https://kube-term-api."+sc.Namespace+".svc:6443")
+	if u, err := url.Parse(sc.APIURL); err != nil || u.Scheme != "https" || u.Hostname() == "" || (u.Path != "" && u.Path != "/") {
+		return fmt.Errorf("KUBE_TERM_API_URL must be an https URL without a path, got %q", sc.APIURL)
+	}
+	sc.APIURL = strings.TrimSuffix(sc.APIURL, "/")
+	if strings.TrimSpace(sc.User) == "" || strings.HasPrefix(sc.User, "system:") {
+		return fmt.Errorf("KUBE_TERM_SESSION_USER must be set and not a system: name")
+	}
+	if sc.GroupPrefix == "" || strings.HasPrefix(sc.GroupPrefix, "system:") {
+		return fmt.Errorf("KUBE_TERM_GROUP_PREFIX must be set and not start with system:")
+	}
+	if c.AuthMode == "basic" && !validRoleName(sc.BasicRole) {
+		return fmt.Errorf("per-session mode with basic auth needs KUBE_TERM_BASIC_ROLE, a role name (letters, digits, '.', '_', '-')")
 	}
 	for name, v := range map[string]string{"KUBE_TERM_POD_NAMESPACE": sc.Namespace, "KUBE_TERM_POD_NAME": sc.FrontPodName,
 		"KUBE_TERM_POD_UID": sc.FrontPodUID, "KUBE_TERM_SESSION_IMAGE": sc.Image} {

@@ -143,7 +143,7 @@ func TestNoUsableRole(t *testing.T) {
 
 // Basic auth has no roles: /terminal/ is the terminal.
 func TestSessionBasicAuthNoRoles(t *testing.T) {
-	h := newSessionHarness(t, map[string]string{"test:auth": "basic"})
+	h := newSessionHarness(t, map[string]string{"test:auth": "basic", "KUBE_TERM_BASIC_ROLE": "kube-term-app-dev"})
 	get := func(path string) (int, string) {
 		req, _ := http.NewRequest("GET", h.front.URL+path, nil)
 		req.SetBasicAuth("admin", "pw")

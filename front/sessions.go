@@ -11,6 +11,11 @@ package main
 // user with read access can see. A NetworkPolicy (in the deploy manifests)
 // lets only the front connect.
 //
+// Session pods have no ServiceAccount token. Their kubeconfig points at the
+// front's API proxy (apiproxy.go) with a random per-pod token; the proxy
+// forwards to the API server as the front, impersonating the session's
+// identity. That identity is fixed by the front, never by the pod.
+//
 // Backstops for when the front can't clean up: session pods and Secrets are
 // owned by the front's own pod (Kubernetes deletes them with it), session
 // pods carry activeDeadlineSeconds (the login session's end), and the front
@@ -20,8 +25,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"math"
@@ -73,6 +80,8 @@ type sessionPod struct {
 	key     sessionKey
 	name    string
 	auth    string // "Basic ..." header for the pod's ttyd
+	token   string // the pod's bearer token for the API proxy
+	expires time.Time
 	state   podState
 	podIP   string
 	failure string
@@ -91,13 +100,26 @@ type SessionManager struct {
 	poll    time.Duration // how often a starting pod is checked
 	options string        // terminal client options copied into each pod
 
-	mu   sync.Mutex
-	pods map[sessionKey]*sessionPod
+	// The API proxy's serving certificate (self-signed, made at startup) and
+	// its PEM, which session kubeconfigs trust.
+	apiCert tls.Certificate
+	apiCA   []byte
+
+	mu     sync.Mutex
+	pods   map[sessionKey]*sessionPod
+	tokens map[string]*sessionPod // by tokenID(token)
 }
 
 func NewSessionManager(cfg *Config, kube *kubeClient, log *slog.Logger) (*SessionManager, error) {
 	m := &SessionManager{cfg: cfg, kube: kube, log: log, now: time.Now, poll: time.Second,
-		pods: map[sessionKey]*sessionPod{}}
+		pods: map[sessionKey]*sessionPod{}, tokens: map[string]*sessionPod{}}
+	u, err := url.Parse(cfg.Session.APIURL)
+	if err != nil {
+		return nil, err
+	}
+	if m.apiCert, m.apiCA, err = selfSignedCert(u.Hostname()); err != nil {
+		return nil, fmt.Errorf("API proxy certificate: %w", err)
+	}
 	if f := cfg.Session.TerminalOptionsFile; f != "" {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -143,7 +165,9 @@ func (m *SessionManager) Ensure(ctx context.Context, key sessionKey, expires tim
 		m.mu.Unlock()
 		return sessionView{}, err
 	}
+	sp.expires = expires
 	m.pods[key] = sp
+	m.tokens[tokenID(sp.token)] = sp
 	// Deleted if no terminal connects in time (e.g. the tab was closed while
 	// the pod started).
 	m.scheduleDeleteLocked(sp, m.cfg.Session.StartTimeout+m.cfg.Session.Grace)
@@ -231,9 +255,32 @@ func (m *SessionManager) expire(sp *sessionPod) {
 	m.deleteObjects(sp.name)
 }
 
+// Identity returns the session an API proxy token belongs to. Tokens are
+// valid while the front tracks the pod and the login session lasts.
+func (m *SessionManager) Identity(token string) (sessionKey, bool) {
+	if token == "" {
+		return sessionKey{}, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sp, ok := m.tokens[tokenID(token)]
+	if !ok || sp.state == podFailed || (!sp.expires.IsZero() && !m.now().Before(sp.expires)) {
+		return sessionKey{}, false
+	}
+	return sp.key, true
+}
+
+func tokenID(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
 func (m *SessionManager) forgetLocked(sp *sessionPod) {
 	if m.pods[sp.key] == sp {
 		delete(m.pods, sp.key)
+	}
+	if m.tokens[tokenID(sp.token)] == sp {
+		delete(m.tokens, tokenID(sp.token))
 	}
 	if sp.timer != nil {
 		sp.timer.Stop()
@@ -301,10 +348,15 @@ func (m *SessionManager) newSessionPod(key sessionKey) (*sessionPod, error) {
 		return nil, err
 	}
 	credential := "kube-term:" + password
+	token, err := randomString(32)
+	if err != nil {
+		return nil, err
+	}
 	return &sessionPod{
 		key:     key,
 		name:    "kube-term-session-" + key.hash() + "-" + suffix,
 		auth:    "Basic " + base64.StdEncoding.EncodeToString([]byte(credential)),
+		token:   token,
 		created: m.now(),
 		state:   podStarting,
 	}, nil
@@ -386,7 +438,7 @@ func (m *SessionManager) metadata(sp *sessionPod) map[string]any {
 }
 
 func (m *SessionManager) secretManifest(sp *sessionPod) map[string]any {
-	data := map[string]string{"credential": sp.credential()}
+	data := map[string]string{"credential": sp.credential(), "kubeconfig": m.kubeconfig(sp)}
 	if m.options != "" {
 		data["client-options"] = m.options
 	}
@@ -395,6 +447,30 @@ func (m *SessionManager) secretManifest(sp *sessionPod) map[string]any {
 		"metadata":   m.metadata(sp),
 		"stringData": data,
 	}
+}
+
+// kubeconfig is the session pod's: the API proxy, its CA, the pod's token.
+// JSON, which kubectl reads as YAML.
+func (m *SessionManager) kubeconfig(sp *sessionPod) string {
+	sc := m.cfg.Session
+	ns := sc.DefaultNamespace
+	if ns == "" {
+		ns = "default"
+	}
+	ctx := "kube-term"
+	if sp.key.Role != "" {
+		ctx = sp.key.Role
+	}
+	b, _ := json.MarshalIndent(map[string]any{
+		"apiVersion": "v1", "kind": "Config",
+		"clusters": []any{map[string]any{"name": "kube-term", "cluster": map[string]any{
+			"server": sc.APIURL, "certificate-authority-data": base64.StdEncoding.EncodeToString(m.apiCA)}}},
+		"users": []any{map[string]any{"name": "kube-term", "user": map[string]any{"token": sp.token}}},
+		"contexts": []any{map[string]any{"name": ctx, "context": map[string]any{
+			"cluster": "kube-term", "user": "kube-term", "namespace": ns}}},
+		"current-context": ctx,
+	}, "", "  ")
+	return string(b) + "\n"
 }
 
 func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[string]any {
@@ -411,12 +487,13 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 		{"name": "KUBE_TERM_SESSION", "value": "1"},
 		{"name": "KUBE_TERM_USER", "value": sp.key.User},
 		{"name": "KUBE_TERM_ROLE", "value": sp.key.Role},
+		{"name": "KUBE_TERM_GROUP", "value": sc.Group(sp.key.Role)},
+		{"name": "KUBE_TERM_KUBECONFIG", "value": sessionMount + "/kubeconfig"},
 		{"name": "TTYD_PORT", "value": strconv.Itoa(sc.Port)},
 		{"name": "TTYD_BASE_PATH", "value": m.cfg.BasePath},
 		{"name": "TTYD_CREDENTIAL_FILE", "value": sessionMount + "/credential"},
 		{"name": "KUBE_TERM_NAMESPACES", "value": sc.AppNamespaces},
 		{"name": "KUBE_TERM_DEFAULT_NAMESPACE", "value": sc.DefaultNamespace},
-		{"name": "KUBE_TERM_SERVICEACCOUNT", "valueFrom": map[string]any{"fieldRef": map[string]any{"fieldPath": "spec.serviceAccountName"}}},
 		{"name": "KUBE_TERM_POD_NAMESPACE", "valueFrom": map[string]any{"fieldRef": map[string]any{"fieldPath": "metadata.namespace"}}},
 	}
 	if m.options != "" {
@@ -428,7 +505,7 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 		"metadata": m.metadata(sp),
 		"spec": map[string]any{
 			"serviceAccountName":            sc.ServiceAccount,
-			"automountServiceAccountToken":  true,
+			"automountServiceAccountToken":  false, // the API is reached through the front
 			"restartPolicy":                 "Never",
 			"activeDeadlineSeconds":         deadline,
 			"terminationGracePeriodSeconds": 5,

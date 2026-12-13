@@ -1,17 +1,21 @@
-# Per-session mode (increment 2, step 1): the front starts a session pod per
-# user and proxies the user's terminals to it, instead of to a ttyd in its
-# own pod. See ../../../README.md, "Per-session mode".
+# Per-session mode: the front starts a session pod per user and role and
+# proxies the user's terminals to it, instead of to a ttyd in its own pod.
+# See ../../../README.md, "Per-session mode".
 #
 # - The front runs as its own ServiceAccount, kube-term-front, allowed only to
-#   manage session pods and their Secrets in this namespace.
-# - The front Deployment loses its terminal container.
-# - Session pods run as ServiceAccount kube-term (the app-dev role), like the
-#   single-pod terminal; per-user identities come in a later step.
+#   manage session pods and their Secrets in this namespace, and to
+#   impersonate the session identity (rbac.yaml).
+# - The front Deployment loses its terminal container, and serves the API
+#   proxy (Service kube-term-api) that session pods' kubectl uses.
+# - Session pods run as ServiceAccount kube-term-session, with no token; their
+#   rights are their role's group's (e.g. kube-term:kube-term-app-dev, bound
+#   in base/10-rbac.yaml).
 # - A NetworkPolicy lets only the front connect to session pods.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
   - rbac.yaml
   - networkpolicy.yaml
+  - service.yaml
 patches:
   - path: deployment.yaml

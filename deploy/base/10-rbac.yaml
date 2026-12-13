@@ -1,5 +1,8 @@
-# The app-dev role. kube-term's ServiceAccount is bound to it directly; every
-# terminal user acts as this ServiceAccount until per-user identity (OIDC).
+# The app-dev role. Two subjects hold it, one per install mode:
+#   - ServiceAccount kube-term: single-pod mode, every user acts as it.
+#   - Group kube-term:kube-term-app-dev: per-session mode, sessions opened in
+#     the role kube-term-app-dev impersonate it (with user kube-term:session).
+# 40-admission-policy.yaml constrains both the same way.
 #
 # What app-dev can do:
 #   1. Read (almost) everything in every namespace:
@@ -9,6 +12,9 @@
 #   2. Create and delete the namespaces appdev1 and appdev2, and give itself
 #      full control inside them (kube-term-app-namespaces, below).
 #   3. Nothing else: no other cluster-scoped writes.
+#
+# The group name (kube-term:kube-term-app-dev) is also in
+# 40-admission-policy.yaml; keep them in sync.
 #
 # The app namespace names are hard-coded in THREE places; keep them in sync:
 #   - this file (kube-term-app-namespaces, resourceNames)
@@ -34,6 +40,9 @@ subjects:
   - kind: ServiceAccount
     name: kube-term
     namespace: kube-term
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: kube-term:kube-term-app-dev
 ---
 # 1b. Cluster-scoped read. Every resource is named explicitly: a "*" would also
 # match subresources such as nodes/proxy, whose "get" allows running commands
@@ -98,6 +107,9 @@ subjects:
   - kind: ServiceAccount
     name: kube-term
     namespace: kube-term
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: kube-term:kube-term-app-dev
 ---
 # 2. Owning the app namespaces.
 #
@@ -145,3 +157,6 @@ subjects:
   - kind: ServiceAccount
     name: kube-term
     namespace: kube-term
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: kube-term:kube-term-app-dev

@@ -1,5 +1,7 @@
 # Constraints on the app-dev role, and ONLY on it: each policy's
-# matchConditions limits it to requests made by kube-term's ServiceAccount.
+# matchConditions limits it to requests made by the role's two subjects
+# (10-rbac.yaml): kube-term's ServiceAccount (single-pod mode) and the group
+# kube-term:kube-term-app-dev (per-session sessions in that role).
 # Nothing else in the cluster (controllers, DevOps, Argo, add-ons) is ever
 # evaluated by these policies.
 #
@@ -29,8 +31,10 @@ spec:
         operations: ["CREATE"]
         resources: ["namespaces"]
   matchConditions:
-    - name: is-kube-term
-      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+    - name: is-app-dev
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:kube-term:kube-term' ||
+        (has(request.userInfo.groups) && 'kube-term:kube-term-app-dev' in request.userInfo.groups)
   variables:
     # Keep in sync with 10-rbac.yaml and 20-deployment.yaml.
     - name: allowedNamespaces
@@ -75,8 +79,10 @@ spec:
         operations: ["CREATE", "UPDATE"]
         resources: ["rolebindings"]
   matchConditions:
-    - name: is-kube-term
-      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+    - name: is-app-dev
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:kube-term:kube-term' ||
+        (has(request.userInfo.groups) && 'kube-term:kube-term-app-dev' in request.userInfo.groups)
   variables:
     # Keep in sync with 10-rbac.yaml and 20-deployment.yaml.
     - name: allowedNamespaces
@@ -109,8 +115,10 @@ spec:
         operations: ["CREATE", "UPDATE"]
         resources: ["services"]
   matchConditions:
-    - name: is-kube-term
-      expression: "request.userInfo.username == 'system:serviceaccount:kube-term:kube-term'"
+    - name: is-app-dev
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:kube-term:kube-term' ||
+        (has(request.userInfo.groups) && 'kube-term:kube-term-app-dev' in request.userInfo.groups)
   validations:
     - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
       message: "app-dev may not set spec.externalIPs on Services."

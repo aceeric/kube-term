@@ -47,8 +47,14 @@ spec:
               value: ghcr.io/aceeric/kube-term:latest
             - name: KUBE_TERM_SESSION_IMAGE_PULL_POLICY
               value: Always
+            # No token, no rights: session pods use the API through the front.
             - name: KUBE_TERM_SESSION_SERVICEACCOUNT
-              value: kube-term
+              value: kube-term-session
+            # The role of basic-auth users (OIDC users' roles are their
+            # allowed groups). Its group, kube-term:<role>, must be in
+            # rbac.yaml's impersonation list.
+            - name: KUBE_TERM_BASIC_ROLE
+              value: kube-term-app-dev
             # Seconds a session pod stays after its last terminal closes, so
             # a page reload reconnects to the same pod (and $HOME).
             - name: KUBE_TERM_SESSION_GRACE
@@ -62,6 +68,9 @@ spec:
               value: appdev1
             - name: KUBE_TERM_TERMINAL_OPTIONS_FILE
               value: /etc/kube-term/terminal/client-options
+          ports:
+            - name: api
+              containerPort: 6443
           volumeMounts:
             - name: terminal-options
               mountPath: /etc/kube-term/terminal

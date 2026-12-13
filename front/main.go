@@ -46,11 +46,21 @@ func main() {
 		log.Error("startup error", "error", err.Error())
 		os.Exit(1)
 	}
+	var apiServer *http.Server
 	if cfg.Mode == "per-session" {
-		if srv.sessions, err = startSessions(cfg, log); err != nil {
+		var kube *kubeClient
+		if srv.sessions, kube, err = startSessions(cfg, log); err != nil {
 			log.Error("startup error", "error", err.Error())
 			os.Exit(1)
 		}
+		apiServer = newAPIServer(cfg, newAPIProxy(cfg, kube, srv.sessions, log), srv.sessions.apiCert)
+		go func() {
+			log.Info("API proxy listening", "addr", cfg.Session.APIListen, "url", cfg.Session.APIURL)
+			if err := apiServer.ListenAndServeTLS("", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("API proxy error", "error", err.Error())
+				os.Exit(1)
+			}
+		}()
 	}
 
 	httpServer := &http.Server{
@@ -70,6 +80,9 @@ func main() {
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = httpServer.Shutdown(shutdown)
+		if apiServer != nil {
+			_ = apiServer.Shutdown(shutdown)
+		}
 		if srv.sessions != nil {
 			// Every session ends with the front; owner references would
 			// delete the pods with the front's pod anyway, but not when only
@@ -88,14 +101,14 @@ func main() {
 // startSessions sets up per-session mode: an in-cluster API client, and a
 // sweep of session pods left by a previous run (their sessions can't be
 // resumed: the cookie key changes with every start).
-func startSessions(cfg *Config, log *slog.Logger) (*SessionManager, error) {
+func startSessions(cfg *Config, log *slog.Logger) (*SessionManager, *kubeClient, error) {
 	kube, err := newInClusterClient()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	m, err := NewSessionManager(cfg, kube, log)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -104,7 +117,9 @@ func startSessions(cfg *Config, log *slog.Logger) (*SessionManager, error) {
 		// references and deadlines.
 		log.Warn("deleting leftover session pods", "error", err.Error())
 	}
+	checkImpersonation(ctx, cfg, kube, log)
 	log.Info("per-session mode", "namespace", cfg.Session.Namespace, "image", cfg.Session.Image,
-		"service_account", cfg.Session.ServiceAccount, "grace", cfg.Session.Grace.String())
-	return m, nil
+		"service_account", cfg.Session.ServiceAccount, "grace", cfg.Session.Grace.String(),
+		"session_user", cfg.Session.User, "group_prefix", cfg.Session.GroupPrefix, "roles", sessionRoles(cfg))
+	return m, kube, nil
 }

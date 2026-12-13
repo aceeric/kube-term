@@ -2,7 +2,9 @@
 # appns: create or delete one of the namespaces the app-dev role may own.
 #
 #   appns create appdev1   namespace (with Pod Security labels) + a RoleBinding
-#                          that gives kube-term full control inside it
+#                          that gives full control inside it to kube-term's
+#                          ServiceAccount (single-pod mode) or to your role's
+#                          group, $KUBE_TERM_GROUP (per-session mode)
 #   appns delete appdev1   deletes the namespace and everything in it
 #   appns list             shows the app namespaces and whether they exist
 #
@@ -14,6 +16,16 @@ allowed=" ${KUBE_TERM_NAMESPACES:-} "
 sa_name=${KUBE_TERM_SERVICEACCOUNT:-kube-term}
 sa_ns=${KUBE_TERM_POD_NAMESPACE:-kube-term}
 binding=kube-term-full-control
+if [[ -n ${KUBE_TERM_GROUP:-} ]]; then
+  # One binding per role, so namespaces can be shared by roles (and by the
+  # single-pod mode's binding above). A RoleBinding name is a DNS subdomain.
+  role=${KUBE_TERM_ROLE:-${KUBE_TERM_GROUP#*:}}
+  role=${role,,}
+  binding="kube-term-full-control-${role//_/-}"
+  subject=$'  - kind: Group\n    apiGroup: rbac.authorization.k8s.io\n    name: '"${KUBE_TERM_GROUP}"
+else
+  subject=$'  - kind: ServiceAccount\n    name: '"${sa_name}"$'\n    namespace: '"${sa_ns}"
+fi
 
 usage() {
   echo "usage: appns create|delete <namespace>   |   appns list" >&2
@@ -59,9 +71,7 @@ roleRef:
   kind: ClusterRole
   name: cluster-admin
 subjects:
-  - kind: ServiceAccount
-    name: ${sa_name}
-    namespace: ${sa_ns}
+${subject}
 EOF
   fi
 }

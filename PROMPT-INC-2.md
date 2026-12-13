@@ -1,5 +1,9 @@
 {"preferred_username": "alice", "groups": ["kube-term-app-dev", "devops"]}
 
+kubectl create clusterrolebinding kube-term-app-dev-admin \
+  --clusterrole=cluster-admin \
+  --group=kube-term:kube-term-app-dev
+
 ======
 CLAUDE
 ======
@@ -304,12 +308,64 @@ To test on dtk, rebuild the image and deploy with `MODE=per-session`. The full c
 - **Logging in with `"groups": ["kube-term-app-dev", "devops"]`:** you get the role page. Opening each role in its own tab gives two pods that don't share files, and closing the devops tab deletes only its pod.
 
 
+======
+ERIC
+======
+
+We're good. Please proceed with increment 3.
+
+======
+CLAUDE
+======
 
 
 
+Config first.
 
+Now the session manager: per-pod API token, kubeconfig, certificate.
 
+Now tests. First update the existing ones, then the fake API server additions.
 
+Now the API proxy tests.
 
+Mutation checks on the security-relevant lines:
 
+Front is done. Now the manifests.
 
+Now the shell side: kubeconfig from the session Secret, banner, and `appns` binding the role's group.
+
+Now `verify-role` for the per-session identity, plus a check of the front's impersonation scope.
+
+Code and manifests done. Now the README.
+
+Now writing the README changes.
+
+Step 3 (impersonation) is in `kube-term-increment-2.tar.gz`. All the front's Go tests pass, including under the race detector, but nothing has run against a real API server yet. Untested: whether the API server and RBAC accept the impersonation, and whether kubectl and k9s work through the proxy.
+
+**Change from the plan.** I didn't put `--as`/`--as-group` in the session pod's kubeconfig. That would need the pod to hold the right to impersonate. Anyone in the terminal could then pick another role's group (devops → cluster-admin) or put someone else's name in the audit log. Instead it follows Rancher's approach:
+- **Session pods have no Kubernetes credentials.** They run as `kube-term-session` with no token mounted. Their kubeconfig points at the front's API proxy (Service `kube-term-api:6443`, TLS) with a random token for that pod.
+- **The front sets the identity.** It forwards each request with its own token and impersonates:
+  - user `kube-term:session`;
+  - group `kube-term:<role>`;
+  - the person's login name as the user extra `kube-term.io/user`.
+  
+  In the API server's audit events, the person shows up under `impersonatedUser.extra`.
+- **The front is the only thing that can impersonate, and only that identity.** Its ClusterRole allows only that user, the listed role groups and that extra.
+- **Sessions can't impersonate.** `kubectl --as` or `--as-group` from a session gets a 403 and is never forwarded.
+- **A session's token stops working when the session ends**: when the role's pod is deleted, the login session expires, or the front restarts.
+
+**What else changed:**
+- **Shared role:** the app-dev role is now bound to both kube-term's ServiceAccount (single-pod mode) and the group `kube-term:kube-term-app-dev` (per-session mode). The admission policies match either, so both modes share one definition.
+- **devops on dtk:** `kube-term:devops` is bound to cluster-admin in a new `components/dtk-roles`, used only by the OIDC per-session overlays.
+- **Basic login in per-session mode** uses `KUBE_TERM_BASIC_ROLE`, which the overlay sets to `kube-term-app-dev`.
+- **`appns create`** in a session now binds the role's group in a RoleBinding named `kube-term-full-control-<role>`. App namespaces made before this version only bind the ServiceAccount; running `appns create <ns>` again from a kube-term-app-dev session adds the group's binding and keeps the namespace.
+- **One list to keep in step by hand:** the groups in `components/per-session/rbac.yaml` must match `OIDC_ALLOWED_GROUPS`. At startup the front checks each one and logs `impersonation_check`, naming anything missing. The Helm chart can generate this list.
+- **Session Secrets:** anyone who can read Secrets in the kube-term namespace can use the sessions' tokens. The app-dev role can't; cluster-admin can, but could do anything anyway.
+
+**To test on dtk:** rebuild the image and deploy with `MODE=per-session`. The README's "Test per-session mode" adds steps 10–15. The key checks:
+1. The front's log shows `impersonation_check` with nothing missing.
+2. In the kube-term-app-dev tab, `kubectl auth whoami` shows `kube-term:session`, the group and `kube-term.io/user: alice`, and the usual app-dev checks behave as before.
+3. The devops tab can read Secrets in kube-system.
+4. `--as-group=kube-term:devops` from the app-dev tab is refused.
+5. `exec`, `logs -f`, `get -w`, `port-forward` and k9s work through the proxy.
+6. With your admin kubeconfig, `task verify-role AS=session` checks the role as a session, and the front's exact impersonation rights.
