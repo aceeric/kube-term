@@ -1,0 +1,92 @@
+# Kube-term
+
+<!--
+Notes for the chart README, as bullet points, from an installer's point of
+view. To be rewritten into prose.
+-->
+
+## What it is
+
+- A browser terminal in the cluster: ttyd, with bash, `kubectl`, `helm`, `k9s`, `curl` and `openssl`.
+- Reached through a Gateway API HTTPRoute at `<externalUrl><basePath>/` (default path `/terminal/`), or with `kubectl port-forward` when no route is wanted.
+- One image for everything: the front (login and proxy), the single-pod terminal and per-session pods.
+- Login with OIDC (any IdP that puts a groups claim in the ID token; built for Keycloak, tested with mock-oauth2-server) or basic auth.
+- Two modes (`mode`):
+  - `perSessionPods` (default): a pod per person and role, started at the first terminal, deleted 15s after the last one closes. Each session acts in Kubernetes as its role's group (`kube-term:<role>`), impersonated by the front, with the person's name in the audit log.
+  - `singlePod`: one shared terminal pod; everyone acts as the chart's ServiceAccount, with one role (`auth.*.singlePod`).
+- Three role types (`role:`):
+  - `appDev`: read-only cluster-wide (no Secrets), full control (cluster-admin) of its own `namespaces`, which users create at run time with `appns create <name>`.
+  - `devops`: cluster-admin.
+  - `external`: the chart binds nothing; DevOps binds `kube-term:<name>` (or, single pod, the ServiceAccount).
+- Users with several OIDC groups pick a role per browser tab (`/terminal/<group>/`); a chooser page lists their roles. Each tab shows the role in its title and prompt (red when cluster-admin).
+- Each terminal tab has its own namespace (`kns <name>`), for kubectl, helm and k9s.
+- Terminals close at the end of the login (`sessionMax`, default 8h) and after `idleTimeout` (default 30m) without typing.
+
+## Before installing
+
+- Kubernetes 1.30+ (ValidatingAdmissionPolicy v1; `kubeVersion` in Chart.yaml).
+- For the route: Gateway API CRDs and a Gateway that terminates TLS; `httpRoute.parentRef` names it. The route has no hostname unless `httpRoute.hostname` is set.
+- For the network policies to mean anything: a CNI that enforces NetworkPolicy.
+- Nodes (including those session pods land on) must be able to pull the image.
+- The installer needs cluster-admin: the chart creates ClusterRoles and bindings, binds `cluster-admin` (devops roles; appDev's `bind` right), and grants impersonation.
+- OIDC client at the IdP:
+  - redirect URI `<externalUrl><basePath>/oauth2/callback`;
+  - the groups claim (`groupsClaim`, default `groups`) in the ID token;
+  - confidential (client secret) or public client;
+  - the issuer URL exactly as the IdP's discovery document reports it.
+- The front calls the IdP from inside the cluster (discovery, token exchange, keys): pods need egress to it, and its CA (`auth.oidc.tls.ca` inline, or `caPath` to a file from `front.extraVolumes`).
+- A dedicated namespace: the release namespace holds session credentials (Secrets) and session pods. Only cluster administrators should read its Secrets, and no ServiceAccount with rights should live there (the front can start pods as any ServiceAccount in it). Pod Security `restricted` admits everything the chart and the front create (check your own `front.initContainers`/`extraContainers`).
+- One install per cluster: the group prefix `kube-term:` and the session user `kube-term:session` are fixed.
+
+## Values that matter most
+
+- `mode`, `externalUrl` (required for OIDC: it makes the redirect URL and the cookie's Secure flag), `basePath`, `httpRoute.*`.
+- `auth.oidc` or `auth.basic`, exactly one enabled (the chart fails otherwise).
+- `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL path segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored). Per-session, each needs a `role`; appDev also `namespaces`.
+- `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain text in values; generate it in the tooling that runs the install), per-session `role` and `namespaces`. Each user is their own role, group `kube-term:user-<username>`.
+- `auth.*.singlePod`: required for `mode: singlePod`; then only group names / usernames and passwords are used from the lists.
+- The chart refuses inconsistent values with a message (both auth methods, appDev without namespaces, duplicate groups, a theme that isn't JSON, a quota below the pod cap, ...); `values.schema.json` refuses unknown keys and wrong types.
+
+## Security notes
+
+- Per-session terminals hold no Kubernetes credentials of their own: their kubeconfig reaches the API through the front's API proxy with a per-pod token, valid only while the session lasts. Sessions can't impersonate (`--as` is refused).
+- The front's own rights: pods and Secrets in its namespace (create/list/delete; it never reads Secrets), and impersonating only `kube-term:session`, the configured roles' groups and the user extra `kube-term.io/user`. The impersonation list is generated from the groups/users, so it can't drift.
+- Audit: in the Kubernetes audit log, a person's actions carry `impersonatedUser.extra["kube-term.io/user"]` and the role's group; the front logs logins, refusals, terminals and session pods as JSON (`kubectl logs`, container `front`).
+- appDev's namespace rights (create namespaces, create RoleBindings, bind cluster-admin) would reach every namespace; the admission policies narrow them to the role's own namespaces and require a Pod Security label. With `admissionPolicies.enabled: false`, appDev gets read access only and DevOps creates and binds its namespaces.
+- `devops` is cluster-admin for everyone in the group. In single-pod mode a `devops` role makes every user cluster-admin in one shared pod (NOTES warns).
+- Basic-auth passwords sit in values and in Helm's release Secret; the chart puts them in a Secret mounted only into the front. Use TLS at the Gateway: basic auth sends them with every request.
+- Network policies (`networkPolicy.enabled`): only the front reaches session pods' terminals; only session pods reach the front's API proxy; the front's browser port stays open for the Gateway. With an Istio sidecar or ambient mesh in the namespace, check the front still becomes ready. `blockInstanceMetadata` blocks 169.254.169.254 (recommended on EKS).
+- The front runs as a different UID from terminals, with a read-only root filesystem; all pods drop all capabilities, run as non-root with RuntimeDefault seccomp.
+
+## Operations
+
+- One front replica, by design (sessions live in its memory). An upgrade, restart or node drain ends every session; users reload and get new pods. `$HOME` in a session pod lasts as long as the pod.
+- The front restarts itself on changes to the chart's ConfigMap or Secret (checksum annotations). Not on changes to an `existingSecret` or an extra volume: `kubectl rollout restart`.
+- Sizing (per-session): each session pod requests 50m CPU / 128Mi, limit 1Gi (`sessionPod.resources`; k9s on a busy cluster takes 100-300Mi). Caps: `perSession.maxPods` (50) in all, `maxPodsPerUser` (3) per person; a ResourceQuota (`perSession.quota.pods`, 60) backs them up. Plan node capacity for maxPods × requests.
+- Session pod scheduling: `sessionPod.nodeSelector`, `tolerations`, `affinity`, `priorityClassName`, labels, annotations, pull secrets. `front.extra*` (env, volumes, sidecars, init containers) apply to the front's pod only, not to session pods.
+- The first session pod on a node waits for the image pull (k9s alone is ~140MB); pre-pull on large clusters.
+- All kubectl traffic from sessions goes through the front, as one client to the API server (API Priority and Fairness); many k9s windows are a steady load.
+- At startup the front checks it may impersonate every role's group and logs `impersonation_check`; `missing` there means an RBAC problem.
+- Works with `helm template` renderers (Argo CD): no `lookup`, no hooks, no generated values.
+- Uninstall removes the chart's objects; session pods go with the front's pod (owner reference). Namespaces created with `appns`, and the RoleBindings in them, stay.
+
+## Limits
+
+- RBAC is per role, not per person: everyone in a group has the same rights (the person is in the audit log only).
+- One install per cluster; one front replica.
+- Logout ends the kube-term login, not the IdP session, and doesn't close open terminals (they end at the login's end).
+- Only typing counts as activity for the idle timeout: a terminal following `kubectl logs -f` closes too.
+- Session pods take the chart's image and the front's scheduling options only; no extra volumes or sidecars in them.
+- The tab title is set by kube-term; ttyd client options otherwise pass through `clientOptions` (and `clientOptions.extra`).
+
+## Chart Details
+
+{{ template "chart.versionBadge" . }}{{ template "chart.typeBadge" . }}{{ template "chart.appVersionBadge" . }}
+
+{{ template "chart.requirementsSection" . }}
+
+## Chart Values
+
+{{ template "chart.valuesSection" . }}
+
+{{ template "helm-docs.versionFooter" . }}

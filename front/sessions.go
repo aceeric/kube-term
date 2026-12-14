@@ -489,8 +489,7 @@ func (m *SessionManager) secretManifest(sp *sessionPod) map[string]any {
 // kubeconfig is the session pod's: the API proxy, its CA, the pod's token.
 // JSON, which kubectl reads as YAML.
 func (m *SessionManager) kubeconfig(sp *sessionPod) string {
-	sc := m.cfg.Session
-	ns := sc.DefaultNamespace
+	_, ns := m.cfg.roleNamespaces(sp.key.Role)
 	if ns == "" {
 		ns = "default"
 	}
@@ -501,7 +500,7 @@ func (m *SessionManager) kubeconfig(sp *sessionPod) string {
 	b, _ := json.MarshalIndent(map[string]any{
 		"apiVersion": "v1", "kind": "Config",
 		"clusters": []any{map[string]any{"name": "kube-term", "cluster": map[string]any{
-			"server": sc.APIURL, "certificate-authority-data": base64.StdEncoding.EncodeToString(m.apiCA)}}},
+			"server": m.cfg.Session.APIURL, "certificate-authority-data": base64.StdEncoding.EncodeToString(m.apiCA)}}},
 		"users": []any{map[string]any{"name": "kube-term", "user": map[string]any{"token": sp.token}}},
 		"contexts": []any{map[string]any{"name": ctx, "context": map[string]any{
 			"cluster": "kube-term", "user": "kube-term", "namespace": ns}}},
@@ -519,6 +518,34 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 	// Kubernetes stops the pod at the login session's end, even if the front
 	// can't (a minute later, so the front normally ends it first).
 	deadline := int64(math.Ceil(lifetime.Seconds())) + 60
+	appNamespaces, defaultNamespace := m.cfg.roleNamespaces(sp.key.Role)
+	po := sc.Pod
+	resources := map[string]any{
+		"requests": map[string]string{"cpu": "50m", "memory": "128Mi"},
+		"limits":   map[string]string{"memory": "1Gi"},
+	}
+	if len(po.Resources) > 0 {
+		resources = map[string]any{}
+		for k, v := range po.Resources {
+			resources[k] = v
+		}
+	}
+	homeLimit := "1Gi"
+	if po.HomeSizeLimit != "" {
+		homeLimit = po.HomeSizeLimit
+	}
+	// Labels and annotations from the options first: kube-term's own win.
+	md := m.metadata(sp)
+	for k, v := range po.Labels {
+		if _, ours := md["labels"].(map[string]string)[k]; !ours {
+			md["labels"].(map[string]string)[k] = v
+		}
+	}
+	for k, v := range po.Annotations {
+		if _, ours := md["annotations"].(map[string]string)[k]; !ours {
+			md["annotations"].(map[string]string)[k] = v
+		}
+	}
 
 	env := []map[string]any{
 		{"name": "KUBE_TERM_SESSION", "value": "1"},
@@ -529,17 +556,17 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 		{"name": "TTYD_PORT", "value": strconv.Itoa(sc.Port)},
 		{"name": "TTYD_BASE_PATH", "value": m.cfg.BasePath},
 		{"name": "TTYD_CREDENTIAL_FILE", "value": sessionMount + "/credential"},
-		{"name": "KUBE_TERM_NAMESPACES", "value": sc.AppNamespaces},
-		{"name": "KUBE_TERM_DEFAULT_NAMESPACE", "value": sc.DefaultNamespace},
+		{"name": "KUBE_TERM_NAMESPACES", "value": appNamespaces},
+		{"name": "KUBE_TERM_DEFAULT_NAMESPACE", "value": defaultNamespace},
 		{"name": "KUBE_TERM_POD_NAMESPACE", "valueFrom": map[string]any{"fieldRef": map[string]any{"fieldPath": "metadata.namespace"}}},
 	}
 	if m.options != "" {
 		env = append(env, map[string]any{"name": "TTYD_CLIENT_OPTIONS_FILE", "value": sessionMount + "/client-options"})
 	}
 	tcp := map[string]any{"tcpSocket": map[string]any{"port": sc.Port}}
-	return map[string]any{
+	pod := map[string]any{
 		"apiVersion": "v1", "kind": "Pod",
-		"metadata": m.metadata(sp),
+		"metadata": md,
 		"spec": map[string]any{
 			"serviceAccountName":            sc.ServiceAccount,
 			"automountServiceAccountToken":  false, // the API is reached through the front
@@ -559,10 +586,7 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 				"ports":           []map[string]any{{"name": "ttyd", "containerPort": sc.Port}},
 				"readinessProbe":  merge(tcp, map[string]any{"periodSeconds": 2}),
 				"livenessProbe":   merge(tcp, map[string]any{"periodSeconds": 20}),
-				"resources": map[string]any{
-					"requests": map[string]string{"cpu": "50m", "memory": "128Mi"},
-					"limits":   map[string]string{"memory": "1Gi"},
-				},
+				"resources":       resources,
 				"securityContext": map[string]any{
 					"allowPrivilegeEscalation": false,
 					"readOnlyRootFilesystem":   true,
@@ -575,12 +599,33 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 				},
 			}},
 			"volumes": []map[string]any{
-				{"name": "home", "emptyDir": map[string]any{"sizeLimit": "1Gi"}},
+				{"name": "home", "emptyDir": map[string]any{"sizeLimit": homeLimit}},
 				{"name": "tmp", "emptyDir": map[string]any{"sizeLimit": "256Mi"}},
 				{"name": "session", "secret": map[string]any{"secretName": sp.name, "defaultMode": 0o440}},
 			},
 		},
 	}
+	spec := pod["spec"].(map[string]any)
+	if len(po.NodeSelector) > 0 {
+		spec["nodeSelector"] = po.NodeSelector
+	}
+	if len(po.Tolerations) > 0 {
+		spec["tolerations"] = po.Tolerations
+	}
+	if len(po.Affinity) > 0 {
+		spec["affinity"] = po.Affinity
+	}
+	if po.PriorityClass != "" {
+		spec["priorityClassName"] = po.PriorityClass
+	}
+	if len(po.ImagePullSecrets) > 0 {
+		var refs []map[string]string
+		for _, n := range po.ImagePullSecrets {
+			refs = append(refs, map[string]string{"name": n})
+		}
+		spec["imagePullSecrets"] = refs
+	}
+	return pod
 }
 
 func merge(a, b map[string]any) map[string]any {

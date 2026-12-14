@@ -1,0 +1,52 @@
+{{- $perSession := include "kube-term.perSession" . -}}
+{{- $subjects := include "kube-term.subjects" . | fromJson -}}
+kube-term {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}: {{ if $perSession }}a pod per person and role{{ else }}one terminal pod shared by everyone{{ end }}, {{ include "kube-term.authType" . }} login.
+
+{{- if .Values.externalUrl }}
+
+Browse to: {{ .Values.externalUrl }}{{ .Values.basePath }}/
+{{- else }}
+
+Without a route: kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "kube-term.fullname" . }} 8080
+then browse to http://localhost:8080{{ .Values.basePath }}/
+{{- end }}
+{{- if not .Values.httpRoute.enabled }}
+(httpRoute.enabled is false: route {{ .Values.basePath }} to service {{ include "kube-term.fullname" . }}, port 8080, yourself.)
+{{- end }}
+
+{{- if $perSession }}
+
+Roles ({{ if .Values.auth.oidc.enabled }}users open /terminal/<group>/{{ else }}one per basic-auth user{{ end }}):
+{{- range (include "kube-term.roles" . | fromJson).roles }}
+  {{ .role }}: {{ .type }}{{ if eq .type "appDev" }} ({{ join ", " .namespaces }}){{ end }}{{ if eq .type "external" }} (bind group {{ .group }} yourself){{ end }}
+{{- end }}
+
+Check the front's startup log for `impersonation_check` with nothing missing:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "kube-term.fullname" . }} -c front | grep impersonation_check
+In the Kubernetes audit log, a person's actions carry
+impersonatedUser.extra["kube-term.io/user"].
+{{- else }}
+{{- $sp := include "kube-term.singlePod" . | fromJson }}
+
+Everyone acts as ServiceAccount {{ include "kube-term.terminalSA" . }}: role {{ $sp.role }}{{ if eq $sp.role "appDev" }} ({{ join ", " $sp.namespaces }}){{ end }}.
+{{- if eq $sp.role "devops" }}
+
+WARNING: every user who can log in is cluster-admin, and shares one pod and
+one $HOME. Consider mode: perSessionPods.
+{{- end }}
+{{- if eq $sp.role "external" }}
+Bind ServiceAccount {{ .Release.Namespace }}/{{ include "kube-term.terminalSA" . }} to the rights it should have.
+{{- end }}
+{{- end }}
+
+{{- if and $subjects.appDev (not .Values.admissionPolicies.enabled) }}
+
+admissionPolicies.enabled is false: appDev roles can read, but can't create
+namespaces or RoleBindings. Create their namespaces and bind them yourself.
+{{- end }}
+{{- if $subjects.devops }}
+{{- if $perSession }}
+
+The devops role is cluster-admin for everyone in its group.
+{{- end }}
+{{- end }}

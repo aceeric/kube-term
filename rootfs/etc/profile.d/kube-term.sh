@@ -165,9 +165,10 @@ fi
 
 # Is this terminal cluster-admin (every verb on every resource)? Asked once,
 # for the prompt's color and the banner. In a session the role decides; in
-# single-pod mode it's the app-dev role, never cluster-admin.
+# single-pod mode, KUBE_TERM_SHARED_ROLE (the Helm chart's singlePod role;
+# unset means appDev).
 _kt_admin=
-if [ -n "${KUBE_TERM_SESSION:-}" ] && [ -s "$_kt_shared" ] &&
+if [ -s "$_kt_shared" ] && { [ -n "${KUBE_TERM_SESSION:-}" ] || [ "${KUBE_TERM_SHARED_ROLE:-appDev}" != appDev ]; } &&
    [ "$(kubectl auth can-i '*' '*' --all-namespaces 2>/dev/null)" = yes ]; then
   _kt_admin=1
 fi
@@ -201,11 +202,22 @@ elif [ -n "${KUBE_TERM_SESSION:-}" ]; then
   Files: this role's own pod, kept until its last terminal closes
   Tools: kubectl (k), helm, k9s, curl, openssl   (kubectl auth whoami: who Kubernetes sees)
 BANNER
-else
+elif [ "${KUBE_TERM_SHARED_ROLE:-appDev}" = appDev ]; then
   cat <<BANNER
 kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term users)
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
+  Namespace: $(_kt_ns), this terminal only   (change with: kns <name>)
+  Tools: kubectl (k), helm, k9s, curl, openssl
+BANNER
+else
+  echo "kube-term: logged in as ${TTYD_USER:-?} (one terminal pod, shared by all kube-term users)"
+  if [ -n "$_kt_admin" ]; then
+    printf '  \e[1;31mEveryone here is cluster-admin: every action on every resource.\e[0m\n'
+  else
+    echo "  Rights: what ServiceAccount ${KUBE_TERM_SERVICEACCOUNT:-kube-term} is bound to   (kubectl auth can-i --list -n <namespace>)"
+  fi
+  cat <<BANNER
   Namespace: $(_kt_ns), this terminal only   (change with: kns <name>)
   Tools: kubectl (k), helm, k9s, curl, openssl
 BANNER

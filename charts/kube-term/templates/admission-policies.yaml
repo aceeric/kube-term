@@ -1,0 +1,136 @@
+{{- /*
+Constraints on appDev roles, and only on them: each policy's matchConditions
+limits it to requests by an appDev identity (a role's group, or the
+single-pod ServiceAccount). A role may create, and create RoleBindings in,
+only its own namespaces.
+*/ -}}
+{{- $subjects := include "kube-term.subjects" . | fromJson -}}
+{{- if and .Values.admissionPolicies.enabled $subjects.appDev }}
+{{- $fullname := include "kube-term.fullname" . }}
+{{- $ids := list }}
+{{- $map := list }}
+{{- range $subjects.appDev }}
+{{- $ids = append $ids (printf "'%s'" .identity) }}
+{{- $ns := list }}{{ range .namespaces }}{{ $ns = append $ns (printf "'%s'" .) }}{{ end }}
+{{- $map = append $map (printf "'%s': [%s]" .identity (join ", " $ns)) }}
+{{- end }}
+{{- $match := printf "[%s].exists(id, id == request.userInfo.username || (has(request.userInfo.groups) && id in request.userInfo.groups))" (join ", " $ids) }}
+{{- $byIdentity := printf "{%s}" (join ", " $map) }}
+{{- $mine := "variables.ids.exists(id, id in variables.byIdentity && %s in variables.byIdentity[id])" }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $fullname }}-appdev-namespaces
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["namespaces"]
+  matchConditions:
+    - name: is-app-dev
+      expression: {{ $match | quote }}
+  variables:
+    - name: byIdentity
+      expression: {{ $byIdentity | quote }}
+    - name: ids
+      expression: "(has(request.userInfo.groups) ? request.userInfo.groups : []) + [request.userInfo.username]"
+    - name: psaEnforce
+      expression: "'pod-security.kubernetes.io/enforce'"
+  validations:
+    - expression: {{ printf $mine "object.metadata.name" | quote }}
+      message: "This kube-term role may only create its own namespaces (see the terminal's banner)."
+      reason: Forbidden
+    - expression: >-
+        has(object.metadata.labels) &&
+        variables.psaEnforce in object.metadata.labels &&
+        object.metadata.labels[variables.psaEnforce] in ['baseline', 'restricted']
+      message: >-
+        Namespaces created from kube-term must carry the label
+        pod-security.kubernetes.io/enforce=baseline (or restricted).
+        Use `appns create <name>`.
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $fullname }}-appdev-namespaces
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $fullname }}-appdev-namespaces
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $fullname }}-appdev-rolebindings
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["rbac.authorization.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["rolebindings"]
+  matchConditions:
+    - name: is-app-dev
+      expression: {{ $match | quote }}
+  variables:
+    - name: byIdentity
+      expression: {{ $byIdentity | quote }}
+    - name: ids
+      expression: "(has(request.userInfo.groups) ? request.userInfo.groups : []) + [request.userInfo.username]"
+  validations:
+    - expression: {{ printf $mine "request.namespace" | quote }}
+      message: "This kube-term role may only create RoleBindings in its own namespaces."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $fullname }}-appdev-rolebindings
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $fullname }}-appdev-rolebindings
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $fullname }}-appdev-services
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+  matchConditions:
+    - name: is-app-dev
+      expression: {{ $match | quote }}
+  validations:
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "kube-term's appDev roles may not set spec.externalIPs on Services."
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $fullname }}-appdev-services
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $fullname }}-appdev-services
+  validationActions: [Deny]
+{{- end }}

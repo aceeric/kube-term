@@ -226,7 +226,16 @@ func checkImpersonation(ctx context.Context, cfg *Config, kube *kubeClient, log 
 // sessionRoles are the roles sessions can have.
 func sessionRoles(cfg *Config) []string {
 	if cfg.AuthMode == "basic" {
-		return []string{cfg.Session.BasicRole}
+		var roles []string
+		if cfg.needsBasicRole() {
+			roles = append(roles, cfg.Session.BasicRole)
+		}
+		for _, u := range cfg.BasicUsers {
+			if u.Role != "" && !containsString(roles, u.Role) {
+				roles = append(roles, u.Role)
+			}
+		}
+		return roles
 	}
 	var roles []string
 	for _, g := range cfg.AllowedGroups {

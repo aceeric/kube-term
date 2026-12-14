@@ -262,15 +262,19 @@ func (s *Server) handleTerminal(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) checkBasic(r *http.Request) (string, bool) {
 	u, p, ok := r.BasicAuth()
-	if !ok {
+	if !ok || !validUsername(u) {
 		return "", false
 	}
-	want := []byte(s.cfg.BasicCredential)
 	got := []byte(u + ":" + p)
-	if subtle.ConstantTimeCompare(got, want) != 1 || !validUsername(u) {
-		return "", false
+	if len(s.cfg.BasicUsers) == 0 {
+		return u, subtle.ConstantTimeCompare(got, []byte(s.cfg.BasicCredential)) == 1
 	}
-	return u, true
+	// Every user is compared, so the time taken doesn't tell which exist.
+	match := 0
+	for _, bu := range s.cfg.BasicUsers {
+		match |= subtle.ConstantTimeCompare(got, []byte(bu.Username+":"+bu.Password))
+	}
+	return u, match == 1
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {

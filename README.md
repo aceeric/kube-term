@@ -17,7 +17,7 @@ Contents: [The app-dev role](#the-app-dev-role) ·
 [Security model](#security-model) · [Sizing](#sizing) ·
 [Terminal appearance](#terminal-appearance) · [k9s](#k9s) ·
 [Layout](#layout) · [Build](#build) · [Deploy](#deploy) · [Access](#access) ·
-[Test](#test) · [Design goal](#design-goal-two-install-modes) ·
+[Test](#test) · [Design goal and Helm chart](#design-goal-two-install-modes) ·
 [Known limitations](#known-limitations).
 Elsewhere: [docs/UPGRADING.md](docs/UPGRADING.md) (each version's changes),
 [docs/TESTED.md](docs/TESTED.md) (what was tested).
@@ -138,7 +138,10 @@ with port-forward when there's no IdP.
 | `KUBE_TERM_SESSION_MAX` | `8h` | Session length; terminals close when it ends |
 | `KUBE_TERM_IDLE_TIMEOUT` | `0s` (never; the Deployment sets `30m`) | A terminal without keyboard input for this long is closed (output alone, e.g. `kubectl logs -f`, doesn't count; neither do resizes). ttyd's page offers to reconnect: a new shell, in the same pod if it's still there |
 | `KUBE_TERM_COOKIE_SECURE` | `true` if the redirect URL is https | |
-| `KUBE_TERM_BASIC_CREDENTIAL` | | basic mode: `user:password` |
+| `KUBE_TERM_BASIC_CREDENTIAL` | | basic mode: `user:password` (one user) |
+| `KUBE_TERM_BASIC_USERS_FILE` | | basic mode, instead: a JSON list of `{"username", "password", "role"}` (the chart's). `role`, per-session: the user's role (else `KUBE_TERM_BASIC_ROLE`) |
+| `KUBE_TERM_ROLES_FILE` | | per-session: JSON `{"<role>": {"namespaces": [...]}}`, each role's app namespaces (the first is its default); roles not listed get `KUBE_TERM_NAMESPACES` |
+| `KUBE_TERM_SESSION_POD_FILE` | | per-session: JSON with session pods' `resources`, `nodeSelector`, `tolerations`, `affinity`, `priorityClassName`, `imagePullSecrets` (names), `labels`, `annotations` (kube-term's own keys win), `homeSizeLimit` |
 | `OIDC_ISSUER_URL` | | Must be **identical** to the issuer the IdP reports |
 | `OIDC_CLIENT_ID` | | Also the required ID token audience |
 | `OIDC_CLIENT_SECRET` | | Empty means a public client |
@@ -331,7 +334,7 @@ How it's enforced:
   `OIDC_ALLOWED_GROUPS`** (and `KUBE_TERM_BASIC_ROLE`): at startup the front
   checks each one (SelfSubjectAccessReview) and logs `impersonation_check`
   with what's missing; a role missing there opens a terminal whose kubectl
-  gets "forbidden". The Helm chart will generate the list from one value.
+  gets "forbidden". The Helm chart generates the list from the groups.
 - **TLS:** the proxy's certificate is made by the front at startup, for the
   host of `KUBE_TERM_API_URL`; each session's kubeconfig trusts exactly that
   certificate. A restarted front makes a new one (and all sessions end
@@ -585,6 +588,9 @@ deploy/                         kustomize
   components/dtk-roles/         dtk test roles: kube-term:devops → cluster-admin (OIDC per-session overlays)
   components/eks-no-imds/       optional (EKS): no instance metadata from the terminal
 test/verify-role.sh             checks every expected allow/deny (task verify-role [AS=session])
+charts/kube-term/              the Helm chart (values.yaml, values.schema.json, README.md.gotmpl for helm-docs)
+test/chart/test_chart.py        renders and checks the chart (task chart-test); dtk-*.yaml: values for dtk
+front/options.go                the chart's files: basic users, roles, session pod options
 docs/UPGRADING.md               each version's changes and how to move to it
 docs/TESTED.md                  what was tested before each delivery
 ```
@@ -921,31 +927,49 @@ app-dev role is bound to kube-term's ServiceAccount (single-pod) and to the
 group `kube-term:kube-term-app-dev` (per-session), and the policies match
 either.
 
-Status: per-session mode is being built in steps. Step 1 (session pods, their
+Status: per-session mode was built in steps. Step 1 (session pods, their
 lifecycle and the proxying, see "Per-session mode"), step 2 (roles in the
 URL), step 3 (impersonation), step 4 (shell polish) and step 5 (hardening:
-idle timeout, caps, network policies, quota; docs) are done. Next: the Helm
-chart.
+idle timeout, caps, network policies, quota; docs) are done, and the Helm
+chart installs both modes (below).
 
-### Toward the Helm chart
+### The Helm chart
 
-The kustomize overlays are a stand-in for the chart's values, and keep the
-same choices separate so they map one to one:
+`charts/kube-term` installs either mode with either login. Its values map the
+kustomize choices like this:
 
-| Choice | Now (dtk) | Chart value (planned) |
+| Choice | kustomize (dtk) | Chart value |
 |---|---|---|
-| Login | `basic-*` / `oidc-*` overlays | `auth.type: basic \| oidc`, `auth.oidc.*` (issuer, client, claims, `allowedGroups` list → `OIDC_ALLOWED_GROUPS` via `join ","`) |
-| Gateway TLS | `*-none` / `*-1way` / `*-mtls` overlays | `gateway.tls: none \| 1way \| mtls`, aligned by DevOps with the Gateway |
-| Gateway | `istio-ingress/dtk-gateway`, listeners `http`/`https` | `gateway.parentRef` (name, namespace, sectionName), `gateway.hostnames` |
-| Issuer CA | `kube-term-ca` copied by `task trust-ca` | `auth.oidc.caBundle` or an existing ConfigMap name (the corp CA on the site) |
-| App namespaces | hard-coded `appdev1`, `appdev2` | `appNamespaces` |
-| Install mode | `MODE=single` / `MODE=per-session` | `mode: single \| per-session` |
-| Roles' impersonation | group list in `components/per-session/rbac.yaml`, kept in step with `OIDC_ALLOWED_GROUPS` by hand | generated from `auth.oidc.allowedGroups` (and the basic role) |
-| Role rights | app-dev in base; `components/dtk-roles` for devops | `roles:` map of role → ClusterRole bindings (optional; DevOps may bind groups themselves) |
+| Login | `basic-*` / `oidc-*` overlays | `auth.oidc.enabled` or `auth.basic.enabled` (exactly one) |
+| Gateway TLS | `*-none` / `*-1way` / `*-mtls` overlays | not the chart's: the Gateway's; `externalUrl`'s scheme tells kube-term |
+| Gateway | `istio-ingress/dtk-gateway` | `httpRoute.parentRef`, `httpRoute.hostname` |
+| Issuer CA | `kube-term-ca` copied by `task trust-ca` | `auth.oidc.tls.ca` (inline) or `caPath` (a file from `front.extraVolumes`) |
+| Roles and namespaces | `kube-term-app-dev` with `appdev1 appdev2` hard-coded; `components/dtk-roles` for devops | `auth.oidc.groups` (or `auth.basic.users`): each with `role: appDev \| devops \| external` and appDev `namespaces` |
+| Install mode | `MODE=single` / `MODE=per-session` | `mode: singlePod \| perSessionPods` (`auth.*.singlePod` for the shared role) |
+| Roles' impersonation | group list in `components/per-session/rbac.yaml`, by hand | generated from the groups or users |
 
-On the site, DevOps installs both the Gateway and kube-term, so they set the
-gateway TLS mode in both places. kube-term only needs it to pick the listener,
-the redirect, and the scheme of its own URLs.
+What the chart adds over the kustomize deploy:
+- **Several roles with their own namespaces.** Each appDev role gets its own
+  delete rights and its own entry in the admission policies' map, so one
+  role can't create or bind in another's namespaces. The front gives each
+  session pod its role's namespaces (`KUBE_TERM_ROLES_FILE`).
+- **Several basic-auth users**, each with a role (per-session: their own
+  group `kube-term:user-<name>`), from a mounted file
+  (`KUBE_TERM_BASIC_USERS_FILE`).
+- **Session pod scheduling** (`sessionPod.*`: resources, node selection,
+  tolerations, affinity, priority, pull secrets, labels, annotations),
+  through `KUBE_TERM_SESSION_POD_FILE`.
+- Without admission policies (`admissionPolicies.enabled: false`), appDev
+  roles get read access only.
+- **Single-pod roles**: `devops` (cluster-admin) or `external`, as well as
+  appDev.
+
+Test it: `task chart-test` renders it for seven cases and 34 values it must
+refuse, validates the objects and the values schema, evaluates the
+admission policies' CEL, checks Pod Security `restricted`, and runs the
+rendered configuration through the front's own loader. On dtk:
+`task chart-install VALUES=test/chart/dtk-oidc-session.yaml` (or
+`dtk-basic-session.yaml`). The kustomize deploy stays for development.
 
 ## Known limitations
 
@@ -955,7 +979,7 @@ the redirect, and the scheme of its own URLs.
 | Single-pod mode: shared `$HOME`, lost on restart | Users see each other's files | Per-session mode (per person and role; still lost when the pod goes) |
 | Per-session mode: one front replica, sessions in memory | A front restart (upgrade, node drain) ends every session | On purpose: simple and safe. Sessions are short and reconnecting is cheap |
 | Per-session mode: RBAC by role, not by person | Everyone in a role has the same rights | On purpose (option A); the person is in the audit log |
-| Per-session mode: role groups listed twice (allowed groups, impersonation list) | A mismatch makes a role's kubectl fail ("forbidden"); the front logs it at startup | The Helm chart generates both from one list |
+| kustomize per-session: role groups listed twice (allowed groups, impersonation list) | A mismatch makes a role's kubectl fail ("forbidden"); the front logs it at startup | The Helm chart, which generates both from one list |
 | Shared listener | Other namespaces' routes can take precedence and receive codes and cookies | A dedicated listener or Gateway admitting only kube-term's namespace (a DevOps choice; the chart's gateway values) |
 | Gateway to pod is plain HTTP | Inside the cluster network only; may not meet a re-encryption policy | Later, if required: mesh mTLS or TLS in the front |
 | Logout doesn't end the IdP session or close open terminals | With an IdP session, logging in again may be silent | Possible later: IdP logout (`end_session_endpoint`) |

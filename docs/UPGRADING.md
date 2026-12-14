@@ -2,6 +2,18 @@
 
 Each kube-term version, newest first: what changed and what to do. Rebuild the image (`task image image-export`) and redeploy (`task kustomize-deploy AUTH=<auth> TLS=<tls> [MODE=per-session]`) unless a section says otherwise.
 
+## Upgrading to the Helm chart version
+
+- The Helm chart (`charts/kube-term`) is new; the kustomize deploy still
+  works unchanged. They can't share a cluster: remove one before installing
+  the other (their object names overlap, and Helm won't adopt objects it
+  didn't create).
+- Rebuild the image: the front reads the chart's files (basic users, roles,
+  session pod options), and the shell's banner knows the single-pod role
+  (`KUBE_TERM_SHARED_ROLE`).
+- New front settings, all optional: `KUBE_TERM_BASIC_USERS_FILE`,
+  `KUBE_TERM_ROLES_FILE`, `KUBE_TERM_SESSION_POD_FILE`.
+
 ## Upgrading to the hardening version
 
 - Rebuild the image (front) and redeploy.

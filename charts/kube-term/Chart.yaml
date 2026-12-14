@@ -1,0 +1,19 @@
+apiVersion: v2
+appVersion: 1.0.0
+name: kube-term
+description: Runs a terminal in cluster with kubectl, helm, k9s, and useful shell utils.
+home: https://github.com/aceeric/kube-term
+type: application
+keywords:
+- kubernetes
+- kubectl
+- helm
+- k9s
+sources:
+- https://github.com/aceeric/kube-term
+version: 1.0.0
+# ValidatingAdmissionPolicy v1 (admissionPolicies) and Gateway API HTTPRoute v1.
+kubeVersion: ">=1.30.0-0"
+maintainers:
+- name: Eric Ace
+  url: https://github.com/aceeric

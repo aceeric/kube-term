@@ -1,0 +1,286 @@
+{{- $perSession := include "kube-term.perSession" . -}}
+{{- $fullname := include "kube-term.fullname" . -}}
+{{- $image := include "kube-term.image" . -}}
+{{- $o := .Values.auth.oidc -}}
+{{- $sp := include "kube-term.singlePod" . | fromJson -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullname }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  # One replica: logins (and, per-session, sessions) live in the front's
+  # memory. No surge: two fronts would both manage session pods.
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "kube-term.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kube-term.labels" . | nindent 8 }}
+        app.kubernetes.io/component: front
+        {{- with .Values.front.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        # Restart when the configuration or the login secrets change: the
+        # front reads them at startup.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/auth: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.front.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ if $perSession }}{{ include "kube-term.frontSA" . }}{{ else }}{{ include "kube-term.terminalSA" . }}{{ end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.front.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.front.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.front.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.front.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.front.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        # front: logs users in and proxies them to their terminals (and, per
+        # session, proxies the terminals' Kubernetes API calls). The only
+        # container with login secrets.
+        - name: front
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/usr/local/bin/kube-term-front"]
+          ports:
+            - name: http
+              containerPort: 8080
+            {{- if $perSession }}
+            - name: api
+              containerPort: 6443
+            {{- end }}
+          env:
+            - name: KUBE_TERM_MODE
+              value: {{ if $perSession }}per-session{{ else }}single{{ end }}
+            - name: KUBE_TERM_BASE_PATH
+              value: {{ .Values.basePath | quote }}
+            - name: KUBE_TERM_SESSION_MAX
+              value: {{ .Values.sessionMax | quote }}
+            - name: KUBE_TERM_IDLE_TIMEOUT
+              value: {{ .Values.idleTimeout | quote }}
+            - name: KUBE_TERM_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: KUBE_TERM_AUTH
+              value: {{ include "kube-term.authType" . }}
+            {{- if $o.enabled }}
+            - name: OIDC_ISSUER_URL
+              value: {{ $o.issuerUrl | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ $o.clientId | quote }}
+            {{- if or $o.clientSecret $o.existingSecret }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $o.existingSecret | default (printf "%s-auth" $fullname) }}
+                  key: {{ if $o.existingSecret }}{{ $o.existingSecretKey }}{{ else }}client-secret{{ end }}
+            {{- end }}
+            - name: OIDC_REDIRECT_URL
+              value: {{ printf "%s%s/oauth2/callback" .Values.externalUrl .Values.basePath | quote }}
+            - name: OIDC_SCOPES
+              value: {{ $o.scopes | quote }}
+            - name: OIDC_USERNAME_CLAIM
+              value: {{ $o.usernameClaim | quote }}
+            - name: OIDC_GROUPS_CLAIM
+              value: {{ $o.groupsClaim | quote }}
+            - name: OIDC_ALLOWED_GROUPS
+              value: {{ $names := list }}{{ range $o.groups }}{{ $names = append $names .name }}{{ end }}{{ join "," $names | quote }}
+            {{- if $o.tls.ca }}
+            - name: OIDC_CA_FILE
+              value: /etc/kube-term/config/oidc-ca.crt
+            {{- else if $o.tls.caPath }}
+            - name: OIDC_CA_FILE
+              value: {{ $o.tls.caPath | quote }}
+            {{- end }}
+            {{- else }}
+            - name: KUBE_TERM_BASIC_USERS_FILE
+              value: /etc/kube-term/auth/users.json
+            {{- end }}
+            {{- if $perSession }}
+            - name: KUBE_TERM_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: KUBE_TERM_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: KUBE_TERM_POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: KUBE_TERM_SESSION_IMAGE
+              value: {{ $image }}
+            - name: KUBE_TERM_SESSION_IMAGE_PULL_POLICY
+              value: {{ .Values.image.pullPolicy }}
+            - name: KUBE_TERM_SESSION_SERVICEACCOUNT
+              value: {{ include "kube-term.sessionSA" . }}
+            - name: KUBE_TERM_SESSION_GRACE
+              value: {{ .Values.perSession.grace | quote }}
+            - name: KUBE_TERM_SESSION_START_TIMEOUT
+              value: {{ .Values.perSession.startTimeout | quote }}
+            - name: KUBE_TERM_MAX_SESSION_PODS
+              value: {{ .Values.perSession.maxPods | quote }}
+            - name: KUBE_TERM_MAX_SESSION_PODS_PER_USER
+              value: {{ .Values.perSession.maxPodsPerUser | quote }}
+            - name: KUBE_TERM_API_URL
+              value: {{ printf "https://%s.%s.svc:6443" (include "kube-term.apiService" .) .Release.Namespace | quote }}
+            - name: KUBE_TERM_TERMINAL_OPTIONS_FILE
+              value: /etc/kube-term/config/client-options
+            - name: KUBE_TERM_ROLES_FILE
+              value: /etc/kube-term/config/roles.json
+            - name: KUBE_TERM_SESSION_POD_FILE
+              value: /etc/kube-term/config/session-pod.json
+            {{- end }}
+            {{- with .Values.front.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          securityContext:
+            # Not the terminal's UID: terminal users can't read its files.
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.front.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kube-term/config
+              readOnly: true
+            {{- if .Values.auth.basic.enabled }}
+            - name: auth
+              mountPath: /etc/kube-term/auth
+              readOnly: true
+            {{- end }}
+            {{- with .Values.front.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+        {{- if not $perSession }}
+        # terminal (single-pod mode): ttyd and bash, shared by every user.
+        # ttyd listens on the pod's loopback only and trusts the user header
+        # the front sets.
+        - name: terminal
+          image: {{ $image }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: TTYD_BASE_PATH
+              value: {{ .Values.basePath | quote }}
+            - name: KUBE_TERM_SHARED_ROLE
+              value: {{ $sp.role }}
+            - name: KUBE_TERM_NAMESPACES
+              value: {{ join " " $sp.namespaces | quote }}
+            - name: KUBE_TERM_DEFAULT_NAMESPACE
+              value: {{ first $sp.namespaces | default "default" | quote }}
+            - name: KUBE_TERM_SERVICEACCOUNT
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.serviceAccountName
+            - name: KUBE_TERM_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # ttyd is bound to loopback, which kubelet probes can't reach.
+          readinessProbe:
+            exec:
+              command: ["bash", "-c", "</dev/tcp/127.0.0.1/7681"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["bash", "-c", "</dev/tcp/127.0.0.1/7681"]
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.terminal.resources | nindent 12 }}
+          volumeMounts:
+            - name: home
+              mountPath: /home/terminal
+            - name: tmp
+              mountPath: /tmp
+            - name: client-options
+              mountPath: /etc/kube-term/terminal
+              readOnly: true
+        {{- end }}
+        {{- with .Values.front.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $fullname }}
+        {{- if .Values.auth.basic.enabled }}
+        - name: auth
+          secret:
+            secretName: {{ $fullname }}-auth
+            items:
+              - key: users.json
+                path: users.json
+        {{- end }}
+        {{- if not $perSession }}
+        - name: home
+          emptyDir:
+            sizeLimit: {{ .Values.terminal.homeSizeLimit }}
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: client-options
+          configMap:
+            name: {{ $fullname }}
+            items:
+              - key: client-options
+                path: client-options
+        {{- end }}
+        {{- with .Values.front.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}

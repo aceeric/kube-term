@@ -1,0 +1,13 @@
+{{- if and (include "kube-term.perSession" .) .Values.perSession.quota.enabled }}
+# A backstop under the front's cap on session pods (perSession.maxPods).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: {{ include "kube-term.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ .Values.perSession.quota.pods | quote }}
+{{- end }}

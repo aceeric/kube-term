@@ -1,0 +1,15 @@
+# Minimal values for `helm lint` (the defaults alone fail on purpose: an
+# auth method is required).
+externalUrl: https://dtk.io
+httpRoute:
+  parentRef:
+    name: dtk-gateway
+    namespace: istio-ingress
+auth:
+  oidc:
+    enabled: true
+    issuerUrl: https://idp.example/realms/r
+    clientId: kube-term
+    groups:
+      - name: devops
+        role: devops

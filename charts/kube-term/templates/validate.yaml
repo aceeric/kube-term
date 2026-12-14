@@ -1,0 +1,119 @@
+{{- /*
+Checks across values that the schema can't express. Renders nothing; fails
+the install with a message instead.
+*/ -}}
+{{- $v := .Values -}}
+{{- $perSession := include "kube-term.perSession" . -}}
+
+{{- if and $v.auth.oidc.enabled $v.auth.basic.enabled -}}
+{{- fail "auth: enable exactly one of auth.oidc and auth.basic, not both" -}}
+{{- end -}}
+{{- if not (or $v.auth.oidc.enabled $v.auth.basic.enabled) -}}
+{{- fail "auth: enable one of auth.oidc and auth.basic" -}}
+{{- end -}}
+
+{{- if $v.externalUrl -}}
+{{- if not (regexMatch "^https?://[^/?#]+$" $v.externalUrl) -}}
+{{- fail (printf "externalUrl must be https://host[:port] (or http://), without a path: %q" $v.externalUrl) -}}
+{{- end -}}
+{{- end -}}
+
+{{- if $v.httpRoute.enabled -}}
+{{- if not (and $v.httpRoute.parentRef.name $v.httpRoute.parentRef.namespace) -}}
+{{- fail "httpRoute.parentRef.name and .namespace are required when httpRoute.enabled is true" -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* The single-pod role */ -}}
+{{- if not $perSession -}}
+{{- $sp := include "kube-term.singlePod" . | fromJson -}}
+{{- if not (has $sp.role (list "appDev" "devops" "external")) -}}
+{{- fail (printf "mode singlePod needs auth.%s.singlePod.role: appDev, devops or external" (include "kube-term.authType" .)) -}}
+{{- end -}}
+{{- if and (eq $sp.role "appDev") (empty $sp.namespaces) -}}
+{{- fail (printf "auth.%s.singlePod.role appDev needs auth.%s.singlePod.namespaces" (include "kube-term.authType" .) (include "kube-term.authType" .)) -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* OIDC */ -}}
+{{- if $v.auth.oidc.enabled -}}
+{{- $o := $v.auth.oidc -}}
+{{- $_ := required "auth.oidc.issuerUrl is required" $o.issuerUrl -}}
+{{- $_ := required "auth.oidc.clientId is required" $o.clientId -}}
+{{- $_ := required "externalUrl is required with OIDC (it makes the redirect URL)" $v.externalUrl -}}
+{{- if and $o.tls.ca $o.tls.caPath -}}
+{{- fail "auth.oidc.tls: set ca or caPath, not both" -}}
+{{- end -}}
+{{- if and $o.clientSecret $o.existingSecret -}}
+{{- fail "auth.oidc: set clientSecret or existingSecret, not both" -}}
+{{- end -}}
+{{- if empty $o.groups -}}
+{{- fail "auth.oidc.groups: list at least one group (the groups allowed to log in)" -}}
+{{- end -}}
+{{- $seen := dict -}}
+{{- range $o.groups -}}
+{{- $name := trimPrefix "/" (.name | default "" | toString) -}}
+{{- if or (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$" $name)) (eq $name "oauth2") -}}
+{{- fail (printf "auth.oidc.groups: %q can't be a role name (a URL path segment): letters, digits, '.', '_', '-', at most 63, not oauth2" .name) -}}
+{{- end -}}
+{{- if hasKey $seen $name -}}
+{{- fail (printf "auth.oidc.groups: %q is listed twice (a leading / doesn't count)" .name) -}}
+{{- end -}}
+{{- $_ := set $seen $name true -}}
+{{- if $perSession -}}
+{{- if not (has .role (list "appDev" "devops" "external")) -}}
+{{- fail (printf "auth.oidc.groups: %q needs role: appDev, devops or external" .name) -}}
+{{- end -}}
+{{- if and (eq .role "appDev") (empty .namespaces) -}}
+{{- fail (printf "auth.oidc.groups: %q has role appDev but no namespaces" .name) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* Basic auth */ -}}
+{{- if $v.auth.basic.enabled -}}
+{{- if empty $v.auth.basic.users -}}
+{{- fail "auth.basic.users: list at least one user" -}}
+{{- end -}}
+{{- $seen := dict -}}
+{{- range $v.auth.basic.users -}}
+{{- $u := .username | default "" | toString -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,40}[a-z0-9])?$" $u) -}}
+{{- fail (printf "auth.basic.users: username %q: lower-case letters, digits and '-', at most 42" $u) -}}
+{{- end -}}
+{{- if hasKey $seen $u -}}
+{{- fail (printf "auth.basic.users: %q is listed twice" $u) -}}
+{{- end -}}
+{{- $_ := set $seen $u true -}}
+{{- if not .password -}}
+{{- fail (printf "auth.basic.users: %q has no password" $u) -}}
+{{- end -}}
+{{- if $perSession -}}
+{{- if not (has .role (list "appDev" "devops" "external")) -}}
+{{- fail (printf "auth.basic.users: %q needs role: appDev, devops or external" $u) -}}
+{{- end -}}
+{{- if and (eq .role "appDev") (empty .namespaces) -}}
+{{- fail (printf "auth.basic.users: %q has role appDev but no namespaces" $u) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{- /* Terminal options */ -}}
+{{- if $v.clientOptions.theme -}}
+{{- $t := $v.clientOptions.theme | fromJson -}}
+{{- if hasKey $t "Error" -}}
+{{- fail (printf "clientOptions.theme is not valid JSON: %s" $t.Error) -}}
+{{- end -}}
+{{- end -}}
+{{- if hasKey ($v.clientOptions.extra | default dict) "titleFixed" -}}
+{{- fail "clientOptions.extra.titleFixed: kube-term sets the tab title itself (the role)" -}}
+{{- end -}}
+
+{{- /* Per-session sizing */ -}}
+{{- if and $perSession $v.perSession.quota.enabled -}}
+{{- if lt (int $v.perSession.quota.pods) (add (int $v.perSession.maxPods) 2 | int) -}}
+{{- fail (printf "perSession.quota.pods (%v) must be at least perSession.maxPods + 2 (%v)" $v.perSession.quota.pods (add $v.perSession.maxPods 2)) -}}
+{{- end -}}
+{{- end -}}

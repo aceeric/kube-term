@@ -1,0 +1,343 @@
+# -- Install mode. `perSessionPods`: a pod per person and role, started on
+# demand, deleted when the person's last terminal in that role closes; each
+# session acts in Kubernetes as its role (impersonated by the front, the
+# person's name in the audit log). `singlePod`: one terminal pod shared by
+# everyone, acting as kube-term's ServiceAccount (see `auth.*.singlePod`).
+mode: perSessionPods
+
+# -- The URL users browse to, without the path: `https://host[:port]`. The OIDC
+# redirect URL (`<externalUrl><basePath>/oauth2/callback`) and the session
+# cookie's `Secure` flag (https) are derived from it.
+externalUrl:
+
+# -- The path kube-term serves, e.g. `/terminal` or `/kube-term/terminal`.
+# Used in the HTTPRoute's path prefix and by the front and ttyd. No trailing
+# slash.
+basePath: /terminal
+
+# -- Configures kube-term's HTTPRoute. A Gateway must already exist.
+# @default -- See individual sub-keys
+httpRoute:
+  # -- Creates the HTTPRoute.
+  enabled: true
+  # -- Optional hostname for the route. If empty, the route has no hostnames
+  # and matches whatever the Gateway's listener accepts (path-based routing).
+  hostname:
+  # -- The Gateway to attach to.
+  # @default -- See sub-keys
+  parentRef:
+    # -- Parent ref Gateway API group
+    group: gateway.networking.k8s.io
+    # -- Parent ref kind
+    kind: Gateway
+    # -- Gateway name. Required when the route is enabled.
+    name:
+    # -- Gateway namespace. Required when the route is enabled.
+    namespace:
+    # -- Listener name, optional.
+    sectionName:
+
+# -- How long a login lasts. Terminals close (and session pods are deleted)
+# when it ends.
+sessionMax: 8h
+
+# -- Close a terminal after this long without keyboard input (`0s`: never).
+# Output alone (`kubectl logs -f`) doesn't count.
+idleTimeout: 30m
+
+# -- The front's log level: `debug`, `info`, `warn` or `error`.
+logLevel: info
+
+# -- User authentication and roles. Exactly one of `oidc` and `basic` must be
+# enabled; the chart fails otherwise.
+#
+# Roles (`role:`):
+# - `appDev`: read-only across the cluster (no Secrets), full control of its
+#   `namespaces`, which it creates at run time with `appns create <name>`.
+#   Admission policies keep it from creating or binding anything else.
+# - `devops`: cluster-admin. `namespaces` is ignored.
+# - `external`: the chart binds nothing; DevOps binds the group
+#   `kube-term:<name>` (per-session) or kube-term's ServiceAccount (single pod)
+#   to whatever the role should do.
+# @default -- See individual sub-keys
+auth:
+  # -- Log in with an OIDC IdP (Keycloak, ...). The ID token's groups decide
+  # who may log in and in which roles.
+  # @default -- See individual sub-keys
+  oidc:
+    # -- Enables OIDC login.
+    enabled: false
+
+    # -- The issuer URL, exactly as the IdP reports it in its discovery
+    # document (e.g. `https://keycloak.myco.org/auth/realms/myrealm`).
+    issuerUrl:
+
+    # -- The IdP client ID. Also the required ID token audience.
+    clientId:
+
+    # -- The client secret. Empty for a public client. Deployers should guard
+    # it: for example, have automation (Terraform) fetch it from a secrets
+    # manager and pass it in. Ignored if `existingSecret` is set.
+    clientSecret:
+
+    # -- A Secret in the release namespace holding the client secret, instead
+    # of `clientSecret`.
+    existingSecret:
+    # -- The key in `existingSecret`.
+    existingSecretKey: client-secret
+
+    # -- Scopes to request. `openid` is always included.
+    scopes: openid profile
+    # -- The ID token claim naming the user. Falls back to `sub`.
+    usernameClaim: preferred_username
+    # -- The ID token claim listing the user's groups.
+    groupsClaim: groups
+
+    # -- Trusting the IdP's server certificate when it's from a private CA.
+    # kube-term never presents a client certificate to the IdP. Specify at most
+    # one of `ca` and `caPath`; with neither, the system's CAs are used.
+    # @default -- See individual sub-keys
+    tls:
+      # -- A PEM bundle, inline. Added to the system's CAs.
+      ca:
+      # -- A PEM file in the front container, e.g. from a ConfigMap mounted
+      # with `front.extraVolumes`/`front.extraVolumeMounts` (a trust-manager
+      # bundle, say). Added to the system's CAs.
+      caPath:
+
+    # -- Per-session mode: the IdP groups allowed to log in, each a role users
+    # pick in the URL (`/terminal/<group>/`, without a leading `/`). `/x`
+    # matches `x` and `x` matches `/x`; case counts. A user in several groups
+    # gets a page to choose from. Each group acts in Kubernetes as the group
+    # `kube-term:<name>` (leading `/` dropped). Names must be usable in a URL
+    # path: letters, digits, `.`, `_`, `-`.
+    groups: []
+    # Example:
+    #  - name: /team-a
+    #    role: appDev
+    #    namespaces:
+    #      - appdev1
+    #      - project-x
+    #  - name: /devops
+    #    role: devops
+    #  - name: /auditors
+    #    role: external
+
+    # -- Single-pod mode: everyone acts as kube-term's ServiceAccount, so there
+    # is one role. Required when `mode: singlePod`; ignored otherwise. Then
+    # only the `name` of each `groups` entry is used: the groups allowed to
+    # log in.
+    # @default -- See sub-keys
+    singlePod:
+      # -- `appDev`, `devops` (every allowed user is cluster-admin) or
+      # `external`.
+      role: appDev
+      # -- The appDev role's namespaces.
+      namespaces: []
+
+  # -- Basic auth, where OIDC isn't available. One login per person, each with
+  # their own role.
+  # @default -- See individual sub-keys
+  basic:
+    # -- Enables basic auth.
+    enabled: false
+    # -- The users. `username`: letters, digits and `-`, lower case (it names
+    # the user's Kubernetes group, `kube-term:user-<username>`). `password`: in
+    # plain text, so that it survives reinstalls; expect DevOps to generate
+    # them in the tooling that runs the install (e.g. Terraform
+    # `random_password` with `for_each`). The chart stores them in a Secret.
+    # In per-session mode, `role` and `namespaces` as for OIDC groups.
+    users: []
+    # Example:
+    #  - username: sally
+    #    password: Gw&6Zw#4Mi(7Aq@-
+    #    role: appDev
+    #    namespaces:
+    #      - appdev1
+    #      - project-x
+    #  - username: bob
+    #    password: 4f!Lq9@zR2#wVx7m
+    #    role: devops
+
+    # -- Single-pod mode: as for OIDC. Then only `username` and `password` of
+    # each user are used.
+    # @default -- See sub-keys
+    singlePod:
+      # -- `appDev`, `devops` or `external`.
+      role: appDev
+      # -- The appDev role's namespaces.
+      namespaces: []
+
+# -- Admission policies (ValidatingAdmissionPolicy, Kubernetes 1.30+) that keep
+# appDev roles to their own namespaces.
+# @default -- See sub-keys
+admissionPolicies:
+  # -- Creates the policies. Without them, appDev roles can't create
+  # namespaces or RoleBindings at all (those rights would reach every
+  # namespace): they get read access only, and DevOps creates their
+  # namespaces and binds `kube-term:<name>` in them.
+  enabled: true
+
+# -- Per-session mode settings.
+# @default -- See individual sub-keys
+perSession:
+  # -- How long a session pod outlives its last terminal (a reload or a new
+  # tab within it reuses the pod).
+  grace: 15s
+  # -- How long a session pod may take to become ready.
+  startTimeout: 90s
+  # -- Session pods in all. Past it, users see "kube-term is full".
+  maxPods: 50
+  # -- Session pods per person, i.e. roles open at once.
+  maxPodsPerUser: 3
+  # -- A ResourceQuota on the release namespace as a backstop for `maxPods`.
+  # @default -- See sub-keys
+  quota:
+    # -- Creates the ResourceQuota.
+    enabled: true
+    # -- Pods allowed in the namespace. Keep it above `maxPods` + 2.
+    pods: 60
+
+# -- Session pods (per-session mode). The front creates them; these are passed
+# to it. They use the same image as the front.
+# @default -- See individual sub-keys
+sessionPod:
+  # -- Resources of the terminal container.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 1Gi
+  # -- Size limit of `$HOME` (emptyDir).
+  homeSizeLimit: 1Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  priorityClassName:
+  # -- Image pull secrets for session pods, as `- name: <secret>` (defaults
+  # to `imagePullSecrets`).
+  imagePullSecrets: []
+
+# -- The terminal container in single-pod mode.
+# @default -- See individual sub-keys
+terminal:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 2Gi
+  # -- Size limit of the shared `$HOME` (emptyDir).
+  homeSizeLimit: 1Gi
+
+# -- Network policies: only the front reaches terminals; only session pods
+# reach the front's API proxy.
+# @default -- See individual sub-keys
+networkPolicy:
+  # -- Creates the policies.
+  enabled: true
+  # -- Also blocks the cloud instance metadata service (169.254.169.254) for
+  # kube-term's pods. Recommended on EKS.
+  blockInstanceMetadata: false
+
+# -- The image, for the front, the single-pod terminal and session pods.
+# @default -- See individual sub-keys
+image:
+  registry: ghcr.io
+  repository: aceeric/kube-term
+  # -- Defaults to the chart's appVersion.
+  tag:
+  pullPolicy: IfNotPresent
+
+# -- Image pull secrets for kube-term's pods, as `- name: <secret>`.
+imagePullSecrets: []
+
+# -- The front Deployment's pod (one replica: sessions live in its memory).
+# @default -- See individual sub-keys
+front:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName:
+  # -- Extra environment variables for the front container.
+  extraEnv: []
+  # -- Extra volumes for the pod.
+  extraVolumes: []
+  # -- Extra volume mounts for the front container.
+  extraVolumeMounts: []
+  # -- Extra init containers.
+  initContainers: []
+  # -- Extra containers (sidecars).
+  extraContainers: []
+
+# -- Options for the browser terminal (ttyd's client options).
+# @default -- See individual sub-keys
+clientOptions:
+  # -- Font size in pixels.
+  fontSize: 13
+  # -- A CSS font list. The fonts must be installed on the user's machine: the
+  # browser draws the text.
+  fontFamily: Consolas,Liberation Mono,Menlo,Courier,monospace
+  # -- Font weight: normal, bold, or 100..900.
+  fontWeight: normal
+  # -- Font weight for bold: normal, bold, or 100..900.
+  fontWeightBold: bold
+  # -- Line height multiplier.
+  lineHeight: 1.0
+  # -- Extra pixels between characters.
+  letterSpacing: 0
+  # -- Cursor style: block, underline or bar.
+  cursorStyle: block
+  # -- Cursor blink.
+  cursorBlink: false
+  # -- Lines kept above the screen.
+  scrollback: 1000
+  # -- If true: no "leave site?" prompt when closing the tab.
+  disableLeaveAlert: false
+  # -- Renderer: webgl (fastest), canvas or dom (most compatible).
+  rendererType: webgl
+  # -- The theme, as JSON (checked at render time). Default: black on white.
+  # Besides background and foreground, it sets the cursor, the selection
+  # (xterm's default is invisible on white), and the 16 ANSI colors used by
+  # ls, the prompt and tools: ttyd's defaults are meant for a dark background
+  # (yellow and white would be unreadable on white). Every text color here has
+  # at least 4.5:1 contrast on white (WCAG AA).
+  # @default -- See values.yaml.
+  theme: |
+    {
+      "background":"#ffffff",
+      "foreground":"#000000",
+      "cursor":"#000000",
+      "cursorAccent":"#ffffff",
+      "selectionBackground":"#b5d5ff",
+      "black":"#000000",
+      "red":"#c91b00",
+      "green":"#007f00",
+      "yellow":"#8a6d00",
+      "blue":"#0225c7",
+      "magenta":"#b200b2",
+      "cyan":"#007a7a",
+      "white":"#6e6e6e",
+      "brightBlack":"#555555",
+      "brightRed":"#d42a18",
+      "brightGreen":"#2a822a",
+      "brightYellow":"#866a00",
+      "brightBlue":"#3b5bdb",
+      "brightMagenta":"#a832a8",
+      "brightCyan":"#00807f",
+      "brightWhite":"#404040"
+    }
+  # -- Any other ttyd client option, as `name: value`. The tab title is set by
+  # kube-term (the role) and can't be set here.
+  extra: {}

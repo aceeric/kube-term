@@ -61,6 +61,7 @@ tasks:
       - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
       - echo K9S_VERSION={{.K9S_VERSION | default "newest"}}
       - echo ALPINE_VERSION={{.ALPINE_VERSION}}
+      - echo OVERLAY=deploy/overlays/{{.AUTH}}-{{.TLS}}{{if eq .MODE "per-session"}}-session{{end}}
 
   image:
     desc: Build the image for this machine's architecture and tag it IMAGE (local only, no push)
@@ -152,3 +153,24 @@ tasks:
     desc: Check the app-dev role's allows and denies by impersonating kube-term (needs an admin kubeconfig)
     cmds:
       - bash test/verify-role.sh {{.AS | default "sa"}}
+
+  chart-lint:
+    desc: Lint the Helm chart (needs helm)
+    cmds:
+      - helm lint charts/kube-term -f test/chart/lint-values.yaml
+
+  chart-test:
+    desc: Render the Helm chart for every case and check it, and the front's reading of it (needs helm, go, python3 with PyYAML and jsonschema; kubernetes-validate and cel-python optional)
+    cmds:
+      - python3 test/chart/test_chart.py
+
+  chart-docs:
+    desc: Regenerate charts/kube-term/README.md from README.md.gotmpl and values.yaml (needs helm-docs)
+    dir: charts/kube-term
+    cmds:
+      - helm-docs --template-files=README.md.gotmpl
+
+  chart-install:
+    desc: Install or upgrade the chart (VALUES=<file>, NAMESPACE=kube-term)
+    cmds:
+      - helm upgrade --install kube-term charts/kube-term -n {{.NAMESPACE}} --create-namespace -f {{.VALUES}}

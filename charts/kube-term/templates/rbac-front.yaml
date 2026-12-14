@@ -1,0 +1,75 @@
+{{- if include "kube-term.perSession" . }}
+{{- $fullname := include "kube-term.fullname" . }}
+{{- $roles := (include "kube-term.roles" . | fromJson).roles }}
+# The front manages session pods and their Secrets in this namespace (it never
+# reads Secrets).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-sessions
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-sessions
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-sessions
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "kube-term.frontSA" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# What the front may impersonate: the session user, each role's group, and
+# the person's name as a user extra. Nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-front-impersonate
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["users"]
+    resourceNames: [{{ include "kube-term.sessionUser" . | quote }}]
+    verbs: ["impersonate"]
+  - apiGroups: [""]
+    resources: ["groups"]
+    resourceNames:
+      {{- range $roles }}
+      - {{ .group | quote }}
+      {{- end }}
+    verbs: ["impersonate"]
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["userextras/kube-term.io/user"]
+    verbs: ["impersonate"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-front-impersonate
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-front-impersonate
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "kube-term.frontSA" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

@@ -26,7 +26,13 @@ type Config struct {
 	CookieSecure bool
 
 	// basic mode
-	BasicCredential string // KUBE_TERM_BASIC_CREDENTIAL, "user:password"
+	BasicCredential string // KUBE_TERM_BASIC_CREDENTIAL, "user:password" (one user)
+	// BasicUsers (KUBE_TERM_BASIC_USERS_FILE): several users, each with a
+	// role. Instead of BasicCredential.
+	BasicUsers []basicUser
+	// Roles (KUBE_TERM_ROLES_FILE, per-session mode): per role, its app
+	// namespaces. Optional.
+	Roles map[string]roleOptions
 
 	// oidc mode
 	Issuer        string   // OIDC_ISSUER_URL, exact issuer (no trailing slash added or removed)
@@ -94,6 +100,32 @@ type SessionConfig struct {
 	// open at once). A terminal past either cap is refused.
 	MaxPods        int
 	MaxPodsPerUser int
+
+	// Pod (KUBE_TERM_SESSION_POD_FILE): scheduling and resources.
+	Pod podOptions
+}
+
+// needsBasicRole: some basic-auth user has no role of their own.
+func (c *Config) needsBasicRole() bool {
+	if len(c.BasicUsers) == 0 {
+		return true
+	}
+	for _, u := range c.BasicUsers {
+		if u.Role == "" {
+			return true
+		}
+	}
+	return false
+}
+
+// basicRoleOf is a basic-auth user's role.
+func (c *Config) basicRoleOf(user string) string {
+	for _, u := range c.BasicUsers {
+		if u.Username == user && u.Role != "" {
+			return u.Role
+		}
+	}
+	return c.Session.BasicRole
 }
 
 // Group is the Kubernetes group a role's sessions impersonate.
@@ -155,8 +187,16 @@ func loadConfig(lookup func(string) (string, bool)) (*Config, error) {
 
 	switch c.AuthMode {
 	case "basic":
-		if !strings.Contains(c.BasicCredential, ":") {
-			return nil, fmt.Errorf("basic mode needs KUBE_TERM_BASIC_CREDENTIAL=user:password")
+		if f := get("KUBE_TERM_BASIC_USERS_FILE", ""); f != "" {
+			if c.BasicCredential != "" {
+				return nil, fmt.Errorf("set KUBE_TERM_BASIC_USERS_FILE or KUBE_TERM_BASIC_CREDENTIAL, not both")
+			}
+			var err error
+			if c.BasicUsers, err = loadBasicUsers(f); err != nil {
+				return nil, fmt.Errorf("KUBE_TERM_BASIC_USERS_FILE: %w", err)
+			}
+		} else if !strings.Contains(c.BasicCredential, ":") {
+			return nil, fmt.Errorf("basic mode needs KUBE_TERM_BASIC_CREDENTIAL=user:password or KUBE_TERM_BASIC_USERS_FILE")
 		}
 	case "oidc":
 		for name, v := range map[string]string{
@@ -228,8 +268,20 @@ func (c *Config) loadSessionConfig(get func(string, string) string) error {
 	if sc.GroupPrefix == "" || strings.HasPrefix(sc.GroupPrefix, "system:") {
 		return fmt.Errorf("KUBE_TERM_GROUP_PREFIX must be set and not start with system:")
 	}
-	if c.AuthMode == "basic" && !validRoleName(sc.BasicRole) {
-		return fmt.Errorf("per-session mode with basic auth needs KUBE_TERM_BASIC_ROLE, a role name (letters, digits, '.', '_', '-')")
+	if c.AuthMode == "basic" && c.needsBasicRole() && !validRoleName(sc.BasicRole) {
+		return fmt.Errorf("per-session mode with basic auth needs KUBE_TERM_BASIC_ROLE (or a role for every user), a role name (letters, digits, '.', '_', '-')")
+	}
+	if f := get("KUBE_TERM_ROLES_FILE", ""); f != "" {
+		var err error
+		if c.Roles, err = loadRoles(f); err != nil {
+			return fmt.Errorf("KUBE_TERM_ROLES_FILE: %w", err)
+		}
+	}
+	if f := get("KUBE_TERM_SESSION_POD_FILE", ""); f != "" {
+		var err error
+		if sc.Pod, err = loadPodOptions(f); err != nil {
+			return fmt.Errorf("KUBE_TERM_SESSION_POD_FILE: %w", err)
+		}
 	}
 	for name, v := range map[string]string{"KUBE_TERM_POD_NAMESPACE": sc.Namespace, "KUBE_TERM_POD_NAME": sc.FrontPodName,
 		"KUBE_TERM_POD_UID": sc.FrontPodUID, "KUBE_TERM_SESSION_IMAGE": sc.Image} {

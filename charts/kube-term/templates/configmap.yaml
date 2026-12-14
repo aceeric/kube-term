@@ -1,0 +1,40 @@
+{{- $perSession := include "kube-term.perSession" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kube-term.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+data:
+  # ttyd client options (fonts, colors), one name=value per line.
+  client-options: |
+    {{- include "kube-term.clientOptions" . | trim | nindent 4 }}
+  {{- if $perSession }}
+  # Per role: its app namespaces (the shell's appns, banner, default
+  # namespace).
+  roles.json: |
+    {{- $roles := dict -}}
+    {{- range (include "kube-term.roles" . | fromJson).roles -}}
+    {{- $_ := set $roles .role (dict "namespaces" .namespaces) -}}
+    {{- end }}
+    {{- toJson $roles | nindent 4 }}
+  # Session pods' scheduling and resources.
+  session-pod.json: |
+    {{- $sp := .Values.sessionPod -}}
+    {{- $res := dict -}}
+    {{- range $kind, $m := ($sp.resources | default dict) -}}
+    {{- $r := dict -}}
+    {{- range $k, $q := $m }}{{ $_ := set $r $k (toString $q) }}{{ end -}}
+    {{- $_ := set $res $kind $r -}}
+    {{- end -}}
+    {{- $pull := list -}}
+    {{- range ($sp.imagePullSecrets | default .Values.imagePullSecrets | default list) }}{{ $pull = append $pull .name }}{{ end -}}
+    {{- $po := dict "resources" $res "nodeSelector" ($sp.nodeSelector | default dict) "tolerations" ($sp.tolerations | default list) "affinity" ($sp.affinity | default dict) "labels" ($sp.podLabels | default dict) "annotations" ($sp.podAnnotations | default dict) "imagePullSecrets" $pull "homeSizeLimit" (toString ($sp.homeSizeLimit | default "")) "priorityClassName" ($sp.priorityClassName | default "") }}
+    {{- toJson $po | nindent 4 }}
+  {{- end }}
+  {{- if and .Values.auth.oidc.enabled .Values.auth.oidc.tls.ca }}
+  # CAs trusted (with the system's) when calling the IdP.
+  oidc-ca.crt: |
+    {{- .Values.auth.oidc.tls.ca | trim | nindent 4 }}
+  {{- end }}

@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kube-term.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kube-term.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- if include "kube-term.perSession" . }}
+---
+# The front's API proxy, for session pods' kubectl. TLS with a certificate the
+# front makes at startup; each session's kubeconfig trusts it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "kube-term.apiService" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "kube-term.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: api
+      port: 6443
+      targetPort: api
+{{- end }}

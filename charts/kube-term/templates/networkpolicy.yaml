@@ -1,0 +1,81 @@
+{{- $perSession := include "kube-term.perSession" . -}}
+{{- if and .Values.networkPolicy.enabled $perSession }}
+# Session pods: only the front reaches their ttyd.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-term.fullname" . }}-session
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kube-term-session
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "kube-term.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: front
+      ports:
+        - protocol: TCP
+          port: 7681
+---
+# The front: its browser port stays open to the Gateway; its API proxy takes
+# session pods only. If the namespace has an Istio sidecar or ambient mesh,
+# or the CNI blocks kubelet probes under ingress policies, allow those ports
+# with an extra policy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-term.fullname" . }}-front
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kube-term.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: front
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kube-term-session
+      ports:
+        - protocol: TCP
+          port: 6443
+{{- end }}
+{{- if .Values.networkPolicy.blockInstanceMetadata }}
+---
+# kube-term's pods (and session pods) can't reach the cloud instance metadata
+# service, which would hand out the node's credentials.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kube-term.fullname" . }}-no-imds
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [{{ include "kube-term.name" . }}, kube-term-session]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+{{- end }}

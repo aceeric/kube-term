@@ -1,0 +1,22 @@
+# Basic auth, per-session, through port-forward (no route):
+#   task chart-install VALUES=test/chart/dtk-basic-session.yaml
+#   kubectl -n kube-term port-forward svc/kube-term 8080
+#   browse to http://localhost:8080/terminal/ as sally or bob
+httpRoute:
+  enabled: false
+image:
+  registry: ghcr.io
+  repository: aceeric/kube-term
+  tag: latest
+  pullPolicy: Always
+auth:
+  basic:
+    enabled: true
+    users:
+      - username: sally
+        password: sally-test-password
+        role: appDev
+        namespaces: [appdev1, project-x]
+      - username: bob
+        password: bob-test-password
+        role: devops

@@ -1,33 +1,14 @@
 # Final mods
 
-1. Automation
+## structure
 
-Please preserve all current tasks in Taskfile.yml. Add the following using https://github.com/aceeric/ociregistry Taskfile.yml as the model:
-
-- bump-chart
-- coverage
-- helm-artifacthub
-- helm-docs
-- helm-package
-- helm-push
-- image-archive
-- release-binaries
-- release-notes
-- test
-- update-modules
-- vet
-- vulncheck
-
-2. Project structure
-
-Please restructure the project into the following tree structure. If there are any risks or problems please ask for clarification first:
+First I propose the following repo structure. If there are any risks or problems please ask for clarification first:
 
 ```text
 (repo root)
 ├── docs
 │   ├──docs
-│   │   ├── to-be-determined-1.md
-│   │   ├── to-be-determined-n.md
+│   │   ├── <to be determined later>
 │   │   └── etc.
 │   └── mkdocs.yml
 ├── front
@@ -46,63 +27,39 @@ Please restructure the project into the following tree structure. If there are a
 │   │   └── etc...
 │   ├── entrypoint.sh
 │   └── Dockerfile
-├── charts
-│   ├── kube-term
-│   │   └── templates
-│   │       ├── from ./deploy
-│   │       └── ...
-│   ├── Chart.yaml
-│   ├── values.yaml
-│   ├── README.md.gotmpl
-│   └── .helmignore
+├── charts (already done)
 ├── Taskfile.md
 ├── LICENSE
 ├── README.md
-├── test
-│   └── verify-role.sh
+├── test (already done)
 ├── release-notes
-│   └── 1.0.0.md
+│   └── 1.0.0.md (empty for now)
 └── CHANGELOG.md
 ```
 
-## Helm chart
 
-MERGE WITH /home/eace/projects/kube-term/TEMP/helm.md
+1. The image should be published to ghcr.io/aceeric/kube-term
+2. Please preserve all current tasks in Taskfile.yml. Add the following using https://github.com/aceeric/ociregistry Taskfile.yml as the model:
 
-```yaml
-kube-
-ingress
-mode
-tls
-ca
-certs
+- bump-chart
+- coverage - runs unit test coverage on front
+- helm-artifacthub - change to run in docker: docker run -it --rm -v $(pwd):/workspace ghcr.io/oras-project/oras:v1.4.0 etc...
+- helm-docs
+- helm-package
+- helm-push - to ghcr.io/aceeric/charts/kube-term
+- release-notes
+- test
+- vet
+- vulncheck
 
-# Roles are interpolated into a ConfigMap which is mounted by the kube-front Deployment. The roles determine the supported incoming group names
-# and maps those group names to the supported kube-front RBACs.
-roles:
-  - rolename: appdev
-    rbac: appdev
-    namespaces:
-      - appdev1
-      - appdev2
-      - appdev3
-  - rolename: devops
-    rbac: clusterAdmin
-```
+
 
 ## Documentation
 
-1. Please generate mkdocs documentation. use the docs directory from https://github.com/aceeric/ociregistry as the model.
+1. Please generate mkdocs documentation in docs. Use the docs directory from https://github.com/aceeric/ociregistry as the model for mkdocs. In each document, generate only bullet points with what you think should be documented. I will use the bullet points as input and write the documentation myself. Here is an initial list of document files - please recommend others.
 
-intro.md  - Purpose of kube-term
-design.md - the design
-rbac.md   - How the rbac works
-auth.md   - Basic auth and OICD IdP integration
-install   - How to install - locally (with task) and via Helm
-
-
-
-
-
-
-
+intro.md  - Purpose of kube-term and key features
+design.md - The design
+rbac.md   - How the RBAC works
+auth.md   - Basic auth and OICD integration
+install   - How to install via Helm

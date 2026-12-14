@@ -1,0 +1,171 @@
+{{- /*
+The rights of the roles: appDev and devops. external roles get nothing here.
+Subjects are the roles' groups (per-session) or the terminal's ServiceAccount
+(single pod).
+*/ -}}
+{{- $fullname := include "kube-term.fullname" . -}}
+{{- $subjects := include "kube-term.subjects" . | fromJson -}}
+{{- $vap := .Values.admissionPolicies.enabled -}}
+{{- if $subjects.appDev }}
+# appDev: read everything except Secrets...
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-view
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+---
+# ...including the cluster-scoped resources `view` leaves out.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-appdev-cluster-read
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, nodes, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, csidrivers, csinodes, volumeattachments]
+    verbs: [get, list, watch]
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list, watch]
+  - apiGroups: [apiregistration.k8s.io]
+    resources: [apiservices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingressclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [gatewayclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [scheduling.k8s.io]
+    resources: [priorityclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [node.k8s.io]
+    resources: [runtimeclasses]
+    verbs: [get, list, watch]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings, roles, rolebindings]
+    verbs: [get, list, watch]
+  - apiGroups: [admissionregistration.k8s.io]
+    resources:
+      - mutatingwebhookconfigurations
+      - validatingwebhookconfigurations
+      - validatingadmissionpolicies
+      - validatingadmissionpolicybindings
+    verbs: [get, list, watch]
+  - apiGroups: [certificates.k8s.io]
+    resources: [certificatesigningrequests]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes, pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-cluster-read
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-appdev-cluster-read
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+{{- if $vap }}
+---
+# Creating its namespaces and binding itself in them (`appns create`). These
+# rights reach every namespace: the admission policies narrow them to the
+# role's own namespaces, so they exist only with the policies.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-appdev-namespaces
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [create]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [rolebindings]
+    verbs: [create]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    resourceNames: [cluster-admin]
+    verbs: [bind]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-namespaces
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-appdev-namespaces
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+{{- end }}
+{{- range $subjects.appDev }}
+{{- $slug := include "kube-term.subjectSlug" . }}
+---
+# Deleting its own namespaces ({{ .identity }}).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-appdev-{{ $slug }}
+  labels:
+    {{- include "kube-term.labels" $ | nindent 4 }}
+  annotations:
+    kube-term.io/subject: {{ .identity | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    resourceNames:
+      {{- toYaml .namespaces | nindent 6 }}
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-{{ $slug }}
+  labels:
+    {{- include "kube-term.labels" $ | nindent 4 }}
+  annotations:
+    kube-term.io/subject: {{ .identity | quote }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-appdev-{{ $slug }}
+subjects:
+  {{- include "kube-term.rbacSubjects" (list .) | indent 2 }}
+{{- end }}
+{{- end }}
+{{- if $subjects.devops }}
+---
+# devops: cluster-admin.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-devops
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.devops | indent 2 }}
+{{- end }}

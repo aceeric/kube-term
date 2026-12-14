@@ -1,0 +1,46 @@
+# The chart on desktop-kubernetes, like the kustomize oidc-1way-session
+# overlay: the istio add-on's gateway with one-way TLS, the mock-oauth2-server
+# add-on as the IdP, per-session mode.
+#
+#   task chart-install VALUES=test/chart/dtk-oidc-session.yaml
+#   task trust-ca       # the gateway CA for the front's IdP calls; the pod
+#                       # waits for this ConfigMap, then starts
+#
+# Remove a kustomize install first (`kubectl delete ns kube-term` and its
+# cluster-scoped objects): the names overlap.
+externalUrl: https://dtk.io
+httpRoute:
+  parentRef:
+    name: dtk-gateway
+    namespace: istio-ingress
+    sectionName: https
+image:
+  registry: ghcr.io
+  repository: aceeric/kube-term
+  tag: latest
+  # Every build reuses :latest.
+  pullPolicy: Always
+auth:
+  oidc:
+    enabled: true
+    issuerUrl: https://dtk.io:8443/mock-oauth2-server/kube-term
+    clientId: kube-term
+    clientSecret: mock-oauth2-server-does-not-check-this
+    # The ConfigMap `task trust-ca` makes, mounted below.
+    tls:
+      caPath: /etc/kube-term/ca/ca.crt
+    groups:
+      - name: kube-term-app-dev
+        role: appDev
+        namespaces: [appdev1, appdev2]
+      - name: devops
+        role: devops
+front:
+  extraVolumes:
+    - name: issuer-ca
+      configMap:
+        name: kube-term-ca
+  extraVolumeMounts:
+    - name: issuer-ca
+      mountPath: /etc/kube-term/ca
+      readOnly: true

@@ -334,3 +334,51 @@ add-on's Gateway.
   the cap plus two.
 
 Not yet run on the cluster.
+
+**The Helm chart:**
+
+- No `helm` binary in the sandbox: the chart was rendered with a stand-in
+  (Go's text/template with sprig, Helm's `include`/`tpl`/`required`/
+  `toYaml`/`fromJson`, `missingkey=zero`), built from sprig's and
+  sigs.k8s.io/yaml's sources. `task chart-test` runs the same checks with
+  real `helm template`; `task chart-lint` runs `helm lint`. Neither has been
+  run with real helm yet.
+- `test/chart/test_chart.py`, seven cases (OIDC and basic, per-session and
+  single pod, devops and external single-pod roles, no admission policies,
+  and one with the extras: release name, namespace, base path, hostname,
+  existing client secret, CA path with an extra volume, sidecar, init
+  container, image without registry, metadata blocking, quota off, client
+  options):
+  - the values against `values.schema.json`; every object against the
+    Kubernetes 1.34 schema; the Deployment and the front's session pod
+    against Pod Security `restricted`;
+  - per case: the impersonation list (exactly the roles' groups and
+    `kube-term:session`), who each binding names, per-role delete rights
+    with names, no binding for external roles, Services and policies
+    selecting the front and not session pods (with the session pod's labels
+    from the front itself), the route, the quota, NOTES;
+  - the admission policies' CEL evaluated (celpy): a role creates and binds
+    in its own namespaces only, needs the Pod Security label, and the
+    policies don't apply to devops or anyone else;
+  - the front container's rendered environment and files fed to the
+    front's own loader (`TestChartConfig`): it accepts them, its roles and
+    groups equal the impersonation list, each role's namespaces, users and
+    their roles, API URL, and the session pod it would build (scheduling,
+    resources, pull secrets, image).
+- 34 refused values, each with the expected message: the chart's own
+  checks (auth methods, issuer, external URL, groups, roles, namespaces,
+  CA, secrets, route, theme, title, quota, single-pod role, users) and the
+  schema's (unknown or removed keys, enums, durations, namespace names,
+  conditional requirements).
+- Mutation checks: dropping `allowPrivilegeEscalation`, building the
+  impersonation list from something else, or a namespace policy that allows
+  everything: each makes cases fail.
+- Front: tests for the users file (single-pod and per-session: each user's
+  own password, role, group and namespaces), the roles file and the session
+  pod options (refused content, kube-term's labels winning), all with the
+  rest of the front's tests and under the race detector.
+- The profile's single-pod banner for appDev, devops (red, cluster-admin)
+  and external, with a stub kubectl.
+- The dtk example values render and pass the schema.
+
+Not yet run on a cluster, nor with real helm.
