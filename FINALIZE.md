@@ -2,15 +2,15 @@
 
 ## structure
 
-First I propose the following repo structure. If there are any risks or problems please ask for clarification first:
+Thanks. I'll call these close-out tasks. For the first close-out task I propose the following repo structure. If there are any risks or problems please ask for clarification first:
 
 ```text
 (repo root)
 ├── docs
 │   ├──docs
-│   │   ├── <to be determined later>
-│   │   └── etc.
+│   │   └── <to be determined later>
 │   └── mkdocs.yml
+├── deploy (remove - replaced by the Helm chart)
 ├── front
 │   ├── bin
 │   │   └── appns
@@ -21,19 +21,20 @@ First I propose the following repo structure. If there are any risks or problems
 │   │   ├── 30-ttyd.sh
 │   │   ├── 40-k9s.sh
 │   │   └── _common.bash
-│   ├── cmd (from ./front)
+│   ├── cmd (go code from ./front)
 │   │   ├── config.go
 │   │   ├── front_test.go
 │   │   └── etc...
 │   ├── entrypoint.sh
 │   └── Dockerfile
-├── charts (already done)
-├── Taskfile.md
-├── LICENSE
-├── README.md
-├── test (already done)
+├── charts (as is)
+├── .gitignore (as is)
+├── Taskfile.md (as is with path changes)
+├── LICENSE (as is)
+├── README.md (as is)
+├── test (as is)
 ├── release-notes
-│   └── 1.0.0.md (empty for now)
+│   └── 1.0.0.md
 └── CHANGELOG.md
 ```
 
