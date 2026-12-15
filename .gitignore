@@ -1,2 +1,4 @@
+image/cmd/cmd
+image/cmd/kube-term-front
 front/front
 __pycache__/
