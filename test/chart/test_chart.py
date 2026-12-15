@@ -46,9 +46,17 @@ def merge(dst, src):
 
 
 def render(values, name='kube-term', namespace='kube-term', notes=False):
+    # JSON (valid YAML) quotes every string: Helm's YAML reads bare y, yes,
+    # on, ... as booleans, which PyYAML would write unquoted.
     with tempfile.NamedTemporaryFile('w', suffix='.yaml', delete=False) as f:
-        yaml.safe_dump(values, f)
+        json.dump(values, f)
     if HELMR:
+        # helm checks values.schema.json before rendering; so does this.
+        errs = schema_errors(values)
+        if errs:
+            os.unlink(f.name)
+            return None, ("Error: values don't meet the specifications of the schema(s) in the following chart(s):\nkube-term:\n"
+                          + '\n'.join(f'- at {e}' for e in errs))
         cmd = [HELMR, '-chart', CHART, '-name', name, '-namespace', namespace, '-f', f.name] + (['-notes'] if notes else [])
     else:
         if notes:
@@ -64,8 +72,10 @@ def render(values, name='kube-term', namespace='kube-term', notes=False):
 
 
 def schema_errors(values):
+    """Schema errors as "'/json/path': message", like helm's."""
     merged = merge(copy.deepcopy(DEFAULTS), copy.deepcopy(values))
-    return [f"{'/'.join(map(str, e.path))}: {e.message}" for e in jsonschema.Draft7Validator(SCHEMA).iter_errors(merged)]
+    return [f"'/{'/'.join(map(str, e.absolute_path))}': {e.message}"
+            for e in jsonschema.Draft7Validator(SCHEMA).iter_errors(merged)]
 
 
 class Case:
@@ -439,7 +449,7 @@ CASES = [
                           'singlePod': {'role': 'appDev', 'namespaces': ['appdev1', 'project-x']}}}}, case_oidc_single),
     ('basic-single-devops', {
         'mode': 'singlePod', 'httpRoute': {'enabled': False},
-        'auth': {'basic': {'enabled': True, 'users': [{'username': 'admin', 'password': 'x'}, {'username': 'ops', 'password': 'y'}],
+        'auth': {'basic': {'enabled': True, 'users': [{'username': 'admin', 'password': 'admin-pw'}, {'username': 'ops', 'password': 'y'}],
                            'singlePod': {'role': 'devops', 'namespaces': ['ignored']}}}}, case_basic_single_devops),
     ('oidc-single-external', {
         'mode': 'singlePod', 'externalUrl': 'https://dtk.io', 'httpRoute': ROUTE,
@@ -469,20 +479,23 @@ def with_(base, patch):
     return merge(copy.deepcopy(base), patch)
 
 
-# (name, values, where: 'render' or 'schema', expected message fragment)
+# (name, values, where: 'render' or 'schema', expected message fragment[,
+# the schema error's JSON path]). helm checks the schema before rendering, so
+# a value the chart also checks may be refused by the schema first: a
+# 'render' case passes with either message.
 ERRORS = [
     ('no auth', {'httpRoute': ROUTE}, 'render', 'enable one of'),
     ('both auth', with_(S_OIDC, {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'b', 'role': 'devops'}]}}}), 'render', 'not both'),
-    ('no issuer', with_(S_OIDC, {'auth': {'oidc': {'issuerUrl': None}}}), 'render', 'issuerUrl is required'),
-    ('no externalUrl', with_(S_OIDC, {'externalUrl': None}), 'render', 'externalUrl is required'),
-    ('externalUrl path', with_(S_OIDC, {'externalUrl': 'https://x.io/terminal'}), 'render', 'without a path'),
-    ('no groups', with_(S_OIDC, {'auth': {'oidc': {'groups': []}}}), 'render', 'at least one group'),
+    ('no issuer', with_(S_OIDC, {'auth': {'oidc': {'issuerUrl': None}}}), 'render', 'issuerUrl is required', '/auth/oidc/issuerUrl'),
+    ('no externalUrl', with_(S_OIDC, {'externalUrl': None}), 'render', 'externalUrl is required', '/externalUrl'),
+    ('externalUrl path', with_(S_OIDC, {'externalUrl': 'https://x.io/terminal'}), 'render', 'without a path', '/externalUrl'),
+    ('no groups', with_(S_OIDC, {'auth': {'oidc': {'groups': []}}}), 'render', 'at least one group', '/auth/oidc/groups'),
     ('group twice', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g', 'role': 'devops'}, {'name': '/g', 'role': 'devops'}]}}}), 'render', 'twice'),
-    ('group name', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'team a', 'role': 'devops'}]}}}), 'render', "can't be a role name"),
+    ('group name', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'team a', 'role': 'devops'}]}}}), 'render', "can't be a role name", '/auth/oidc/groups/0/name'),
     ('oauth2 group', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'oauth2', 'role': 'devops'}]}}}), 'render', "can't be a role name"),
-    ('no role', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g'}]}}}), 'render', 'needs role'),
+    ('no role', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g'}]}}}), 'render', 'needs role', '/auth/oidc/groups/0'),
     ('appDev no ns', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g', 'role': 'appDev'}]}}}), 'render', 'no namespaces'),
-    ('ca not PEM', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'not a certificate'}}}}), 'render', 'must be PEM'),
+    ('ca not PEM', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'not a certificate'}}}}), 'render', 'must be PEM', '/auth/oidc/tls/ca'),
     ('schema ca not PEM', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'not a certificate'}}}}), 'schema', 'does not match'),
     ('dropped caPath', with_(S_OIDC, {'auth': {'oidc': {'tls': {'caPath': '/x'}}}}), 'schema', 'Additional properties'),
     ('secret twice', with_(S_OIDC, {'auth': {'oidc': {'clientSecret': 'a', 'existingSecret': 'b'}}}), 'render', 'not both'),
@@ -492,13 +505,14 @@ ERRORS = [
     ('quota', with_(S_OIDC, {'perSession': {'maxPods': 100}}), 'render', 'at least perSession.maxPods + 2'),
     ('single no role', with_(S_OIDC, {'mode': 'singlePod', 'auth': {'oidc': {'singlePod': {'role': None}}}}), 'render', 'needs auth.oidc.singlePod.role'),
     ('single appDev no ns', with_(S_OIDC, {'mode': 'singlePod'}), 'render', 'needs auth.oidc.singlePod.namespaces'),
-    ('basic no users', {'auth': {'basic': {'enabled': True}}, 'httpRoute': {'enabled': False}}, 'render', 'at least one user'),
+    ('basic no users', {'auth': {'basic': {'enabled': True}}, 'httpRoute': {'enabled': False}}, 'render', 'at least one user', '/auth/basic/users'),
     ('basic username', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'Sally', 'password': 'p', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'username'),
-    ('basic no password', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'sally', 'password': '', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'no password'),
+    ('basic no password', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'sally', 'password': '', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'no password', '/auth/basic/users/0/password'),
     ('basic twice', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'p', 'role': 'devops'}, {'username': 'a', 'password': 'q', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'twice'),
-    ('basic no role', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'p'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'needs role'),
+    ('basic no role', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'p'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'needs role', '/auth/basic/users/0'),
     # schema
     ('unknown key', with_(S_OIDC, {'kubeTermUpstreamPort': 7681}), 'schema', 'Additional properties'),
+    ('password not a string', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': True, 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'schema', 'is not of type'),
     ('dropped none', with_(S_OIDC, {'auth': {'none': {'enabled': True}}}), 'schema', 'Additional properties'),
     ('dropped insecure', with_(S_OIDC, {'auth': {'oidc': {'tls': {'insecure': True}}}}), 'schema', 'Additional properties'),
     ('dropped clusterAdmin', with_(S_OIDC, {'auth': {'oidc': {'clusterAdmin': True}}}), 'schema', 'Additional properties'),
@@ -528,14 +542,14 @@ def main():
         pss_check(c)
         fn(c)
         print(f'ok   {name} ({len(docs)} objects)')
-    for name, values, where, want in ERRORS:
+    for name, values, where, want, *alt in ERRORS:
         if where == 'schema':
             errs = schema_errors(values)
             ok = any(want in e for e in errs)
             got = errs
         else:
             _, err = render(values)
-            ok = err is not None and want in err
+            ok = err is not None and (want in err or (alt and 'specifications of the schema' in err and f"at '{alt[0]}'" in err))
             got = err
         if not ok:
             FAILURES.append(f'error case {name!r}: want {want!r}, got {got}')
