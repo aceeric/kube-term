@@ -2,6 +2,20 @@ site_name: kube-term
 site_url: https://aceeric.github.io/kube-term
 
 nav:
+  - Introduction: intro.md
+  - Install: install.md
+  - Using kube-term: users.md
+  - Authentication: auth.md
+  - Roles and RBAC: rbac.md
+  - Design: design.md
+  - Security: security.md
+  - Configuration Reference: configuration.md
+  - Terminal Appearance and k9s: terminal.md
+  - Operations and Sizing: operations.md
+  - Logging and Troubleshooting: logging.md
+  - Limitations: limitations.md
+  - Development: development.md
+  - Testing: testing.md
   - Upgrading: UPGRADING.md
   - What Was Tested: TESTED.md
 
