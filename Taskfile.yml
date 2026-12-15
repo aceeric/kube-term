@@ -12,19 +12,12 @@ vars:
   REGISTRY: ghcr.io
   ORG: aceeric
   TAG: latest
-  # Must match images: in deploy/base/kustomization.yaml.
+  # The chart's image.registry/repository; dtk pulls it from the ociregistry
+  # preload directory (image-export).
   IMAGE: '{{.REGISTRY}}/{{.ORG}}/kube-term:{{.TAG}}'
   PRELOAD_DIR: /var/lib/ociregistry/preload
-  # Must match deploy/ (namespace and the Secret the Deployment reads).
+  # The chart's release namespace (chart-install, admin-creds).
   NAMESPACE: kube-term
-  # Deployment flavor for kustomize-deploy: deploy/overlays/<AUTH>-<TLS>.
-  # AUTH: basic | oidc. TLS: none | 1way | mtls, matching the istio add-on's
-  # "tls" setting. Override on the command line: task kustomize-deploy TLS=mtls
-  AUTH: oidc
-  TLS: none
-  # MODE: single (one pod, shared terminal container) or per-session (a
-  # session pod per user): deploy/overlays/<AUTH>-<TLS>[-session]
-  MODE: single
   # The istio add-on publishes its gateway CA here; trust-ca copies it.
   CA_SOURCE_NAMESPACE: kube-public
   CA_SOURCE_CONFIGMAP: dtk-ca
@@ -61,7 +54,6 @@ tasks:
       - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
       - echo K9S_VERSION={{.K9S_VERSION | default "newest"}}
       - echo ALPINE_VERSION={{.ALPINE_VERSION}}
-      - echo OVERLAY=deploy/overlays/{{.AUTH}}-{{.TLS}}{{if eq .MODE "per-session"}}-session{{end}}
 
   image:
     desc: Build the image for this machine's architecture and tag it IMAGE (local only, no push)
@@ -104,17 +96,6 @@ tasks:
       - sudo mv {{.EXPORT_FILE}} {{.PRELOAD_DIR}}/
       - ls -l {{.PRELOAD_DIR}}/{{.EXPORT_FILE}}
 
-  kustomize-deploy:
-    desc: Apply deploy/overlays/<AUTH>-<TLS>[-session] (default {{.AUTH}}-{{.TLS}}, MODE={{.MODE}}), then trust-ca when that overlay calls the IdP over https
-    vars:
-      OVERLAY: deploy/overlays/{{.AUTH}}-{{.TLS}}{{if eq .MODE "per-session"}}-session{{end}}
-    preconditions:
-      - sh: test -f {{.OVERLAY}}/kustomization.yaml
-        msg: "no overlay {{.OVERLAY}}: AUTH must be basic or oidc, TLS none, 1way or mtls, MODE single or per-session"
-    cmds:
-      - kubectl kustomize {{.OVERLAY}} | kubectl apply -f -
-      - '{{if and (eq .AUTH "oidc") (ne .TLS "none")}}task trust-ca{{else}}echo "{{.AUTH}}-{{.TLS}}: no CA to copy"{{end}}'
-
   trust-ca:
     desc: Copy the gateway CA into ConfigMap {{.NAMESPACE}}/{{.CA_CONFIGMAP}} for the front's issuer calls
     cmds:
@@ -129,18 +110,15 @@ tasks:
         echo "the front reads the CA at startup; after a CA change: kubectl -n {{.NAMESPACE}} rollout restart deploy/kube-term"
 
   admin-creds:
-    desc: Create the admin credential Secret if it doesn't exist, then print the password
+    desc: Print the basic-auth users and passwords from the chart's Secret ({{.NAMESPACE}}/{{.AUTH_SECRET}}, key users.json)
     cmds:
       - |
-        if kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} >/dev/null 2>&1; then
-          echo "Secret {{.AUTH_SECRET}} already exists; leaving it unchanged."
-        else
-          kubectl -n {{.NAMESPACE}} create secret generic {{.AUTH_SECRET}} \
-            --from-literal=credential="admin:$(openssl rand -hex 16)"
+        if ! users=$(kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} -o jsonpath='{.data.users\.json}' 2>/dev/null) || [[ -z "$users" ]]; then
+          echo "No basic-auth users: Secret {{.NAMESPACE}}/{{.AUTH_SECRET}} (key users.json) not found. Is the chart installed with auth.basic?" >&2
+          exit 1
         fi
-      - |
-        PASS=$(kubectl -n {{.NAMESPACE}} get secret {{.AUTH_SECRET}} -o jsonpath='{.data.credential}' | base64 -d | cut -d: -f2-)
-        echo "admin pass = $PASS"
+        printf '%s' "$users" | base64 -d
+        echo
 
   test-front:
     desc: Run kube-term-front's tests (needs Go locally; the image build runs them too)
@@ -148,11 +126,6 @@ tasks:
     cmds:
       - go vet ./...
       - go test ./...
-
-  verify-role:
-    desc: Check the app-dev role's allows and denies by impersonating kube-term (needs an admin kubeconfig)
-    cmds:
-      - bash test/verify-role.sh {{.AS | default "sa"}}
 
   chart-lint:
     desc: Lint the Helm chart (needs helm)

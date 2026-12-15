@@ -1,7 +1,0 @@
-# Test roles for per-session mode on dtk: the rights of roles other than
-# kube-term-app-dev (whose binding is in base/10-rbac.yaml). On a site, DevOps
-# binds each role's group (kube-term:<group>) to what that group may do.
-apiVersion: kustomize.config.k8s.io/v1alpha1
-kind: Component
-resources:
-  - devops.yaml
