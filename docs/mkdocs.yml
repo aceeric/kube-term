@@ -1,0 +1,32 @@
+site_name: kube-term
+site_url: https://aceeric.github.io/kube-term
+
+nav:
+  - Upgrading: UPGRADING.md
+  - What Was Tested: TESTED.md
+
+theme:
+  name: material
+  features:
+    - navigation.footer
+    - content.code.copy
+
+repo_url: https://github.com/aceeric/kube-term
+
+plugins:
+  - search
+
+markdown_extensions:
+  - attr_list:
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - toc:
+      permalink: true
+  - admonition:
+  - pymdownx.details:
+
+extra_css:
+  - extra.css
