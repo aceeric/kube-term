@@ -2,6 +2,26 @@
 
 Each kube-term version, newest first: what changed and what to do. Rebuild the image (`task image image-export`) and redeploy (`task kustomize-deploy AUTH=<auth> TLS=<tls> [MODE=per-session]`) unless a section says otherwise.
 
+## Upgrading to the close-out layout
+
+- **Chart: `auth.oidc.tls.caPath` is gone.** Put the CA in
+  `auth.oidc.tls.ca`: inline, or from a file with
+  `--set-file auth.oidc.tls.ca=<path>` (`task chart-install CA_FILE=<path>`).
+  The chart refuses `caPath` (schema) and a `ca` that isn't PEM
+  certificates. Any `front.extraVolumes` added only to mount the CA can go.
+- **The kustomize deploy is removed** (`deploy/`, `task kustomize-deploy`,
+  `task trust-ca`, `task verify-role`). Install with the chart. To move a
+  kustomize install to the chart, delete the kube-term namespace and the
+  kustomize install's cluster-scoped objects first (Helm won't adopt them).
+- **The image's sources moved to `image/`** (the build context):
+  `image/Dockerfile`, `image/tools.d`, `image/rootfs`, `image/bin`,
+  `image/entrypoint.sh`, and the front's Go module in `image/cmd`.
+  `task image` builds from there; the image is unchanged.
+- `task admin-creds` now prints the chart's basic-auth users (Secret
+  `kube-term-auth`, key `users.json`).
+- Docs are an mkdocs (Material) site: `docs/mkdocs.yml`, pages in
+  `docs/docs/`.
+
 ## Upgrading to the Helm chart version
 
 - The Helm chart (`charts/kube-term`) is new; the kustomize deploy still

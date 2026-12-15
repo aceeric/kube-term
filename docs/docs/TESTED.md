@@ -382,3 +382,15 @@ Not yet run on the cluster.
 - The dtk example values render and pass the schema.
 
 Not yet run on a cluster, nor with real helm.
+
+**Close-out layout:**
+
+- The front's tests from `image/cmd` (module
+  `github.com/aceeric/kube-term/image/cmd`), with the race detector; the
+  chart tests with the driver pointing at `image/cmd`: seven cases and 36
+  refusals, including a CA that isn't PEM (chart and schema) and the
+  removed `caPath` (schema).
+- The dtk OIDC example renders without `caPath`; `mkdocs build --strict`
+  succeeds.
+- Not run: `docker build` of `image/` (no Docker daemon in the sandbox); the
+  paths the Dockerfile copies were checked against the tree.
