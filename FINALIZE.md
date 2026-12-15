@@ -10,3 +10,7 @@
 - Artifact Hub: register the repository, put its ID in charts/artifacthub-repo.yml (currently a placeholder),
   and run task chart-artifacthub. The badge URL assumes the repository is named kube-term there.
 - First release: until CHANGELOG.md has a ## 1.0.0 section, the preflight check will stop a 1.0.0 tag.
+
+# TODO
+
+1. jq and yq to tools.d
