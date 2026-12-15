@@ -1,0 +1,71 @@
+name: Server
+
+# Builds and publishes the kube-term image (the front, ttyd and the tools) for
+# linux/amd64 and linux/arm64 to ghcr.io/aceeric/kube-term, tagged with the
+# git ref (the version tag, from release.yml), and saves it as an OCI archive.
+# Called by release.yml on a version tag. Can also be run by hand.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: image/cmd/go.mod
+
+      - name: Install Task
+        uses: go-task/setup-task@v2
+
+      - name: Test
+        shell: bash
+        run: |
+          task test
+
+  publish_server:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU for Buildx Multi-Platform
+        uses: docker/setup-qemu-action@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Task
+        uses: go-task/setup-task@v2
+
+      - name: Build and push the image
+        shell: bash
+        run: |
+          task image-push TAG=${{ github.ref_name }} VERSION=${{ github.ref_name }}
+
+      - name: Save the image as an OCI archive
+        shell: bash
+        run: |
+          task image-archive TAG=${{ github.ref_name }} VERSION=${{ github.ref_name }}
+
+      - name: Upload the image archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-archive
+          path: dist/*.oci.tar
+          if-no-files-found: error
+          retention-days: 3

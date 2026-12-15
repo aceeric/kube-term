@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+#
+# Prints GitHub release notes (markdown) for a commit ref to stdout:
+#
+#   1. The matching '## <version>' section of CHANGELOG.md, if present
+#   2. A link to release-notes/<version>.md, if present
+#   3. How to get the image and chart
+#   4. The commits since the previous final (non-prerelease) release tag
+#
+# Usage: scripts/release-notes <ref>
+#
+# ...where 'ref' is a digest, branch, or tag.
+#
+
+set -euo pipefail
+
+if [[ "$#" -ne 1 ]]; then
+  echo "usage: release-notes <commit ref>"
+  exit 1
+fi
+
+tag="$1"
+
+if ! git rev-parse --verify "$tag" &>/dev/null; then
+  echo "no such tag: $tag"
+  exit 1
+fi
+
+ver="$tag"
+# 1.1.0-rc1 -> 1.1.0
+base="${ver%%-*}"
+repo="${GITHUB_REPOSITORY:-aceeric/kube-term}"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+# Previous final release: the highest X.Y.Z tag lower than this one.
+prev=""
+while read -r t; do
+  [[ "$t" == "$base" ]] && continue
+  if [[ "$(printf '%s\n%s\n' "$t" "$base" | sort -V | head -1)" == "$t" ]]; then
+    prev="$t"
+  fi
+done < <(git tag -l | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V)
+
+section="$(awk -v v="$ver" '
+  $0 == "## " v { found = 1; next }
+  found && /^## / { exit }
+  found { print }
+' CHANGELOG.md)"
+
+if [[ -n "${section//[[:space:]]/}" ]]; then
+  echo "## Changes"
+  echo "$section"
+  echo
+fi
+
+if [[ -f "release-notes/$ver.md" ]]; then
+  echo "See the [release notes](https://github.com/$repo/blob/$tag/release-notes/$ver.md) for details."
+  echo
+fi
+
+chart_ver="$(awk '/^version:/ {print $2}' charts/kube-term/Chart.yaml)"
+cat <<NOTES
+## Install
+
+Container image (linux/amd64, linux/arm64):
+
+\`\`\`
+docker pull ghcr.io/aceeric/kube-term:$tag
+\`\`\`
+
+Helm chart:
+
+\`\`\`
+helm install kube-term oci://ghcr.io/aceeric/charts/kube-term --version $chart_ver \\
+  -n kube-term --create-namespace -f values.yaml
+\`\`\`
+
+Air-gapped install: the \`kube-term-image_$tag.oci.tar\` asset holds both platforms. Copy it
+into your own registry with \`skopeo copy --all oci-archive:kube-term-image_$tag.oci.tar docker://<registry>/kube-term:$tag\`
+and set the chart's \`image.registry\` and \`image.repository\` to match.
+The \`kube-term-$chart_ver.tgz\` asset can be installed directly with \`helm install kube-term ./kube-term-$chart_ver.tgz\`.
+Verify downloads against \`SHA256SUMS\`.
+
+NOTES
+
+echo "## Commits"
+if [[ -n "$prev" ]]; then
+  git log --no-merges --pretty='- %h %s' "$prev..$tag"
+  echo
+  echo "**Full diff**: https://github.com/$repo/compare/$prev...$tag"
+else
+  git log --no-merges --pretty='- %h %s' "$tag"
+fi

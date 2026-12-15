@@ -1,0 +1,8 @@
+# Artifact Hub repository metadata for oci://ghcr.io/aceeric/charts/kube-term,
+# pushed as its `artifacthub.io` tag by `task chart-artifacthub`.
+# repositoryID: from Artifact Hub, after adding the repository there
+# (Control Panel > Repositories > Add); it makes the publisher verified.
+repositoryID: 00000000-0000-0000-0000-000000000000
+owners:
+- name: Eric Ace
+  email: appzygy@proton.me

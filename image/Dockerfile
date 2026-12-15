@@ -34,12 +34,18 @@ RUN set -e; for f in /tools.d/[0-9]*.sh; do bash "$f"; done
 # Stage 2: build kube-term-front (standard library only: no module downloads).
 # The tests run here too, so a failing test fails the image build.
 # ---------------------------------------------------------------------------
-FROM docker.io/library/golang:${GO_VERSION}-alpine AS front
+# Runs on the build machine's platform and cross-compiles for the target one,
+# so a multi-arch build (task image-push) tests and compiles natively instead
+# of under emulation.
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:${GO_VERSION}-alpine AS front
 
+ARG TARGETOS
+ARG TARGETARCH
 ENV CGO_ENABLED=0
 WORKDIR /src
 COPY cmd/ ./
 RUN go vet ./... && go test ./... \
+ && if [ -n "$TARGETARCH" ]; then export GOOS="$TARGETOS" GOARCH="$TARGETARCH"; fi \
  && go build -trimpath -ldflags="-s -w" -o /out/kube-term-front .
 
 # ---------------------------------------------------------------------------

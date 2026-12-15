@@ -1,0 +1,120 @@
+name: Release
+
+# Pushing a version tag (e.g. 1.1.0, or 1.1.0-rc1 for a pre-release) publishes the image
+# and the chart to ghcr.io, then creates a GitHub release with the image archive, the
+# chart package and checksums attached. Jobs:
+#
+# preflight       For a final (non-pre-release) tag, fails if `Chart.yaml` `version` doesn't
+#                 match the tag or `CHANGELOG.md` has no `## n.nn.n` section. Nothing proceeds
+#                 if this fails.
+#
+# server          Runs server.yml - runs the front's tests, pushes the multi-arch image to
+#                 ghcr.io/aceeric/kube-term:<tag>, and saves it as an OCI archive
+#
+# chart           Runs chart.yml - packages the chart and pushes it to
+#                 oci://ghcr.io/aceeric/charts (kube-term:<chart version>)
+#
+# github_release  Creates the GitHub release with the image archive, chart package and
+#                 `SHA256SUMS` attached. The notes are the CHANGELOG section plus the
+#                 commits since the previous release (`scripts/release-notes`). Tags
+#                 containing dash are marked as pre-releases.
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # Catch a forgotten checklist step before anything is pushed to ghcr.io.
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Check chart version and changelog
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          ver="$tag"
+          chart_ver="$(awk '/^version:/ {print $2}' charts/kube-term/Chart.yaml)"
+          app_ver="$(awk '/^appVersion:/ {print $2}' charts/kube-term/Chart.yaml)"
+          if [[ "$ver" == *-* ]]; then
+            echo "Pre-release $tag: skipping strict checks (chart version is $chart_ver)"
+            exit 0
+          fi
+          rc=0
+          if [[ "$chart_ver" != "$ver" || "$app_ver" != "$ver" ]]; then
+            echo "::error::Chart.yaml version is $chart_ver and appVersion $app_ver, but the tag is $tag. Run 'task bump-chart CHART_VERSION_NEW=$ver'."
+            rc=1
+          fi
+          if ! grep -qx "## $ver" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $ver' section."
+            rc=1
+          fi
+          exit $rc
+
+  server:
+    needs: preflight
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/server.yml
+    secrets: inherit
+
+  chart:
+    needs: preflight
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/chart.yml
+    secrets: inherit
+
+  github_release:
+    needs: [server, chart]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history and tags, for the commit list
+
+      - name: Download build outputs
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        shell: bash
+        run: |
+          cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          scripts/release-notes "${GITHUB_REF_NAME}" > release-notes.md
+          cat release-notes.md
+
+      - name: Create the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          flags=()
+          [[ "$tag" == *-* ]] && flags+=(--prerelease)
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # Re-run of a failed workflow: refresh the assets and notes.
+            gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --notes-file release-notes.md
+          else
+            gh release create "$tag" dist/* --verify-tag --title "$tag" \
+              --notes-file release-notes.md "${flags[@]}"
+          fi

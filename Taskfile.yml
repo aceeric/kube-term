@@ -3,6 +3,11 @@ version: '3'
 # Any var can be overridden on the command line, e.g.:
 #   task image KUBECTL_VERSION=1.35
 #   task image TAG=v0.1.0
+#
+# The GitHub workflows (.github/workflows) use: test, vulncheck, chart-lint,
+# chart-test, image-push, image-archive, chart-docs, chart-package,
+# chart-push. Releasing: see release.yml (tag n.n.n after
+# `task bump-chart CHART_VERSION_NEW=n.n.n` and a `## n.n.n` CHANGELOG section).
 
 vars:
   VERSION:
@@ -16,6 +21,18 @@ vars:
   # preload directory (image-export).
   IMAGE: '{{.REGISTRY}}/{{.ORG}}/kube-term:{{.TAG}}'
   PRELOAD_DIR: /var/lib/ociregistry/preload
+  # Multi-arch builds (image-push, image-archive).
+  PLATFORMS: linux/amd64,linux/arm64
+  DIST: dist
+  # The front's Go module.
+  GO_DIR: image/cmd
+  CHART_DIR: charts/kube-term
+  CHART_VERSION:
+    sh: awk '/^version:/ {print $2}' charts/kube-term/Chart.yaml
+  # oras for chart-artifacthub, run in a container (pin by digest if you like).
+  ORAS_IMAGE: ghcr.io/oras-project/oras:v1.4.0
+  # The chart is published as oci://ghcr.io/aceeric/charts/kube-term:<CHART_VERSION>.
+  CHART_REPO: oci://{{.REGISTRY}}/{{.ORG}}/charts
   # The chart's release namespace (chart-install, admin-creds).
   NAMESPACE: kube-term
   AUTH_SECRET: kube-term-auth
@@ -45,6 +62,8 @@ tasks:
     cmds:
       - echo VERSION={{.VERSION}}
       - echo IMAGE={{.IMAGE}}
+      - echo CHART_VERSION={{.CHART_VERSION}}
+      - echo CHART_REPO={{.CHART_REPO}}
       - echo KUBECTL_VERSION={{.KUBECTL_VERSION | default "newest"}}
       - echo HELM_VERSION={{.HELM_VERSION | default "newest"}}
       - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
@@ -65,6 +84,38 @@ tasks:
           {{.BUILD_ARGS}} \
           image
       - docker image ls {{.REGISTRY}}/{{.ORG}}/kube-term
+
+  image-push:
+    desc: Build the multi-arch image (PLATFORMS) and push it as IMAGE (CI; needs a registry login)
+    cmds:
+      - docker buildx inspect kube-term > /dev/null 2>&1 && docker buildx rm kube-term || true
+      - docker buildx create --name kube-term --driver docker-container
+      - |
+        docker buildx build --platform {{.PLATFORMS}} \
+          --builder=kube-term \
+          --push --provenance=false --sbom=false \
+          --tag {{.IMAGE}} \
+          --label org.opencontainers.image.version={{.VERSION}} \
+          --label org.opencontainers.image.created={{.DATETIME}} \
+          --label org.opencontainers.image.source=https://github.com/aceeric/kube-term \
+          {{.BUILD_ARGS}} \
+          image
+
+  image-archive:
+    desc: Build the multi-arch image as an OCI archive in DIST (no push). Run after 'image-push'
+    cmds:
+      - mkdir -p {{.DIST}}
+      - |
+        docker buildx build --platform {{.PLATFORMS}} \
+          --builder=kube-term \
+          --provenance=false --sbom=false \
+          --output type=oci,dest={{.DIST}}/kube-term-image_{{.TAG}}.oci.tar \
+          --tag {{.IMAGE}} \
+          --label org.opencontainers.image.version={{.VERSION}} \
+          --label org.opencontainers.image.created={{.DATETIME}} \
+          --label org.opencontainers.image.source=https://github.com/aceeric/kube-term \
+          {{.BUILD_ARGS}} \
+          image
 
   unzip-increment:
     desc: "Extract an increment archive into the current directory, dropping its top-level folder. E.g.: task unzip-increment -- kube-term-increment-1.tar.gz"
@@ -103,12 +154,49 @@ tasks:
         printf '%s' "$users" | base64 -d
         echo
 
+  go-install:
+    desc: Run go install for components needed locally by the tasks
+    cmds:
+      - go install github.com/norwoodj/helm-docs/cmd/helm-docs@latest
+      - go install github.com/vladopajic/go-test-coverage/v2@latest
+      - go install golang.org/x/vuln/cmd/govulncheck@latest
+
   test-front:
     desc: Run kube-term-front's tests (needs Go locally; the image build runs them too)
-    dir: image/cmd
+    dir: '{{.GO_DIR}}'
     cmds:
       - go vet ./...
       - go test ./...
+
+  test:
+    desc: Run the front's unit tests with coverage (cover.out in GO_DIR)
+    dir: '{{.GO_DIR}}'
+    cmds:
+      - go vet ./...
+      - go test ./... -covermode=atomic -v -cover -coverprofile=cover.out
+
+  coverage:
+    desc: Show coverage of the most recent test run in a browser (does not run tests)
+    dir: '{{.GO_DIR}}'
+    cmds:
+      - go tool cover -html=cover.out
+
+  coverage-rpt:
+    desc: Create a coverage report of the most recent test run (requires github.com/vladopajic/go-test-coverage/v2)
+    preconditions:
+      - sh: command -v go-test-coverage
+        msg: "go-test-coverage not found. Run 'task go-install'."
+    cmds:
+      - go-test-coverage --config=.testcoverage.yml --source-dir=image/cmd
+
+  vulncheck:
+    desc: Run govulncheck on the front (requires golang.org/x/vuln/cmd/govulncheck)
+    dir: '{{.GO_DIR}}'
+    preconditions:
+      - sh: command -v govulncheck
+        msg: "govulncheck not found. Run 'task go-install'."
+    cmds:
+      - govulncheck -show verbose ./...
 
   chart-lint:
     desc: Lint the Helm chart (needs helm)
@@ -122,9 +210,68 @@ tasks:
 
   chart-docs:
     desc: Regenerate charts/kube-term/README.md from README.md.gotmpl and values.yaml (needs helm-docs)
-    dir: charts/kube-term
+    dir: '{{.CHART_DIR}}'
+    preconditions:
+      - sh: command -v helm-docs
+        msg: "helm-docs not found. Run 'task go-install'."
     cmds:
       - helm-docs --template-files=README.md.gotmpl
+
+  chart-package:
+    desc: Build the Helm chart tarball (kube-term-<CHART_VERSION>.tgz)
+    cmds:
+      - helm package {{.CHART_DIR}}
+
+  chart-push:
+    desc: Publish the Helm chart tarball to CHART_REPO (needs a registry login)
+    cmds:
+      - helm push kube-term-{{.CHART_VERSION}}.tgz {{.CHART_REPO}}
+
+  chart-artifacthub:
+    desc: Push the Artifact Hub repository metadata (charts/artifacthub-repo.yml) to CHART_REPO, with oras in a container (needs docker, GHCR_USER and GHCR_TOKEN)
+    summary: |
+      Runs oras from ORAS_IMAGE (pin it by digest for a stronger guarantee,
+      e.g. ORAS_IMAGE=ghcr.io/oras-project/oras@sha256:...), not a local
+      install. The container gets only charts/artifacthub-repo.yml (read-only)
+      and the token on stdin: no Docker config, no home directory. It runs as
+      your user, with a read-only root filesystem, no capabilities and no
+      privilege escalation.
+
+      GHCR_USER: your GitHub user. GHCR_TOKEN: a token with write:packages,
+      e.g. GHCR_TOKEN=$(gh auth token) after `gh auth refresh -s write:packages`.
+    preconditions:
+      - sh: command -v docker
+        msg: "docker not found."
+      - sh: '[ -n "${GHCR_USER:-}" ] && [ -n "${GHCR_TOKEN:-}" ]'
+        msg: "Set GHCR_USER and GHCR_TOKEN (a token with write:packages) in the environment."
+    cmds:
+      - |
+        printf '%s' "$GHCR_TOKEN" | docker run --rm -i \
+          --user "$(id -u):$(id -g)" \
+          --read-only --tmpfs /tmp \
+          --cap-drop ALL --security-opt no-new-privileges \
+          -e HOME=/tmp \
+          -v "{{.ROOT_DIR}}/charts/artifacthub-repo.yml:/work/charts/artifacthub-repo.yml:ro" \
+          -w /work \
+          {{.ORAS_IMAGE}} \
+          push {{.REGISTRY}}/{{.ORG}}/charts/kube-term:artifacthub.io \
+            --username "$GHCR_USER" --password-stdin \
+            --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
+            charts/artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+
+  release-notes:
+    desc: Print GitHub release notes for TAG (CHANGELOG section + commits since the last release)
+    silent: true
+    cmds:
+      - ./scripts/release-notes {{.TAG}}
+
+  bump-chart:
+    desc: "Set version and appVersion in Chart.yaml (the image tag the chart defaults to). E.g.: task bump-chart CHART_VERSION_NEW=1.1.0"
+    requires:
+      vars: [CHART_VERSION_NEW]
+    cmds:
+      - 'sed -i "s/^version:.*/version: {{.CHART_VERSION_NEW}}/" {{.CHART_DIR}}/Chart.yaml'
+      - 'sed -i "s/^appVersion:.*/appVersion: {{.CHART_VERSION_NEW}}/" {{.CHART_DIR}}/Chart.yaml'
 
   chart-install:
     desc: Install or upgrade the chart (VALUES=<file>, NAMESPACE=kube-term; CA_FILE=<pem> sets auth.oidc.tls.ca from a file)

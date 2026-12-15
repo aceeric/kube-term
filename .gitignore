@@ -2,3 +2,6 @@ image/cmd/cmd
 image/cmd/kube-term-front
 __pycache__/
 docs/site/
+dist/
+cover.out
+kube-term-*.tgz

@@ -1,0 +1,17 @@
+# go-test-coverage (unit-test.yml's coverage badge, `task coverage-rpt`): the
+# front's coverage profile from `task test`.
+profile: image/cmd/cover.out
+
+threshold:
+  package: 75
+  total: 75
+
+override: []
+
+exclude:
+  paths: []
+
+breakdown-file-name: ''
+
+diff:
+  base-breakdown-file-name: ''

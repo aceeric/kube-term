@@ -17,6 +17,14 @@ written.
 - Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up `:latest`
 - Docs: mkdocs build and preview
 - Releasing: versions, changelog, release notes
+  - `task bump-chart CHART_VERSION_NEW=n.n.n` (version and appVersion), a `## n.n.n` CHANGELOG section, optional `release-notes/n.n.n.md`, tag `n.n.n` (`n.n.n-xxx` for a pre-release), push
+  - `task release-notes TAG=<ref>` to preview the GitHub release notes
+- GitHub workflows (`.github/workflows`)
+  - unit-test.yml (every push): the front's tests with the coverage badge, `chart-lint`, `chart-test`
+  - vulncheck.yml (every push): govulncheck on the front
+  - docs.yml (push to main): mkdocs to GitHub Pages (`gh-pages` branch)
+  - release.yml (version tag): preflight checks, then server.yml (multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, OCI archive) and chart.yml (`oci://ghcr.io/aceeric/charts/kube-term:<chart version>`), then the GitHub release with the archive, chart package and `SHA256SUMS`
+  - Repository setup: secret `MY_TOKEN` (pushes the coverage badge to the `badges` branch); ghcr.io uses the workflow's own token; Pages from the `gh-pages` branch; make the ghcr.io packages public after the first push; Artifact Hub registration and `task chart-artifacthub` (oras in a container: `GHCR_USER`, `GHCR_TOKEN`)
 
 ## Material from the old README
 
