@@ -147,13 +147,9 @@
                   "type": [
                     "string",
                     "null"
-                  ]
-                },
-                "caPath": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  ],
+                  "pattern": "^$|-----BEGIN CERTIFICATE-----",
+                  "description": "A PEM bundle (inline, or with --set-file)"
                 }
               }
             },

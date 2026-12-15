@@ -123,9 +123,6 @@ spec:
             {{- if $o.tls.ca }}
             - name: OIDC_CA_FILE
               value: /etc/kube-term/config/oidc-ca.crt
-            {{- else if $o.tls.caPath }}
-            - name: OIDC_CA_FILE
-              value: {{ $o.tls.caPath | quote }}
             {{- end }}
             {{- else }}
             - name: KUBE_TERM_BASIC_USERS_FILE

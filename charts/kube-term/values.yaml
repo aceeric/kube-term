@@ -94,16 +94,15 @@ auth:
     groupsClaim: groups
 
     # -- Trusting the IdP's server certificate when it's from a private CA.
-    # kube-term never presents a client certificate to the IdP. Specify at most
-    # one of `ca` and `caPath`; with neither, the system's CAs are used.
+    # kube-term never presents a client certificate to the IdP. Without `ca`,
+    # the system's CAs are used.
     # @default -- See individual sub-keys
     tls:
-      # -- A PEM bundle, inline. Added to the system's CAs.
+      # -- The CA (a PEM bundle), added to the system's CAs. The chart puts it
+      # in its ConfigMap, where the front reads it. Inline here, or from a
+      # file at install time:
+      # `helm install ... --set-file auth.oidc.tls.ca=/path/to/ca.crt`.
       ca:
-      # -- A PEM file in the front container, e.g. from a ConfigMap mounted
-      # with `front.extraVolumes`/`front.extraVolumeMounts` (a trust-manager
-      # bundle, say). Added to the system's CAs.
-      caPath:
 
     # -- Per-session mode: the IdP groups allowed to log in, each a role users
     # pick in the URL (`/terminal/<group>/`, without a leading `/`). `/x`

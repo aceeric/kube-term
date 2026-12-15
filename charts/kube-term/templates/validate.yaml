@@ -41,8 +41,8 @@ the install with a message instead.
 {{- $_ := required "auth.oidc.issuerUrl is required" $o.issuerUrl -}}
 {{- $_ := required "auth.oidc.clientId is required" $o.clientId -}}
 {{- $_ := required "externalUrl is required with OIDC (it makes the redirect URL)" $v.externalUrl -}}
-{{- if and $o.tls.ca $o.tls.caPath -}}
-{{- fail "auth.oidc.tls: set ca or caPath, not both" -}}
+{{- if and $o.tls.ca (not (contains "-----BEGIN CERTIFICATE-----" ($o.tls.ca | toString))) -}}
+{{- fail "auth.oidc.tls.ca must be PEM certificates (-----BEGIN CERTIFICATE-----); with --set-file, check the file's path and format" -}}
 {{- end -}}
 {{- if and $o.clientSecret $o.existingSecret -}}
 {{- fail "auth.oidc: set clientSecret or existingSecret, not both" -}}

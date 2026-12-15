@@ -390,7 +390,8 @@ def case_no_policies(c):
 def case_extras(c):
     fe = c.env()
     c.check(c.deployment()['metadata']['name'] == 'foo-kube-term', 'fullname')
-    c.check(fe['OIDC_CA_FILE']['value'] == '/etc/trust/ca.pem', 'caPath')
+    c.check(fe['OIDC_CA_FILE']['value'] == '/etc/kube-term/config/oidc-ca.crt', 'CA file')
+    c.check(c.get('ConfigMap')['data']['oidc-ca.crt'].startswith('-----BEGIN CERTIFICATE-----'), 'CA in the ConfigMap')
     c.check(fe['OIDC_CLIENT_SECRET']['valueFrom']['secretKeyRef'] == {'name': 'idp-client', 'key': 'secret'}, 'existing secret')
     c.check(c.get('Secret') is None, 'a Secret with existingSecret')
     c.check(fe['KUBE_TERM_API_URL']['value'] == 'https://foo-kube-term-api.tools.svc:6443', 'api url')
@@ -451,7 +452,7 @@ CASES = [
         'httpRoute': {'hostname': 'tools.example', 'parentRef': {'name': 'gw', 'namespace': 'gw', 'sectionName': None}},
         'image': {'registry': '', 'repository': 'myrepo/kube-term', 'tag': 'v9'},
         'networkPolicy': {'blockInstanceMetadata': True}, 'perSession': {'quota': {'enabled': False}},
-        'auth': {'oidc': {**OIDC, 'existingSecret': 'idp-client', 'existingSecretKey': 'secret', 'tls': {'caPath': '/etc/trust/ca.pem'},
+        'auth': {'oidc': {**OIDC, 'existingSecret': 'idp-client', 'existingSecretKey': 'secret', 'tls': {'ca': '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n'},
                           'groups': [{'name': 'Team_A.very-long-group-name-for-testing', 'role': 'appDev', 'namespaces': ['a']},
                                      {'name': 'team_a.very-long-group-name-for-testing', 'role': 'appDev', 'namespaces': ['b']}]}},
         'front': {'extraEnv': [{'name': 'EXTRA', 'value': '1'}], 'extraVolumes': [{'name': 'trust', 'configMap': {'name': 'trust-bundle'}}],
@@ -481,7 +482,9 @@ ERRORS = [
     ('oauth2 group', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'oauth2', 'role': 'devops'}]}}}), 'render', "can't be a role name"),
     ('no role', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g'}]}}}), 'render', 'needs role'),
     ('appDev no ns', with_(S_OIDC, {'auth': {'oidc': {'groups': [{'name': 'g', 'role': 'appDev'}]}}}), 'render', 'no namespaces'),
-    ('ca and caPath', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'x', 'caPath': '/y'}}}}), 'render', 'not both'),
+    ('ca not PEM', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'not a certificate'}}}}), 'render', 'must be PEM'),
+    ('schema ca not PEM', with_(S_OIDC, {'auth': {'oidc': {'tls': {'ca': 'not a certificate'}}}}), 'schema', 'does not match'),
+    ('dropped caPath', with_(S_OIDC, {'auth': {'oidc': {'tls': {'caPath': '/x'}}}}), 'schema', 'Additional properties'),
     ('secret twice', with_(S_OIDC, {'auth': {'oidc': {'clientSecret': 'a', 'existingSecret': 'b'}}}), 'render', 'not both'),
     ('route parent', with_(S_OIDC, {'httpRoute': {'parentRef': {'name': None}}}), 'render', 'parentRef.name'),
     ('bad theme', with_(S_OIDC, {'clientOptions': {'theme': '{bad'}}), 'render', 'not valid JSON'),

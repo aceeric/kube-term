@@ -34,7 +34,7 @@ view. To be rewritten into prose.
   - the groups claim (`groupsClaim`, default `groups`) in the ID token;
   - confidential (client secret) or public client;
   - the issuer URL exactly as the IdP's discovery document reports it.
-- The front calls the IdP from inside the cluster (discovery, token exchange, keys): pods need egress to it, and its CA (`auth.oidc.tls.ca` inline, or `caPath` to a file from `front.extraVolumes`).
+- The front calls the IdP from inside the cluster (discovery, token exchange, keys): pods need egress to it, and its CA in `auth.oidc.tls.ca`: inline in the values, or from a file with `--set-file auth.oidc.tls.ca=<path>` (not available to Argo CD: inline it there). The chart stores it in its ConfigMap; the front restarts when it changes.
 - A dedicated namespace: the release namespace holds session credentials (Secrets) and session pods. Only cluster administrators should read its Secrets, and no ServiceAccount with rights should live there (the front can start pods as any ServiceAccount in it). Pod Security `restricted` admits everything the chart and the front create (check your own `front.initContainers`/`extraContainers`).
 - One install per cluster: the group prefix `kube-term:` and the session user `kube-term:session` are fixed.
 

@@ -1,13 +1,10 @@
-# The chart on desktop-kubernetes, like the kustomize oidc-1way-session
-# overlay: the istio add-on's gateway with one-way TLS, the mock-oauth2-server
-# add-on as the IdP, per-session mode.
+# The chart on desktop-kubernetes: the istio add-on's gateway with one-way
+# TLS, the mock-oauth2-server add-on as the IdP, per-session mode. The
+# gateway's CA (which the front needs to call the IdP over https) is passed
+# with --set-file:
 #
-#   task chart-install VALUES=test/chart/dtk-oidc-session.yaml
-#   task trust-ca       # the gateway CA for the front's IdP calls; the pod
-#                       # waits for this ConfigMap, then starts
-#
-# Remove a kustomize install first (`kubectl delete ns kube-term` and its
-# cluster-scoped objects): the names overlap.
+#   task chart-install VALUES=test/chart/dtk-oidc-session.yaml \
+#     CA_FILE=$DTKROOT/generated/dtk-ca/ca.crt
 externalUrl: https://dtk.io
 httpRoute:
   parentRef:
@@ -26,21 +23,10 @@ auth:
     issuerUrl: https://dtk.io:8443/mock-oauth2-server/kube-term
     clientId: kube-term
     clientSecret: mock-oauth2-server-does-not-check-this
-    # The ConfigMap `task trust-ca` makes, mounted below.
-    tls:
-      caPath: /etc/kube-term/ca/ca.crt
+    # tls.ca: from CA_FILE (--set-file), see above.
     groups:
       - name: kube-term-app-dev
         role: appDev
         namespaces: [appdev1, appdev2]
       - name: devops
         role: devops
-front:
-  extraVolumes:
-    - name: issuer-ca
-      configMap:
-        name: kube-term-ca
-  extraVolumeMounts:
-    - name: issuer-ca
-      mountPath: /etc/kube-term/ca
-      readOnly: true
