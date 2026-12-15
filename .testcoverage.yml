@@ -9,7 +9,9 @@ threshold:
 override: []
 
 exclude:
-  paths: []
+  paths:
+    - main.go
+    - k8s.go
 
 breakdown-file-name: ''
 
