@@ -133,7 +133,7 @@ class Case:
             inp, out = os.path.join(d, 'in.json'), os.path.join(d, 'out.json')
             json.dump({'env': env, 'files': files}, open(inp, 'w'))
             p = subprocess.run([FRONT_TEST, '-test.run', '^TestChartConfig$'], capture_output=True, text=True,
-                               env=dict(os.environ, CHART_CONFIG=inp, CHART_CONFIG_OUT=out), cwd=os.path.join(ROOT, 'front'))
+                               env=dict(os.environ, CHART_CONFIG=inp, CHART_CONFIG_OUT=out), cwd=os.path.join(ROOT, 'image', 'cmd'))
             if p.returncode != 0:
                 self.check(False, f'front check failed: {p.stdout} {p.stderr}')
                 return {}
@@ -148,7 +148,7 @@ FRONT_TEST = None
 def build_front_test():
     global FRONT_TEST
     FRONT_TEST = os.path.join(tempfile.mkdtemp(), 'front.test')
-    subprocess.run(['go', 'test', '-c', '-o', FRONT_TEST, '.'], cwd=os.path.join(ROOT, 'front'), check=True)
+    subprocess.run(['go', 'test', '-c', '-o', FRONT_TEST, '.'], cwd=os.path.join(ROOT, 'image', 'cmd'), check=True)
 
 
 def pss_check(case):

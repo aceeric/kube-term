@@ -1,0 +1,3 @@
+# Local builds of the front: the image builds its own.
+cmd/cmd
+cmd/kube-term-front

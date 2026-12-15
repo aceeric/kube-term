@@ -1,13 +1,14 @@
 # syntax=docker/dockerfile:1
 #
 # kube-term: ttyd + kubectl + helm + k9s on Alpine, plus kube-term-front (the Go
-# login/proxy component). One image; the Deployment runs it as two containers.
+# login/proxy component, from cmd/). One image for the front, the single-pod
+# terminal and per-session pods. The build context is this directory (image/).
 #
 # Build with the Taskfile (tags ghcr.io/aceeric/kube-term:latest, no push):
 #   task image
 #   task image KUBECTL_VERSION=1.35     # recommended: match your cluster's minor
-# Or directly:
-#   docker build -t ghcr.io/aceeric/kube-term:latest --build-arg KUBECTL_VERSION=1.35 .
+# Or directly, from the repository root:
+#   docker build -t ghcr.io/aceeric/kube-term:latest --build-arg KUBECTL_VERSION=1.35 image
 
 ARG ALPINE_VERSION=3.24
 ARG GO_VERSION=1.27
@@ -37,7 +38,7 @@ FROM docker.io/library/golang:${GO_VERSION}-alpine AS front
 
 ENV CGO_ENABLED=0
 WORKDIR /src
-COPY front/ ./
+COPY cmd/ ./
 RUN go vet ./... && go test ./... \
  && go build -trimpath -ldflags="-s -w" -o /out/kube-term-front .
 

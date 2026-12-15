@@ -67,7 +67,7 @@ tasks:
           --label org.opencontainers.image.version={{.VERSION}} \
           --label org.opencontainers.image.created={{.DATETIME}} \
           {{.BUILD_ARGS}} \
-          .
+          image
       - docker image ls {{.REGISTRY}}/{{.ORG}}/kube-term
 
   unzip-increment:
@@ -122,7 +122,7 @@ tasks:
 
   test-front:
     desc: Run kube-term-front's tests (needs Go locally; the image build runs them too)
-    dir: front
+    dir: image/cmd
     cmds:
       - go vet ./...
       - go test ./...
