@@ -1,11 +1,6 @@
 # Introduction
 
-<!--
-Stub. "To document" lists what this page should cover, as input for the
-page's text. "Material from the old README" is the README's former text on
-this subject, moved here as source material; delete it once the page is
-written.
--->
+**Docs are an outline at this time to be refined**
 
 ## To document
 

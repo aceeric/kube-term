@@ -69,9 +69,8 @@ Kube-term has been tested in the following environment:
 
 Install Steps:
 
-To quickly assess kube-term, install in basic auth, single pod first. Later,
-configure OIDC integration and PKI if available and experiment with per-session
-mode:
+To quickly assess kube-term, install in basic auth. Later, configure OIDC
+integration and PKI if available:
 
 1. Git clone the repo.
 2. Determine the features of your existing cluster Gateway. This example assumes
@@ -79,15 +78,15 @@ mode:
    is `default` in the `istio-ingress` namespace and serves over fictional
    hostname `devcluster.myco.org`. (Of course you can always skip all that and
    port-forward to the kube-term service.)
-3. Create a minimal `values.yaml` file that enables basic auth, one user, and
-   maps the user to the `devops` rule which has cluster admin. Same assumptions
-   on pre-existing GWAPI resources in the cluster - tune as needed:
+3. Create a minimal `values.yaml` file that enables basic auth, and maps one
+   allowed user to the `appDev` with namespace owner for `appdev` & `project-x`
+   namespaces. Same assumptions on pre-existing GWAPI resources in the cluster -
+   tune as needed:
    ```sh
    cat <<EOF > kube-term-values.yaml
    image:
      tag: latest
      pullPolicy: Always
-   mode: singlePod
    httpRoute:
      enabled: true
      parentRef:
@@ -99,18 +98,21 @@ mode:
      basic:
        enabled: true
        users:
-         - username: testuser
-           password: 4f!Lq9@zR2#wVx7m
-       singlePod:
-         role: devops
+         - username: sally
+           password: Gw&6Zw#4Mi(7Aq@-
+           role: appDev
+           namespaces:
+             - appdev1
+             - project-x
    EOF
    ```
 4. Install:
    ```sh
-   helm install kube-term charts/kube-term --namespace kube-term --create-namespace\
+   helm upgrade --install kube-term charts/kube-term\
+     --namespace kube-term --create-namespace\
      --values kube-term-values.yaml
    ```
-5. Browse to `https://devcluster.myco.org/terminal` and log in as `testuser`.
+5. Browse to `https://devcluster.myco.org/terminal` and log in as `sally`.
 6. Try `kubectl auth whoami` and `kubectl get po -A -owide` and `k9s`.
 
 **This is a pre-release. Additional documentation is coming in the docs directory.**
