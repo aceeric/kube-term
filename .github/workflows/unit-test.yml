@@ -40,6 +40,12 @@ jobs:
         with:
           python-version: 3.x
 
+      - name: Install Helm
+        uses: azure/setup-helm@v5
+        with:
+          # The version kube-term is developed and tested with.
+          version: v4.1.1
+
       - name: Test the chart
         shell: bash
         run: |
