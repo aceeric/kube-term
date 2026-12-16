@@ -1,4 +1,4 @@
-# kube-term
+# Kube-term (Pre-release)
 
 ![Version](https://img.shields.io/github/v/tag/aceeric/kube-term?label=Version&style=rounded-square)
 [![Unit tests](https://github.com/aceeric/kube-term/actions/workflows/unit-test.yml/badge.svg)](https://github.com/aceeric/kube-term/actions/workflows/unit-test.yml)
@@ -6,38 +6,115 @@
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kube-term)](https://artifacthub.io/packages/search?repo=kube-term)
 ![coverage](https://raw.githubusercontent.com/aceeric/kube-term/badges/.badges/main/coverage.svg)
 
-<!--
-Stub. Bullet points for the README's three sections; the documentation
-itself is in docs/ (mkdocs). Everything the README used to say is now under
-docs/docs/, in "Material from the old README" sections.
--->
+# Kube-term
 
-# = UNDER DEVELOPMENT - NOT RELEASED =
+Kube-term is a kubernetes app that provides users with a browser-based terminal
+_in cluster_ running [kubectl], [helm], and [k9s] in a Pod. It also includes
+other useful tools like `curl` and `openssl`. (Other tools can be added either
+by apk add, or adding an install script into `image/tools.d` and re-generating
+the image.)
 
-## Introduction
+Kube-term supports both OIDC auth, and basic auth. Users authenticate either way
+and then - based on either their basic auth configuration in Helm values, or, a
+mapping of their OIDC group(s) in Helm values - each user is assigned one of two
+roles: AppDev, or DevOps. A _role_ is a set of RBAC assigned to the user when they
+access the terminal:
 
-- A browser terminal in the Kubernetes cluster: `kubectl`, `helm`, `k9s`, `curl` and `openssl`, behind the cluster's Gateway at `/terminal/`
-- Users log in with OIDC (their IdP groups become roles) or basic auth
-- Per-session mode (default): a pod per person and role, acting in Kubernetes as that role, with the person's name in the audit log
-- Single-pod mode: one shared terminal pod and one role for everyone
-- appDev roles read the cluster and fully control only their own namespaces; devops roles are cluster-admin
-- Installed with a Helm chart (`charts/kube-term`)
-- Documentation: the mkdocs site in `docs/` (link to the published site)
+* **AppDev:** This role has read access to most of the cluster and namespace
+  admin for namespaces the chart installer defines in Helm values. Permissions
+  are limited to prevent this role from performing privilege escalation.
+* **DevOps:** The DevOps role is cluster admin: has full acccess to the cluster.
+
+Kube-term is exposed to external users using an `HTTPRoute` that the chart
+creates and can support HTTP and HTTPS with 1-way TLS and mTLS since these
+concerns are all delegated to the Gateway API in Kubernetes.
+
+## Two modes
+
+Kube-term can run in two modes:
+
+* **Per-Session:** In per-session mode (the default), each user/role gets their own pod.
+* **Single Pod:** In single pod mode, there is one shared terminal and one role
+for all users. This is a good way to quickly evaluate the functionality of
+kube-term. But - changes by one user will affect other users (e.g. changing the
+kube config context.)
 
 ## Goals of the project
 
-- Give app teams cluster access for supporting their applications without kubeconfigs, credentials or tools on their machines
-- Least privilege by default: read everywhere except Secrets, write only in a team's own namespaces, enforced by RBAC and admission policies
-- Attribute every action to a person (per-session mode) while RBAC stays group-based
-- No standing credentials in terminals: session pods get a short-lived token valid only through kube-term
-- Fit enterprise sites: OIDC (Keycloak), Gateway API, TLS at the gateway, private CAs, air-gapped image builds
-- Simple to operate: one image, one chart, no state to back up, works with Argo CD
+The project goals are provide a managed environment for teams to interact with
+their Kubernetes clusters from a terminal running inside the cluster without
+having to worry about tool installs and configuration / authentication details.
+
+1. Gives app teams cluster access for supporting their applications without
+   kubeconfigs, credentials or tools on their machines.
+2. Enables least privilege by default: The AppDev role has read everywhere
+   except Secrets, write only in their team's own namespaces, enforced by RBAC
+   and admission policies.
+3. When Kubernetes auditing is enabled, kube-term attributes every action to a
+   person in per-session mode while RBAC stays group-based.
+4. There are no standing credentials in terminals: session pods get a
+   short-lived token valid only through kube-term.
+5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API,
+   TLS at the gateway, private CAs, air-gapped image builds.
+6. Simple to install and manage: one image, one chart, no state to back up,
+   e.g. installable with Argo CD, customizable through Helm values.
 
 ## Quick start
 
-- Prerequisites in one line each: Kubernetes 1.30+, a Gateway, an OIDC client (or basic auth)
-- A minimal values file (OIDC, one appDev group and one devops group)
-- `helm install kube-term charts/kube-term -n kube-term --create-namespace -f values.yaml [--set-file auth.oidc.tls.ca=ca.crt]`
-- Browse to `<externalUrl>/terminal/`, log in, try `kubectl auth whoami` and `appns create <namespace>`
-- Without an IdP: the basic-auth example and port-forward
-- Next: links to Install, Using kube-term, Roles and RBAC
+Kube-term has been tested in the following environment:
+
+  - Kubernetes 1.30+
+  - Gateway API and a cluster gateway
+  - An optional OIDC IdP (basic auth otherwise)
+
+Install Steps:
+
+To quickly assess kube-term, install in basic auth, single pod first. Later,
+configure OIDC integration and PKI if available and experiment with per-session
+mode:
+
+1. Git clone the repo.
+2. Determine the features of your existing cluster Gateway. This example assumes
+   that your gateway terminates TLS, the browser has your certs, and the Gateway
+   is `default` in the `istio-ingress` namespace and serves over fictional
+   hostname `devcluster.myco.org`. (Of course you can always skip all that and
+   port-forward to the kube-term service.)
+3. Create a minimal `values.yaml` file that enables basic auth, one user, and
+   maps the user to the `devops` rule which has cluster admin. Same assumptions
+   on pre-existing GWAPI resources in the cluster - tune as needed:
+   ```sh
+   cat <<EOF > kube-term-values.yaml
+   image:
+     tag: latest
+     pullPolicy: Always
+   mode: singlePod
+   httpRoute:
+     enabled: true
+     parentRef:
+       group: gateway.networking.k8s.io
+       kind: Gateway
+       name: default
+       namespace: istio-ingress
+   auth:
+     basic:
+       enabled: true
+       users:
+         - username: testuser
+           password: 4f!Lq9@zR2#wVx7m
+       singlePod:
+         role: devops
+   EOF
+   ```
+4. Install:
+   ```sh
+   helm install kube-term charts/kube-term --namespace kube-term --create-namespace\
+     --values kube-term-values.yaml
+   ```
+5. Browse to `https://devcluster.myco.org/terminal` and log in as `testuser`.
+6. Try `kubectl auth whoami` and `kubectl get po -A -owide` and `k9s`.
+
+**This is a pre-release. Additional documentation is coming in the docs directory.**
+
+[kubectl]: https://kubernetes.io/docs/reference/kubectl/kubectl/
+[helm]: https://github.com/helm/helm
+[k9s]: https://k9scli.io/
