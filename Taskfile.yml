@@ -118,10 +118,12 @@ tasks:
           image
 
   unzip-increment:
-    desc: "Extract an increment archive into the current directory, dropping its top-level folder. E.g.: task unzip-increment -- kube-term-increment-1.tar.gz"
+    desc: "Extract an increment archive into the current directory"
     summary: |
-      Overwrites files that are in the archive. Files you have locally that the
-      archive doesn't contain are left alone (nothing is deleted).
+      Extract an increment archive into the current directory, dropping its top-level folder.
+      E.g.: task unzip-increment -- kube-term-increment-1.tar.gz.  Overwrites files that are in
+      the archive. Files you have locally that the archive doesn't contain are left alone (nothing
+      is deleted).
     preconditions:
       - sh: '[ -n "{{.CLI_ARGS}}" ]'
         msg: "Pass the archive after --, e.g.: task unzip-increment -- kube-term-increment-1.tar.gz"
@@ -204,7 +206,11 @@ tasks:
       - helm lint charts/kube-term -f test/chart/lint-values.yaml
 
   chart-test:
-    desc: Render the Helm chart for every case and check it, and the front's reading of it (needs helm, go, python3 with PyYAML and jsonschema; kubernetes-validate and cel-python optional)
+    desc: Render the Helm chart for every case and check it
+    summary: |
+      Render the Helm chart for every case and check it, and the front's reading of it
+      (needs helm, go, python3 with PyYAML and jsonschema; kubernetes-validate and cel-python
+      optional) 
     cmds:
       - python3 test/chart/test_chart.py
 
@@ -228,17 +234,18 @@ tasks:
       - helm push kube-term-{{.CHART_VERSION}}.tgz {{.CHART_REPO}}
 
   chart-artifacthub:
-    desc: Push the Artifact Hub repository metadata (charts/artifacthub-repo.yml) to CHART_REPO, with oras in a container (needs docker, GHCR_USER and GHCR_TOKEN)
+    desc: Push the Artifact Hub repository metadata (charts/artifacthub-repo.yml) to CHART_REPO
     summary: |
       Runs oras from ORAS_IMAGE (pin it by digest for a stronger guarantee,
-      e.g. ORAS_IMAGE=ghcr.io/oras-project/oras@sha256:...), not a local
-      install. The container gets only charts/artifacthub-repo.yml (read-only)
-      and the token on stdin: no Docker config, no home directory. It runs as
-      your user, with a read-only root filesystem, no capabilities and no
-      privilege escalation.
+      e.g. ORAS_IMAGE=ghcr.io/oras-project/oras@sha256:...). The container gets
+      only charts/artifacthub-repo.yml (read-only) and the token on stdin: no
+      Docker config, no home directory. It runs as your user, with a read-only
+      root filesystem, no capabilities and no privilege escalation. Setup:
 
-      GHCR_USER: your GitHub user. GHCR_TOKEN: a token with write:packages,
-      e.g. GHCR_TOKEN=$(gh auth token) after `gh auth refresh -s write:packages`.
+      GitHub → Settings → Developer settings → Personal access tokens
+      → Tokens →  Token → write:packages (checked), then:
+
+      GHCR_USER=foo GHCR_TOKEN=bar task chart-artifacthub
     preconditions:
       - sh: command -v docker
         msg: "docker not found."
