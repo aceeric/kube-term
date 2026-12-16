@@ -177,6 +177,28 @@ admissionPolicies:
   # namespaces and binds `kube-term:<name>` in them.
   enabled: true
 
+# -- What appDev roles may read beyond the built-in `view` ClusterRole and
+# the cluster-scoped kinds kube-term lists itself: custom resources. `view`
+# includes an operator's resources only if the operator ships a ClusterRole
+# labeled `rbac.authorization.k8s.io/aggregate-to-view`; many don't.
+# @default -- See sub-keys
+appDev:
+  # -- Binds appDev roles to `<release>-appdev-read-catalog`, the chart's
+  # static read rules for common operators
+  # (templates/rbac-appdev-read-catalog.yaml). Rules for an operator that
+  # isn't installed are inert, and take effect when it is. `false` drops the
+  # whole catalog; copy what you want of it into `extraReadRules`.
+  readCatalog: true
+
+  # -- Read rules of your own, for exceptions between chart releases, e.g.
+  # `[{apiGroups: [example.com], resources: [widgets]}]`. Rendered into
+  # `<release>-appdev-read-extra`. Read-only by construction: each rule has
+  # `apiGroups`, `resources` and optionally `resourceNames`, and the chart adds
+  # the verbs `get`, `list`, `watch`. The chart refuses verbs, a `*` API
+  # group, and in the core group (`""`) `*`, `secrets` or any subresource
+  # (`pods/exec`, `nodes/proxy`, ...: some are reachable with read verbs).
+  extraReadRules: []
+
 # -- Per-session mode settings.
 # @default -- See individual sub-keys
 perSession:

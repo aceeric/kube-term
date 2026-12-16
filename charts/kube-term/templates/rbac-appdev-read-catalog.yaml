@@ -1,0 +1,111 @@
+{{- /*
+appDev's read access to custom resources of common operators: a static
+ClusterRole, maintained here and changed with chart releases (per-site
+exceptions between releases go in appDev.extraReadRules). Bound to the
+appDev subjects when appDev.readCatalog is true.
+
+Rules for an API group the cluster doesn't serve are inert: they take effect
+when the operator is installed. When adding an operator:
+  - read verbs only: get, list, watch;
+  - a group-wide "*" only for groups whose kinds hold configuration and
+    references, never credentials; otherwise list the kinds, and say what's
+    left out and why;
+  - never the core group ("") here: `view` and the appdev-cluster-read role
+    cover it, and `*` or subresources there reach Secrets and pods/exec.
+test/chart/test_chart.py checks these rules.
+*/ -}}
+{{- $fullname := include "kube-term.fullname" . -}}
+{{- $subjects := include "kube-term.subjects" . | fromJson -}}
+{{- if and $subjects.appDev .Values.appDev.readCatalog }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-appdev-read-catalog
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  # Gateway API (standard and experimental channels).
+  - apiGroups: [gateway.networking.k8s.io, gateway.networking.x-k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # cert-manager. Certificates and issuers name Secrets; they don't hold them.
+  - apiGroups: [cert-manager.io, acme.cert-manager.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # Istio configuration.
+  - apiGroups: [networking.istio.io, security.istio.io, telemetry.istio.io, extensions.istio.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # Argo CD. Off: an Application can carry inline Helm values, which may hold
+  # secrets. Uncomment if yours don't (or add it per site with
+  # appDev.extraReadRules).
+  # - apiGroups: [argoproj.io]
+  #   resources: [applications, applicationsets, appprojects]
+  #   verbs: [get, list, watch]
+  # Argo Rollouts.
+  - apiGroups: [argoproj.io]
+    resources: [rollouts, analysisruns, analysistemplates, clusteranalysistemplates, experiments]
+    verbs: [get, list, watch]
+  # Flux. Off: a HelmRelease can carry inline Helm values, which may hold
+  # secrets. Only HelmReleases (helm.toolkit.fluxcd.io) carry that risk: the
+  # first rule without that group is safe to enable on its own. Left out
+  # either way: notification providers (addresses can embed tokens).
+  # - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io, image.toolkit.fluxcd.io]
+  #   resources: ["*"]
+  #   verbs: [get, list, watch]
+  # - apiGroups: [notification.toolkit.fluxcd.io]
+  #   resources: [alerts]
+  #   verbs: [get, list, watch]
+  # Prometheus Operator. Left out: AlertmanagerConfigs and ScrapeConfigs
+  # (receiver and scrape settings can embed credentials).
+  - apiGroups: [monitoring.coreos.com]
+    resources: [servicemonitors, podmonitors, probes, prometheusrules, prometheuses, alertmanagers, thanosrulers]
+    verbs: [get, list, watch]
+  # External Secrets Operator: what is synced, not the stores' settings.
+  # Left out: SecretStores, ClusterSecretStores, generators.
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets, clusterexternalsecrets, pushsecrets]
+    verbs: [get, list, watch]
+  # KEDA. Left out: TriggerAuthentications.
+  - apiGroups: [keda.sh]
+    resources: [scaledobjects, scaledjobs]
+    verbs: [get, list, watch]
+  # Vertical Pod Autoscaler.
+  - apiGroups: [autoscaling.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # CSI volume snapshots.
+  - apiGroups: [snapshot.storage.k8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # Cilium (network policies, endpoints, identities).
+  - apiGroups: [cilium.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # Kyverno policies and policy reports.
+  - apiGroups: [kyverno.io, policies.kyverno.io, reports.kyverno.io, wgpolicyk8s.io]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # Karpenter. Left out: EC2NodeClasses (karpenter.k8s.aws; user data can hold
+  # bootstrap secrets).
+  - apiGroups: [karpenter.sh]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  # AWS Load Balancer Controller.
+  - apiGroups: [elbv2.k8s.aws]
+    resources: ["*"]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-read-catalog
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-appdev-read-catalog
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+{{- end }}

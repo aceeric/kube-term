@@ -5,3 +5,4 @@ docs/site/
 dist/
 cover.out
 kube-term-*.tgz
+charts/kube-term/README.md

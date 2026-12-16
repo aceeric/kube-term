@@ -27,7 +27,16 @@ written.
 - Single-pod identity: one ServiceAccount for everyone
 - The front's own permissions (pods and Secrets in its namespace; impersonation)
 - Reading the Kubernetes audit log: `impersonatedUser` vs `user`
-- CRDs and `aggregate-to-view`
+- Custom resources (reading them outside a role's own namespaces)
+  - Why it's a problem: the API groups differ from cluster to cluster and change over time; RBAC has no deny, so "read everything except sensitive kinds" can't be written
+  - `view` and `aggregate-to-view`: operators that ship such a role are readable as soon as they're installed; many don't
+  - The static catalog role (`<release>-appdev-read-catalog`, `templates/rbac-appdev-read-catalog.yaml`): the operators covered, why entries for operators that aren't installed are harmless (they take effect when the operator is), what each leaves out and why, group-wide `*` only for groups without credentials
+  - Argo CD and Flux ship commented out (inline Helm values); enabling them, or Flux without HelmReleases
+  - Maintaining the catalog: changed with chart releases; the rules for adding an operator (comments at the top of the template); the tests that check it
+  - `appDev.readCatalog: false` drops the catalog (copy what you want into `extraReadRules`)
+  - `appDev.extraReadRules` (`<release>-appdev-read-extra`): per-site exceptions between releases
+  - What the chart refuses in `extraReadRules` (verbs, `*` group, core-group `*`, Secrets, subresources) and why read verbs reach `pods/exec`, `nodes/proxy`
+  - The workflow: users ask, DevOps adds a rule; checking with `kubectl auth can-i list <resource> --as=kube-term:session --as-group=kube-term:<role>`
 - ServiceAccounts in appDev namespaces (inherited rights, IRSA/Pod Identity)
 
 ## Material from the old README

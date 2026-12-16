@@ -645,6 +645,54 @@
           "type": "object"
         }
       }
+    },
+    "appDev": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readCatalog": {
+          "type": "boolean"
+        },
+        "extraReadRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "apiGroups",
+              "resources"
+            ],
+            "description": "A read rule: the chart adds the verbs get, list, watch",
+            "properties": {
+              "apiGroups": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "not": {
+                    "const": "*"
+                  }
+                }
+              },
+              "resources": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "resourceNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "allOf": [

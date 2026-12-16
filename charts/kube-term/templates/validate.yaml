@@ -117,3 +117,6 @@ the install with a message instead.
 {{- fail (printf "perSession.quota.pods (%v) must be at least perSession.maxPods + 2 (%v)" $v.perSession.quota.pods (add $v.perSession.maxPods 2)) -}}
 {{- end -}}
 {{- end -}}
+
+{{- /* appDev read rules: read-only and safe */ -}}
+{{- include "kube-term.checkReadRules" (dict "where" "appDev.extraReadRules" "rules" ($v.appDev.extraReadRules | default list)) -}}

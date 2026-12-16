@@ -394,3 +394,27 @@ Not yet run on a cluster, nor with real helm.
   succeeds.
 - Not run: `docker build` of `image/` (no Docker daemon in the sandbox); the
   paths the Dockerfile copies were checked against the tree.
+
+**appDev read catalog:**
+
+- Chart tests (stand-in renderer with the schema applied first, as helm
+  does): eight cases and 46 refusals.
+  - Per-session: the static catalog role and its binding to the appDev group
+    only; 13 rules, every one read verbs only, no `*` group, no core-group
+    `*`, Secrets or subresources; Argo Rollouts active, Argo CD and Flux
+    commented out; no extra role when `extraReadRules` is empty.
+  - Single pod: the ServiceAccount as the subject; the catalog turned off;
+    extra rules (with `resourceNames`) and their binding.
+  - No appDev role (devops, external): no read roles at all.
+  - Refused: verbs, a `*` group, core-group `*`, Secrets, `pods/exec`,
+    `nodes/proxy`, empty resources, `nonResourceURLs`, a non-boolean
+    `readCatalog`.
+  - Mutation checks: loosening the core-group check, or a write verb in the
+    static catalog, makes tests fail.
+- Kyverno's API groups checked against its documentation; the other
+  entries' groups and kinds are from the operators' APIs as known,
+  unverified on a cluster (a wrong name is inert).
+- The front's tests and the chart tests were run with Go 1.24 (the
+  sandbox's toolchain; `go.mod` says 1.27): the front uses nothing newer.
+
+Not yet run on a cluster.

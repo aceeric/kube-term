@@ -81,6 +81,8 @@ def schema_errors(values):
 class Case:
     def __init__(self, name, docs, values, namespace):
         self.name, self.docs, self.values, self.namespace = name, docs, values, namespace
+        dep = next((d for d in docs if d['kind'] == 'Deployment'), None)
+        self.fullname = dep['metadata']['name'] if dep else 'kube-term'
 
     def check(self, cond, msg):
         if not cond:
@@ -246,6 +248,36 @@ ROUTE = {'parentRef': {'name': 'dtk-gateway', 'namespace': 'istio-ingress', 'sec
 OIDC = {'enabled': True, 'issuerUrl': 'https://idp.example/realms/r', 'clientId': 'kube-term'}
 
 
+READ_VERBS = ['get', 'list', 'watch']
+
+
+def check_read_rules(c, role):
+    """Every rule of a read role: read verbs only, no * group, nothing
+    dangerous in the core group, nothing but the expected keys."""
+    for rule in role['rules']:
+        name = role['metadata']['name']
+        c.check(rule['verbs'] == READ_VERBS, f'{name}: verbs {rule["verbs"]}')
+        c.check('*' not in rule['apiGroups'], f'{name}: * group')
+        c.check('' not in rule['apiGroups'] or not any(x in ('*', 'secrets') or '/' in x for x in rule['resources']), f'{name}: core group')
+        c.check(set(rule) <= {'apiGroups', 'resources', 'resourceNames', 'verbs'}, f'{name}: keys {set(rule)}')
+
+
+def check_read_access(c, subjects, catalog=True, extra=False):
+    """appDev's read roles: the static catalog and the extra rules, each bound
+    to subjects, present as expected. Returns (catalog role, extra role)."""
+    out = []
+    for suffix, want in (('catalog', catalog), ('extra', extra)):
+        name = f'{c.fullname}-appdev-read-{suffix}'
+        role = c.get('ClusterRole', name)
+        c.check((role is not None) == want, f'{name} rendered: {role is not None}')
+        c.check((c.get('ClusterRoleBinding', name) is not None) == want, f'{name} binding rendered')
+        if role is not None:
+            check_read_rules(c, role)
+            c.check(c.subjects(name) == subjects, f'{name} subjects {c.subjects(name)}')
+        out.append(role)
+    return out
+
+
 def case_oidc_session(c):
     imp = c.get('ClusterRole', 'kube-term-front-impersonate')
     groups = [n for r in imp['rules'] if r['resources'] == ['groups'] for n in r['resourceNames']]
@@ -261,6 +293,13 @@ def case_oidc_session(c):
     c.check(len(dels) == 1 and dels[0]['rules'][0]['resourceNames'] == ['appdev1', 'appdev2'], 'per-role delete rule')
     c.check(all(r.get('resourceNames') for cr in dels for r in cr['rules']), 'a delete rule without resourceNames')
     c.check(c.container('terminal') is None, 'a terminal container in per-session mode')
+    catalog, _ = check_read_access(c, [('Group', 'kube-term:kube-term-app-dev')])
+    cat_groups = [g for r in catalog['rules'] for g in r['apiGroups']]
+    c.check(len(catalog['rules']) == 13 and 'gateway.networking.k8s.io' in cat_groups and 'elbv2.k8s.aws' in cat_groups, f'{len(catalog["rules"])} catalog rules')
+    # Argo CD and Flux ship commented out (inline Helm values); Argo Rollouts doesn't.
+    argo = [r['resources'] for r in catalog['rules'] if r['apiGroups'] == ['argoproj.io']]
+    c.check(argo == [['rollouts', 'analysisruns', 'analysistemplates', 'clusteranalysistemplates', 'experiments']], f'argoproj.io rules {argo}')
+    c.check(not any('fluxcd.io' in g for g in cat_groups), 'flux rules active')
     pod = c.deployment()['spec']['template']
     c.check(pod['spec']['serviceAccountName'] == 'kube-term-front', 'front SA')
     fl = pod['metadata']['labels']
@@ -366,9 +405,19 @@ def case_oidc_single(c):
         c.check(vap_allows(c, 'kube-term-appdev-namespaces', sa, ['system:serviceaccounts'], obj=ns_obj('other')) is False, 'SA creates other')
 
 
+def case_read_catalog(c):
+    """Single pod: the ServiceAccount is the subject; extra rules; the
+    catalog turned off."""
+    _, extra = check_read_access(c, [('ServiceAccount', 'kube-term')], catalog=False, extra=True)
+    c.check(extra['rules'] == [{'apiGroups': [''], 'resources': ['configmaps'], 'verbs': READ_VERBS},
+                               {'apiGroups': ['argoproj.io'], 'resources': ['applications'], 'resourceNames': ['app1'], 'verbs': READ_VERBS}],
+            f"extra rules {extra['rules']}")
+
+
 def case_basic_single_devops(c):
     c.check(c.subjects('kube-term-devops') == [('ServiceAccount', 'kube-term')], 'devops SA binding')
     c.check(not c.all('ValidatingAdmissionPolicy'), 'policies without appDev')
+    check_read_access(c, None, catalog=False, extra=False)
     c.check(c.get('ClusterRoleBinding', 'kube-term-appdev-view') is None, 'appDev binding')
     users = json.loads(c.get('Secret')['stringData']['users.json'])
     c.check(all('role' not in u for u in users), 'roles in single-pod users')
@@ -454,6 +503,14 @@ CASES = [
     ('oidc-single-external', {
         'mode': 'singlePod', 'externalUrl': 'https://dtk.io', 'httpRoute': ROUTE,
         'auth': {'oidc': {**OIDC, 'groups': [{'name': 'ops'}], 'singlePod': {'role': 'external'}}}}, case_oidc_single_external),
+    ('read-catalog', {
+        'mode': 'singlePod', 'externalUrl': 'https://dtk.io', 'httpRoute': ROUTE,
+        'auth': {'oidc': {**OIDC, 'groups': [{'name': 'team-a'}], 'singlePod': {'role': 'appDev', 'namespaces': ['appdev1']}}},
+        'appDev': {
+            'readCatalog': False,
+            'extraReadRules': [{'apiGroups': [''], 'resources': ['configmaps']},
+                               {'apiGroups': ['argoproj.io'], 'resources': ['applications'], 'resourceNames': ['app1']}]}},
+     case_read_catalog),
     ('no-policies', {
         'externalUrl': 'https://dtk.io', 'httpRoute': ROUTE, 'admissionPolicies': {'enabled': False},
         'auth': {'oidc': {**OIDC, 'groups': [{'name': 'dev', 'role': 'appDev', 'namespaces': ['a']}]}}}, case_no_policies),
@@ -510,6 +567,15 @@ ERRORS = [
     ('basic no password', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'sally', 'password': '', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'no password', '/auth/basic/users/0/password'),
     ('basic twice', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'p', 'role': 'devops'}, {'username': 'a', 'password': 'q', 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'twice'),
     ('basic no role', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': 'p'}]}}, 'httpRoute': {'enabled': False}}, 'render', 'needs role', '/auth/basic/users/0'),
+    ('read: verbs', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': ['x.io'], 'resources': ['a'], 'verbs': ['create']}]}}), 'render', 'the chart adds the read verbs', '/appDev/extraReadRules/0'),
+    ('read: * group', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': ['*'], 'resources': ['a']}]}}), 'render', 'would include the core group', '/appDev/extraReadRules/0/apiGroups/0'),
+    ('read: core *', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': [''], 'resources': ['*']}]}}), 'render', "isn't allowed: no"),
+    ('read: core secrets', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': ['', 'x.io'], 'resources': ['secrets']}]}}), 'render', "isn't allowed: no"),
+    ('read: pods/exec', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': [''], 'resources': ['pods/exec']}]}}), 'render', "isn't allowed: no"),
+    ('read: nodes/proxy', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': [''], 'resources': ['nodes/proxy']}]}}), 'render', "isn't allowed: no"),
+    ('read: catalog not a boolean', with_(S_OIDC, {'appDev': {'readCatalog': {'argo-cd': {'enabled': True}}}}), 'schema', 'is not of type'),
+    ('read: no resources', with_(S_OIDC, {'appDev': {'extraReadRules': [{'apiGroups': ['x.io'], 'resources': []}]}}), 'render', 'must both be non-empty', '/appDev/extraReadRules/0/resources'),
+    ('read: nonResourceURLs', with_(S_OIDC, {'appDev': {'extraReadRules': [{'nonResourceURLs': ['/metrics'], 'apiGroups': ['x.io'], 'resources': ['a']}]}}), 'schema', 'Additional properties'),
     # schema
     ('unknown key', with_(S_OIDC, {'kubeTermUpstreamPort': 7681}), 'schema', 'Additional properties'),
     ('password not a string', {'auth': {'basic': {'enabled': True, 'users': [{'username': 'a', 'password': True, 'role': 'devops'}]}}, 'httpRoute': {'enabled': False}}, 'schema', 'is not of type'),

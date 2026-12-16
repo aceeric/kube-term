@@ -152,3 +152,48 @@ theme={{ $o.theme | fromJson | toJson }}
 {{ $k }}={{ if kindIs "string" $v }}{{ $v }}{{ else }}{{ toJson $v }}{{ end }}
 {{- end }}
 {{- end }}
+
+{{/* Read rules (a list of {apiGroups, resources, resourceNames}) with the read verbs only. */}}
+{{- define "kube-term.readRules" -}}
+{{- range . }}
+- apiGroups: {{ toJson .apiGroups }}
+  resources: {{ toJson .resources }}
+  {{- with .resourceNames }}
+  resourceNames: {{ toJson . }}
+  {{- end }}
+  verbs: ["get", "list", "watch"]
+{{- end }}
+{{- end }}
+
+{{/*
+kube-term.checkReadRules: fails unless every rule in .rules is read-only and
+safe (see appDev.extraReadRules in values.yaml). .where names the rules in
+messages.
+*/}}
+{{- define "kube-term.checkReadRules" -}}
+{{- $where := .where -}}
+{{- range $i, $r := .rules -}}
+{{- $at := printf "%s[%d]" $where $i -}}
+{{- if not (kindIs "map" $r) -}}
+{{- fail (printf "%s: a rule is a map with apiGroups and resources" $at) -}}
+{{- end -}}
+{{- range $k, $_ := $r -}}
+{{- if not (has $k (list "apiGroups" "resources" "resourceNames")) -}}
+{{- fail (printf "%s: %q isn't allowed: rules have apiGroups, resources and resourceNames only; the chart adds the read verbs" $at $k) -}}
+{{- end -}}
+{{- end -}}
+{{- if or (empty $r.apiGroups) (empty $r.resources) -}}
+{{- fail (printf "%s: apiGroups and resources must both be non-empty" $at) -}}
+{{- end -}}
+{{- if has "*" $r.apiGroups -}}
+{{- fail (printf "%s: apiGroups \"*\" would include the core group (Secrets, pods/exec): name the groups" $at) -}}
+{{- end -}}
+{{- if has "" $r.apiGroups -}}
+{{- range $r.resources -}}
+{{- if or (eq . "*") (eq . "secrets") (contains "/" .) -}}
+{{- fail (printf "%s: %q in the core group (\"\") isn't allowed: no \"*\", Secrets or subresources (pods/exec, nodes/proxy, ... are reachable with read verbs)" $at .) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

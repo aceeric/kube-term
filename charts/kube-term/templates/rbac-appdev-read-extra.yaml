@@ -1,0 +1,30 @@
+{{- /*
+appDev.extraReadRules: per-site read rules between chart releases, each with
+the read verbs only (validate.yaml checks the rest). Bound to the appDev
+subjects.
+*/ -}}
+{{- $fullname := include "kube-term.fullname" . -}}
+{{- $subjects := include "kube-term.subjects" . | fromJson -}}
+{{- if and $subjects.appDev .Values.appDev.extraReadRules }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $fullname }}-appdev-read-extra
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+rules:
+  {{- include "kube-term.readRules" .Values.appDev.extraReadRules | indent 2 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $fullname }}-appdev-read-extra
+  labels:
+    {{- include "kube-term.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $fullname }}-appdev-read-extra
+subjects:
+  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+{{- end }}

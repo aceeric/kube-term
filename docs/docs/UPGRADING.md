@@ -2,6 +2,20 @@
 
 Each kube-term version, newest first: what changed and what to do. Rebuild the image (`task image image-export`) and redeploy (`task kustomize-deploy AUTH=<auth> TLS=<tls> [MODE=per-session]`) unless a section says otherwise.
 
+## Upgrading to the appDev read catalog version
+
+- **appDev roles can read more custom resources.** The chart adds a static
+  ClusterRole of read rules for common operators
+  (`<release>-appdev-read-catalog`, from
+  `templates/rbac-appdev-read-catalog.yaml`) and binds it to appDev
+  subjects. Review it before upgrading; `appDev.readCatalog: false` drops it.
+  Argo CD and Flux are in it commented out (inline Helm values).
+- `appDev.extraReadRules` (empty by default) adds per-site read rules,
+  bound the same way (`<release>-appdev-read-extra`). They're read-only: the
+  chart refuses verbs, a `*` API group, and core-group `*`, Secrets and
+  subresources.
+- No change for devops and external roles.
+
 ## Upgrading to the close-out layout
 
 - **Chart: `auth.oidc.tls.caPath` is gone.** Put the CA in
