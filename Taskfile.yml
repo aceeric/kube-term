@@ -284,3 +284,15 @@ tasks:
       - >-
         helm upgrade --install kube-term charts/kube-term -n {{.NAMESPACE}} --create-namespace
         -f {{.VALUES}}{{if .CA_FILE}} --set-file auth.oidc.tls.ca={{.CA_FILE}}{{end}}
+
+  badges-branch:
+    desc: Initialize orphan badges branch if it does not exist
+    status:
+      - git show-ref --verify --quiet refs/heads/badges
+      - git ls-remote --exit-code --heads origin badges
+    cmds:
+      - git checkout --orphan badges
+      - git rm -rf .
+      - git commit --allow-empty -m "Initialize badges branch"
+      - git push origin badges
+      - git checkout main
