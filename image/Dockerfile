@@ -19,7 +19,7 @@ ARG GO_VERSION=1.27
 # ---------------------------------------------------------------------------
 FROM docker.io/library/alpine:${ALPINE_VERSION} AS tools
 
-RUN apk add --no-cache bash coreutils curl git
+RUN apk add --no-cache bash coreutils curl git jq yq
 
 # Empty means "newest stable". "X.Y" means newest patch of that minor.
 ARG KUBECTL_VERSION=""
