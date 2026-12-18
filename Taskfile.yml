@@ -328,12 +328,13 @@ tasks:
       - ./scripts/release-notes {{.TAG}}
 
   bump-chart:
-    desc: "Set version and appVersion in Chart.yaml (the image tag the chart defaults to). E.g.: task bump-chart CHART_VERSION_NEW=1.1.0"
+    desc: "Set version, appVersion and the Artifact Hub image tag in Chart.yaml (the image tag the chart defaults to). E.g.: task bump-chart CHART_VERSION_NEW=1.1.0"
     requires:
       vars: [CHART_VERSION_NEW]
     cmds:
       - 'sed -i "s/^version:.*/version: {{.CHART_VERSION_NEW}}/" {{.CHART_DIR}}/Chart.yaml'
       - 'sed -i "s/^appVersion:.*/appVersion: {{.CHART_VERSION_NEW}}/" {{.CHART_DIR}}/Chart.yaml'
+      - 'sed -i "s|^\(      image: ghcr.io/aceeric/kube-term:\).*|\1{{.CHART_VERSION_NEW}}|" {{.CHART_DIR}}/Chart.yaml'
 
   chart-install:
     desc: Install or upgrade the chart (VALUES=<file>, NAMESPACE=kube-term; CA_FILE=<pem> sets auth.oidc.tls.ca from a file)

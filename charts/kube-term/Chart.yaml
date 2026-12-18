@@ -17,3 +17,10 @@ kubeVersion: ">=1.30.0-0"
 maintainers:
 - name: Eric Ace
   url: https://github.com/aceeric
+annotations:
+  # The image Artifact Hub lists and scans. It can't find it by rendering the
+  # chart: the default values are refused (no auth method). The tag follows
+  # appVersion: task bump-chart sets both, release.yml checks them.
+  artifacthub.io/images: |
+    - name: kube-term
+      image: ghcr.io/aceeric/kube-term:1.1.0

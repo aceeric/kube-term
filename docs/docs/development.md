@@ -17,7 +17,7 @@ written.
 - Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up `:latest`
 - Docs: mkdocs build and preview
 - Releasing: versions, changelog, release notes
-  - `task bump-chart CHART_VERSION_NEW=n.n.n` (version and appVersion), a `## n.n.n` CHANGELOG section, optional `release-notes/n.n.n.md`, tag `n.n.n` (`n.n.n-xxx` for a pre-release), push
+  - `task bump-chart CHART_VERSION_NEW=n.n.n` (version, appVersion and the `artifacthub.io/images` tag, which Artifact Hub lists and scans: it can't detect the image because the default values are refused), a `## n.n.n` CHANGELOG section, optional `release-notes/n.n.n.md`, tag `n.n.n` (`n.n.n-xxx` for a pre-release), push
   - `task release-notes TAG=<ref>` to preview the GitHub release notes
 - GitHub workflows (`.github/workflows`)
   - unit-test.yml (every push): the front's tests with the coverage badge, `chart-lint`, `chart-test`, `chart-kubeconform`

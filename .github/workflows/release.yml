@@ -43,13 +43,14 @@ jobs:
           ver="$tag"
           chart_ver="$(awk '/^version:/ {print $2}' charts/kube-term/Chart.yaml)"
           app_ver="$(awk '/^appVersion:/ {print $2}' charts/kube-term/Chart.yaml)"
+          ah_ver="$(sed -n 's|^ *image: ghcr.io/aceeric/kube-term:||p' charts/kube-term/Chart.yaml)"
           if [[ "$ver" == *-* ]]; then
             echo "Pre-release $tag: skipping strict checks (chart version is $chart_ver)"
             exit 0
           fi
           rc=0
-          if [[ "$chart_ver" != "$ver" || "$app_ver" != "$ver" ]]; then
-            echo "::error::Chart.yaml version is $chart_ver and appVersion $app_ver, but the tag is $tag. Run 'task bump-chart CHART_VERSION_NEW=$ver'."
+          if [[ "$chart_ver" != "$ver" || "$app_ver" != "$ver" || "$ah_ver" != "$ver" ]]; then
+            echo "::error::Chart.yaml version is $chart_ver, appVersion $app_ver and the artifacthub.io/images tag $ah_ver, but the tag is $tag. Run 'task bump-chart CHART_VERSION_NEW=$ver'."
             rc=1
           fi
           if ! grep -qx "## $ver" CHANGELOG.md; then
