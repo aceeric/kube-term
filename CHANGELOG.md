@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 1.1.0
+
+17-Dec-2026
+
+1. Update RBAC
+2. Move chart tests to helm-unittest
+
 ## 1.0.0
 
 16-Dec-2026

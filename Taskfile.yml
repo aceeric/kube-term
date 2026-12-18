@@ -322,7 +322,7 @@ tasks:
             charts/artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
 
   release-notes:
-    desc: Print GitHub release notes for TAG (CHANGELOG section + commits since the last release)
+    desc: Print GitHub release notes for TAG (CHANGELOG section + commits since the last release before TAG)
     silent: true
     cmds:
       - ./scripts/release-notes {{.TAG}}
