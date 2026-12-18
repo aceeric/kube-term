@@ -2,6 +2,18 @@
 
 Each kube-term version, newest first: what changed and what to do. Rebuild the image (`task image image-export`) and redeploy (`task kustomize-deploy AUTH=<auth> TLS=<tls> [MODE=per-session]`) unless a section says otherwise.
 
+## Upgrading to the helm-unittest chart tests
+
+- No change to the chart or the image: nothing to redeploy.
+- **The chart's tests are helm-unittest suites** in `charts/kube-term/tests`
+  (excluded from the package by `.helmignore`). `task chart-test` runs them
+  in a container (`HELM_UNITTEST_IMAGE`), and the new
+  `task chart-kubeconform` checks the rendered manifests with kubeconform in
+  a container (`KUBECONFORM_IMAGE`). Both need Docker; Python is no longer
+  needed. `test/chart/test_chart.py` and the front's `TestChartConfig` are
+  removed. The admission policies' CEL, Pod Security, the front reading the
+  chart's configuration and NOTES.txt are now checked by hand.
+
 ## Upgrading to the appDev read catalog version
 
 - **appDev roles can read more custom resources.** The chart adds a static

@@ -1,0 +1,15 @@
+# The smallest oidc values; validate_test.yaml changes one thing in them.
+externalUrl: https://x.io
+httpRoute:
+  parentRef:
+    name: gateway
+    namespace: gateway-ns
+    sectionName: https
+auth:
+  oidc:
+    enabled: true
+    issuerUrl: https://idp.example/realms/r
+    clientId: kube-term
+    groups:
+    - name: g
+      role: devops

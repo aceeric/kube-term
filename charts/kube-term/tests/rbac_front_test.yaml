@@ -1,0 +1,125 @@
+# Session management in its namespace, and impersonation of the session
+# user, the roles' groups and the user extra only.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: The front's RBAC
+templates:
+- templates/rbac-front.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: manages sessions and impersonates only the session identity
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 4
+  - isKind:
+      of: Role
+    documentIndex: 0
+  - equal:
+      path: metadata.name
+      value: kube-term-sessions
+    documentIndex: 0
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - ''
+        resources:
+        - pods
+        verbs:
+        - create
+        - get
+        - list
+        - delete
+      - apiGroups:
+        - ''
+        resources:
+        - secrets
+        verbs:
+        - create
+        - list
+        - delete
+    documentIndex: 0
+  - isKind:
+      of: RoleBinding
+    documentIndex: 1
+  - equal:
+      path: metadata.name
+      value: kube-term-sessions
+    documentIndex: 1
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: Role
+        name: kube-term-sessions
+    documentIndex: 1
+  - equal:
+      path: subjects
+      value:
+      - kind: ServiceAccount
+        name: kube-term-front
+        namespace: kube-term
+    documentIndex: 1
+  - isKind:
+      of: ClusterRole
+    documentIndex: 2
+  - equal:
+      path: metadata.name
+      value: kube-term-front-impersonate
+    documentIndex: 2
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - ''
+        resources:
+        - users
+        resourceNames:
+        - kube-term:session
+        verbs:
+        - impersonate
+      - apiGroups:
+        - ''
+        resources:
+        - groups
+        resourceNames:
+        - kube-term:team-a
+        - kube-term:devops
+        - kube-term:auditors
+        verbs:
+        - impersonate
+      - apiGroups:
+        - authentication.k8s.io
+        resources:
+        - userextras/kube-term.io/user
+        verbs:
+        - impersonate
+    documentIndex: 2
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 3
+  - equal:
+      path: metadata.name
+      value: kube-term-front-impersonate
+    documentIndex: 3
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-front-impersonate
+    documentIndex: 3
+  - equal:
+      path: subjects
+      value:
+      - kind: ServiceAccount
+        name: kube-term-front
+        namespace: kube-term
+    documentIndex: 3

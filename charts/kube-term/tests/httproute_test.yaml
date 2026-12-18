@@ -1,0 +1,44 @@
+# A fully populated route: parent with sectionName, hostname, base path.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: HTTPRoute
+templates:
+- templates/httproute.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: routes the base path to the front
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - isKind:
+      of: HTTPRoute
+  - equal:
+      path: metadata.name
+      value: kube-term
+  - equal:
+      path: spec.parentRefs
+      value:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: gateway
+        namespace: gateway-ns
+        sectionName: https
+  - equal:
+      path: spec.hostnames
+      value:
+      - kube-term.example.com
+  - equal:
+      path: spec.rules
+      value:
+      - matches:
+        - path:
+            type: PathPrefix
+            value: /terminal
+        backendRefs:
+        - name: kube-term
+          port: 8080

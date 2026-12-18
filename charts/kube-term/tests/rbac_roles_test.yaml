@@ -1,0 +1,294 @@
+# appDev (read, namespaces, per-role delete) and devops (cluster-admin)
+# bindings; nothing for the external role.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: Role rights
+templates:
+- templates/rbac-roles.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: binds appDev and devops groups
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 8
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 0
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-view
+    documentIndex: 0
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: view
+    documentIndex: 0
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 0
+  - isKind:
+      of: ClusterRole
+    documentIndex: 1
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-cluster-read
+    documentIndex: 1
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - ''
+        resources:
+        - namespaces
+        - nodes
+        - persistentvolumes
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - storage.k8s.io
+        resources:
+        - storageclasses
+        - csidrivers
+        - csinodes
+        - volumeattachments
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - apiextensions.k8s.io
+        resources:
+        - customresourcedefinitions
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - apiregistration.k8s.io
+        resources:
+        - apiservices
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - networking.k8s.io
+        resources:
+        - ingressclasses
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - gateway.networking.k8s.io
+        resources:
+        - gatewayclasses
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - scheduling.k8s.io
+        resources:
+        - priorityclasses
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - node.k8s.io
+        resources:
+        - runtimeclasses
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - rbac.authorization.k8s.io
+        resources:
+        - clusterroles
+        - clusterrolebindings
+        - roles
+        - rolebindings
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - admissionregistration.k8s.io
+        resources:
+        - mutatingwebhookconfigurations
+        - validatingwebhookconfigurations
+        - validatingadmissionpolicies
+        - validatingadmissionpolicybindings
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - certificates.k8s.io
+        resources:
+        - certificatesigningrequests
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - metrics.k8s.io
+        resources:
+        - nodes
+        - pods
+        verbs:
+        - get
+        - list
+    documentIndex: 1
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 2
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-cluster-read
+    documentIndex: 2
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-appdev-cluster-read
+    documentIndex: 2
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 2
+  - isKind:
+      of: ClusterRole
+    documentIndex: 3
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-namespaces
+    documentIndex: 3
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - ''
+        resources:
+        - namespaces
+        verbs:
+        - create
+      - apiGroups:
+        - rbac.authorization.k8s.io
+        resources:
+        - rolebindings
+        verbs:
+        - create
+      - apiGroups:
+        - rbac.authorization.k8s.io
+        resources:
+        - clusterroles
+        resourceNames:
+        - cluster-admin
+        verbs:
+        - bind
+    documentIndex: 3
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 4
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-namespaces
+    documentIndex: 4
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-appdev-namespaces
+    documentIndex: 4
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 4
+  - isKind:
+      of: ClusterRole
+    documentIndex: 5
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-team-a-7e2198
+    documentIndex: 5
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - ''
+        resources:
+        - namespaces
+        resourceNames:
+        - appdev1
+        - appdev2
+        verbs:
+        - delete
+    documentIndex: 5
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 6
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-team-a-7e2198
+    documentIndex: 6
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-appdev-team-a-7e2198
+    documentIndex: 6
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 6
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 7
+  - equal:
+      path: metadata.name
+      value: kube-term-devops
+    documentIndex: 7
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+    documentIndex: 7
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:devops
+    documentIndex: 7

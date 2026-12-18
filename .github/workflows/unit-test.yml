@@ -35,19 +35,15 @@ jobs:
           git-token: ${{ secrets.MY_TOKEN }}
           git-branch: badges
 
-      - name: Setup Python
-        uses: actions/setup-python@v7
-        with:
-          python-version: 3.x
-
       - name: Install Helm
         uses: azure/setup-helm@v5
         with:
           # The version kube-term is developed and tested with.
           version: v4.1.1
 
+      # chart-test and chart-kubeconform run helm-unittest and kubeconform
+      # in containers (HELM_UNITTEST_IMAGE, KUBECONFORM_IMAGE in Taskfile.yml).
       - name: Test the chart
         shell: bash
         run: |
-          pip install pyyaml jsonschema kubernetes-validate cel-python
-          task chart-lint chart-test
+          task chart-lint chart-test chart-kubeconform

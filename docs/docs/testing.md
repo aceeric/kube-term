@@ -11,7 +11,10 @@ written.
 
 - Automated
   - The front's Go tests (and race detector)
-  - The chart test driver: cases, refusals, what each checks (schema, Kubernetes schema, Pod Security, CEL, the front's loader)
+  - The chart's helm-unittest suites (`charts/kube-term/tests`, `task chart-test`): one suite per template, values in `tests/values`, refused values in `validate_test.yaml`; expected values are the chart's own output, so a deliberate template change updates them
+  - `task chart-kubeconform`: the rendered manifests against the Kubernetes and Gateway API schemas
+  - Both run in containers (`HELM_UNITTEST_IMAGE`, `KUBECONFORM_IMAGE`)
+  - Not automated, checked by hand: the admission policies' CEL, Pod Security, the front reading the chart's configuration, NOTES.txt
 - Manual checks on a cluster
   - Login and rejections with the mock IdP
   - appDev checks (namespaces, read, refusals, policies, Pod Security, metadata)

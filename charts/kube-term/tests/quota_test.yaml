@@ -1,0 +1,26 @@
+# The per-session backstop.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: ResourceQuota
+templates:
+- templates/quota.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: limits pods
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - isKind:
+      of: ResourceQuota
+  - equal:
+      path: metadata.name
+      value: kube-term
+  - equal:
+      path: spec.hard
+      value:
+        pods: '60'

@@ -1,0 +1,6 @@
+# The smallest basic values; validate_test.yaml changes one thing in them.
+httpRoute:
+  enabled: false
+auth:
+  basic:
+    enabled: true

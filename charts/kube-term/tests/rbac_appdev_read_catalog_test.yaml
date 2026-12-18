@@ -1,0 +1,185 @@
+# The static catalog role and its binding. The expected rules are the
+# catalog itself: change them here when changing the catalog.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: appDev read catalog
+templates:
+- templates/rbac-appdev-read-catalog.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: read rules bound to appDev groups
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 2
+  - isKind:
+      of: ClusterRole
+    documentIndex: 0
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-read-catalog
+    documentIndex: 0
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - gateway.networking.k8s.io
+        - gateway.networking.x-k8s.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - cert-manager.io
+        - acme.cert-manager.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - networking.istio.io
+        - security.istio.io
+        - telemetry.istio.io
+        - extensions.istio.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - argoproj.io
+        resources:
+        - rollouts
+        - analysisruns
+        - analysistemplates
+        - clusteranalysistemplates
+        - experiments
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - monitoring.coreos.com
+        resources:
+        - servicemonitors
+        - podmonitors
+        - probes
+        - prometheusrules
+        - prometheuses
+        - alertmanagers
+        - thanosrulers
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - external-secrets.io
+        resources:
+        - externalsecrets
+        - clusterexternalsecrets
+        - pushsecrets
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - keda.sh
+        resources:
+        - scaledobjects
+        - scaledjobs
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - autoscaling.k8s.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - snapshot.storage.k8s.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - cilium.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - kyverno.io
+        - policies.kyverno.io
+        - reports.kyverno.io
+        - wgpolicyk8s.io
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - karpenter.sh
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+      - apiGroups:
+        - elbv2.k8s.aws
+        resources:
+        - '*'
+        verbs:
+        - get
+        - list
+        - watch
+    documentIndex: 0
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 1
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-read-catalog
+    documentIndex: 1
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-appdev-read-catalog
+    documentIndex: 1
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 1
+- it: none when appDev.readCatalog is false
+  values:
+  - values/oidc-session.yaml
+  set:
+    appDev.readCatalog: false
+  asserts:
+  - hasDocuments:
+      count: 0

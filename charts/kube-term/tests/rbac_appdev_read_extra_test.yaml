@@ -1,0 +1,61 @@
+# appDev.extraReadRules: rendered with the read verbs, bound to appDev.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: appDev extra read rules
+templates:
+- templates/rbac-appdev-read-extra.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: extra rules bound to appDev groups
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 2
+  - isKind:
+      of: ClusterRole
+    documentIndex: 0
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-read-extra
+    documentIndex: 0
+  - equal:
+      path: rules
+      value:
+      - apiGroups:
+        - example.com
+        resources:
+        - widgets
+        resourceNames:
+        - w1
+        verbs:
+        - get
+        - list
+        - watch
+    documentIndex: 0
+  - isKind:
+      of: ClusterRoleBinding
+    documentIndex: 1
+  - equal:
+      path: metadata.name
+      value: kube-term-appdev-read-extra
+    documentIndex: 1
+  - equal:
+      path: roleRef
+      value:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: kube-term-appdev-read-extra
+    documentIndex: 1
+  - equal:
+      path: subjects
+      value:
+      - kind: Group
+        apiGroup: rbac.authorization.k8s.io
+        name: kube-term:team-a
+    documentIndex: 1

@@ -1,0 +1,20 @@
+# Single-pod mode with OIDC and an appDev role.
+mode: singlePod
+externalUrl: https://kube-term.example.com
+httpRoute:
+  parentRef:
+    name: gateway
+    namespace: gateway-ns
+auth:
+  oidc:
+    enabled: true
+    issuerUrl: https://idp.example.com/realms/r
+    clientId: kube-term
+    existingSecret: idp-client
+    existingSecretKey: secret
+    groups:
+      - name: /team-a
+      - name: team-b
+    singlePod:
+      role: appDev
+      namespaces: [appdev1, project-x]

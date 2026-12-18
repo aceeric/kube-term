@@ -9,3 +9,4 @@
 .idea/
 .vscode/
 README.md.gotmpl
+tests/

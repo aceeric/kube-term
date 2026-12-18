@@ -5,7 +5,7 @@ version: '3'
 #   task image TAG=v0.1.0
 #
 # The GitHub workflows (.github/workflows) use: test, vulncheck, chart-lint,
-# chart-test, image-push, image-archive, chart-docs, chart-package,
+# chart-test, chart-kubeconform, image-push, image-archive, chart-docs, chart-package,
 # chart-push. Releasing: see release.yml (tag n.n.n after
 # `task bump-chart CHART_VERSION_NEW=n.n.n` and a `## n.n.n` CHANGELOG section).
 
@@ -31,6 +31,13 @@ vars:
     sh: awk '/^version:/ {print $2}' charts/kube-term/Chart.yaml
   # oras for chart-artifacthub, run in a container (pin by digest if you like).
   ORAS_IMAGE: ghcr.io/oras-project/oras:v1.4.0
+  # The chart's tests, run in containers (pin by digest if you like):
+  # helm-unittest (its tag is <helm>-<plugin>) for chart-test, and
+  # kubeconform for chart-kubeconform.
+  HELM_UNITTEST_IMAGE: helmunittest/helm-unittest:4.1.1-1.2.0
+  KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.8.0
+  # The Kubernetes schema chart-kubeconform checks against.
+  KUBERNETES_VERSION: 1.34.0
   # The chart is published as oci://ghcr.io/aceeric/charts/kube-term:<CHART_VERSION>.
   CHART_REPO: oci://{{.REGISTRY}}/{{.ORG}}/charts
   # The chart's release namespace (chart-install, admin-creds).
@@ -206,13 +213,61 @@ tasks:
       - helm lint charts/kube-term -f test/chart/lint-values.yaml
 
   chart-test:
-    desc: Render the Helm chart for every case and check it
+    desc: Run the chart's helm-unittest suites (needs docker)
     summary: |
-      Render the Helm chart for every case and check it, and the front's reading of it
-      (needs helm, go, python3 with PyYAML and jsonschema; kubernetes-validate and cel-python
-      optional) 
+      Run the chart's helm-unittest suites (charts/kube-term/tests) from
+      HELM_UNITTEST_IMAGE. The container gets only the chart (read-only), no
+      network, no capabilities and no privilege escalation, and runs as your
+      user with a read-only root filesystem. helm-unittest writes into the
+      chart (tests/__snapshot__), so it runs on a copy in the container's /tmp.
+    preconditions:
+      - sh: command -v docker
+        msg: "docker not found."
     cmds:
-      - python3 test/chart/test_chart.py
+      - |
+        docker run --rm \
+          --user "$(id -u):$(id -g)" \
+          --network none \
+          --read-only --tmpfs /tmp \
+          --cap-drop ALL --security-opt no-new-privileges \
+          -e HOME=/tmp \
+          -v "{{.ROOT_DIR}}/{{.CHART_DIR}}:/chart:ro" \
+          --entrypoint /bin/sh \
+          {{.HELM_UNITTEST_IMAGE}} \
+          -c 'cp -R /chart /tmp/kube-term && helm unittest --strict /tmp/kube-term'
+
+  chart-kubeconform:
+    desc: Check the chart's rendered manifests against the Kubernetes schema (needs helm, docker)
+    summary: |
+      Render the chart with each values file in charts/kube-term/tests/values
+      and check the manifests with kubeconform from KUBECONFORM_IMAGE, against
+      the Kubernetes KUBERNETES_VERSION schema and, for the HTTPRoute, the
+      Gateway API schema from the CRDs-catalog. kubeconform downloads the
+      schemas; the container gets the manifests on stdin and nothing else, and
+      runs as your user with a read-only root filesystem, no capabilities and
+      no privilege escalation.
+    preconditions:
+      - sh: command -v docker
+        msg: "docker not found."
+    cmds:
+      - for: { var: VALUES_FILES }
+        cmd: |
+          set -o pipefail
+          echo "{{.ITEM}}"
+          helm template kube-term {{.CHART_DIR}} --namespace kube-term -f "{{.ITEM}}" \
+          | docker run --rm -i \
+              --user "$(id -u):$(id -g)" \
+              --read-only \
+              --cap-drop ALL --security-opt no-new-privileges \
+              {{.KUBECONFORM_IMAGE}} \
+              -strict -summary -kubernetes-version {{.KUBERNETES_VERSION}} \
+              -schema-location default \
+              -schema-location {{.SCHEMA_LOC}}
+    vars:
+      GITREPO: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main
+      SCHEMA_LOC: '{{.GITREPO}}/{{"{{"}}.Group{{"}}"}}/{{"{{"}}.ResourceKind{{"}}"}}_{{"{{"}}.ResourceAPIVersion{{"}}"}}.json'
+      VALUES_FILES:
+        sh: ls {{.CHART_DIR}}/tests/values/*.yaml | grep -v '/minimal-'
 
   chart-docs:
     desc: Regenerate charts/kube-term/README.md from README.md.gotmpl and values.yaml (needs helm-docs)

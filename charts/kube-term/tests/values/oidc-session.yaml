@@ -1,0 +1,45 @@
+# Per-session mode with OIDC, every option worth checking set: used by the
+# unit tests and by `task chart-kubeconform`.
+mode: perSessionPods
+externalUrl: https://kube-term.example.com
+basePath: /terminal
+httpRoute:
+  enabled: true
+  hostname: kube-term.example.com
+  parentRef:
+    name: gateway
+    namespace: gateway-ns
+    sectionName: https
+auth:
+  oidc:
+    enabled: true
+    issuerUrl: https://idp.example.com/realms/r
+    clientId: kube-term
+    clientSecret: client-secret-value
+    tls:
+      ca: |
+        -----BEGIN CERTIFICATE-----
+        MIIBtest
+        -----END CERTIFICATE-----
+    groups:
+      - name: /team-a
+        role: appDev
+        namespaces: [appdev1, appdev2]
+      - name: devops
+        role: devops
+      - name: auditors
+        role: external
+appDev:
+  extraReadRules:
+    - apiGroups: [example.com]
+      resources: [widgets]
+      resourceNames: [w1]
+networkPolicy:
+  enabled: true
+  blockInstanceMetadata: true
+sessionPod:
+  nodeSelector:
+    pool: terminals
+  priorityClassName: low
+imagePullSecrets:
+  - name: regcred

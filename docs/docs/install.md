@@ -158,8 +158,7 @@ each have a role (per-session: their own group `kube-term:user-<name>`), from
 `KUBE_TERM_BASIC_USERS_FILE`. Session pod scheduling (`sessionPod.*`) reaches
 the front through `KUBE_TERM_SESSION_POD_FILE`.
 
-Test it: `task chart-test` renders it for seven cases and 36 values it must
-refuse, validates the objects and the values schema, evaluates the
-admission policies' CEL, checks Pod Security `restricted`, and runs the
-rendered configuration through the front's own loader. On dtk: see
+Test it: `task chart-test` runs the chart's helm-unittest suites
+(`charts/kube-term/tests`) and `task chart-kubeconform` checks the rendered
+manifests against the Kubernetes schema, both in containers. On dtk: see
 "Install".

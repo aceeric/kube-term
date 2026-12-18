@@ -1,0 +1,53 @@
+# Each key of the chart's ConfigMap (per-session, OIDC with a CA).
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: ConfigMap
+templates:
+- templates/configmap.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: renders every key
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - isKind:
+      of: ConfigMap
+  - equal:
+      path: metadata.name
+      value: kube-term
+  - hasDocuments:
+      count: 1
+  - equal:
+      path: data["client-options"]
+      value: |
+        fontSize=13
+        fontFamily=Consolas,Liberation Mono,Menlo,Courier,monospace
+        fontWeight=normal
+        fontWeightBold=bold
+        lineHeight=1
+        letterSpacing=0
+        cursorStyle=block
+        cursorBlink=false
+        scrollback=1000
+        disableLeaveAlert=false
+        rendererType=webgl
+        theme={"background":"#ffffff","black":"#000000","blue":"#0225c7","brightBlack":"#555555","brightBlue":"#3b5bdb","brightCyan":"#00807f","brightGreen":"#2a822a","brightMagenta":"#a832a8","brightRed":"#d42a18","brightWhite":"#404040","brightYellow":"#866a00","cursor":"#000000","cursorAccent":"#ffffff","cyan":"#007a7a","foreground":"#000000","green":"#007f00","magenta":"#b200b2","red":"#c91b00","selectionBackground":"#b5d5ff","white":"#6e6e6e","yellow":"#8a6d00"}
+  - equal:
+      path: data["roles.json"]
+      value: |
+        {"auditors":{"namespaces":[]},"devops":{"namespaces":[]},"team-a":{"namespaces":["appdev1","appdev2"]}}
+  - equal:
+      path: data["session-pod.json"]
+      value: |
+        {"affinity":{},"annotations":{},"homeSizeLimit":"1Gi","imagePullSecrets":["regcred"],"labels":{},"nodeSelector":{"pool":"terminals"},"priorityClassName":"low","resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"128Mi"}},"tolerations":[]}
+  - equal:
+      path: data["oidc-ca.crt"]
+      value: |
+        -----BEGIN CERTIFICATE-----
+        MIIBtest
+        -----END CERTIFICATE-----

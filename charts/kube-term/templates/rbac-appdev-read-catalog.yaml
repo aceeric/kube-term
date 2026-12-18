@@ -12,7 +12,8 @@ when the operator is installed. When adding an operator:
     left out and why;
   - never the core group ("") here: `view` and the appdev-cluster-read role
     cover it, and `*` or subresources there reach Secrets and pods/exec.
-test/chart/test_chart.py checks these rules.
+tests/rbac_appdev_read_catalog_test.yaml expects exactly these rules: change it
+with them.
 */ -}}
 {{- $fullname := include "kube-term.fullname" . -}}
 {{- $subjects := include "kube-term.subjects" . | fromJson -}}

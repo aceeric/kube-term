@@ -13,14 +13,14 @@ written.
 - Building the image: Taskfile tasks, build args, pinning tool versions, registry/org/tag
 - How tools are installed (`image/tools.d`): version lookup, verified downloads, adding a tool
 - The front: Go module in `image/cmd`, standard library only, running its tests
-- The chart: lint, test driver, helm-docs
+- The chart: lint, helm-unittest suites and kubeconform (in containers), helm-docs
 - Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up `:latest`
 - Docs: mkdocs build and preview
 - Releasing: versions, changelog, release notes
   - `task bump-chart CHART_VERSION_NEW=n.n.n` (version and appVersion), a `## n.n.n` CHANGELOG section, optional `release-notes/n.n.n.md`, tag `n.n.n` (`n.n.n-xxx` for a pre-release), push
   - `task release-notes TAG=<ref>` to preview the GitHub release notes
 - GitHub workflows (`.github/workflows`)
-  - unit-test.yml (every push): the front's tests with the coverage badge, `chart-lint`, `chart-test`
+  - unit-test.yml (every push): the front's tests with the coverage badge, `chart-lint`, `chart-test`, `chart-kubeconform`
   - vulncheck.yml (every push): govulncheck on the front
   - docs.yml (push to main): mkdocs to GitHub Pages (`gh-pages` branch)
   - release.yml (version tag): preflight checks, then server.yml (multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, OCI archive) and chart.yml (`oci://ghcr.io/aceeric/charts/kube-term:<chart version>`), then the GitHub release with the archive, chart package and `SHA256SUMS`
@@ -47,7 +47,7 @@ image/                          everything the image is built from (the build co
   rootfs/etc/profile.d/kube-term.sh   kubeconfig (shared + per tab), completion, `k`/`kns`, prompt, banner, k9s config
   rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
 charts/kube-term/               the Helm chart (values.yaml, values.schema.json, README.md.gotmpl for helm-docs)
-test/chart/test_chart.py        renders and checks the chart (task chart-test)
+charts/kube-term/tests/         helm-unittest suites and their values (task chart-test, chart-kubeconform)
 test/chart/dtk-*.yaml           values for desktop-kubernetes; lint-values.yaml for task chart-lint
 docs/mkdocs.yml                 the documentation site (mkdocs, Material)
 docs/docs/UPGRADING.md          each version's changes and how to move to it
@@ -111,7 +111,8 @@ task chart-install VALUES=test/chart/dtk-oidc-session.yaml CA_FILE=$DTKROOT/gene
 task admin-creds                                        # basic auth only: print the users and passwords
 kubectl -n kube-term rollout restart deploy/kube-term   # pick up a rebuilt :latest image
 task test-front                                         # front's tests (needs Go; the image build runs them too)
-task chart-test                                         # render and check the chart (needs helm, go, python3)
+task chart-test                                         # helm-unittest suites (needs docker)
+task chart-kubeconform                                  # rendered manifests against the schemas (needs helm, docker)
 task chart-lint
 ```
 

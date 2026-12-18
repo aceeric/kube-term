@@ -418,3 +418,20 @@ Not yet run on a cluster, nor with real helm.
   sandbox's toolchain; `go.mod` says 1.27): the front uses nothing newer.
 
 Not yet run on a cluster.
+
+**helm-unittest chart tests:**
+
+- helm-unittest and kubeconform couldn't be run in the sandbox (no Docker,
+  and Docker Hub, ghcr.io and helm.sh are unreachable). The suites were
+  written to helm-unittest 1.2.0's documented syntax; every expected value
+  is the stand-in renderer's output for the test's values, with the chart's
+  version pinned to 9.9.9 as the suites pin it.
+- The 30 refusals in `validate_test.yaml` were checked against the stand-in
+  renderer (the chart's message) and `jsonschema` (where the schema refuses
+  first, its path is in the pattern).
+- Kubernetes 1.34.0 schemas and the CRDs-catalog's `httproute_v1.json`
+  checked to exist.
+- The front's tests still pass without `TestChartConfig` (Go 1.24, as
+  before).
+
+Not yet run: `task chart-test` and `task chart-kubeconform`.

@@ -1,0 +1,368 @@
+# The Deployment in each mode. configmap.yaml and secret.yaml are in scope
+# because the Deployment's checksum annotations include them; the
+# assertions select the Deployment's template.
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: Deployment
+templates:
+- templates/deployment.yaml
+- templates/configmap.yaml
+- templates/secret.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: 'single pod: front and terminal containers, the shared ServiceAccount'
+  values:
+  - values/oidc-single.yaml
+  asserts:
+  - isKind:
+      of: Deployment
+    template: templates/deployment.yaml
+  - equal:
+      path: metadata.name
+      value: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.replicas
+      value: 1
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.strategy
+      value:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.selector.matchLabels
+      value:
+        app.kubernetes.io/name: kube-term
+        app.kubernetes.io/instance: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: front
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.serviceAccountName
+      value: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.securityContext
+      value:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    template: templates/deployment.yaml
+  - lengthEqual:
+      path: spec.template.spec.containers
+      count: 2
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.volumes
+      value:
+      - name: config
+        configMap:
+          name: kube-term
+      - name: home
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: tmp
+        emptyDir:
+          sizeLimit: 256Mi
+      - name: client-options
+        configMap:
+          name: kube-term
+          items:
+          - key: client-options
+            path: client-options
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].name
+      value: front
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].image
+      value: ghcr.io/aceeric/kube-term:9.9.9
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].securityContext
+      value:
+        runAsUser: 1001
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].env
+      value:
+      - name: KUBE_TERM_MODE
+        value: single
+      - name: KUBE_TERM_BASE_PATH
+        value: /terminal
+      - name: KUBE_TERM_SESSION_MAX
+        value: 8h
+      - name: KUBE_TERM_IDLE_TIMEOUT
+        value: 30m
+      - name: KUBE_TERM_LOG_LEVEL
+        value: info
+      - name: KUBE_TERM_AUTH
+        value: oidc
+      - name: OIDC_ISSUER_URL
+        value: https://idp.example.com/realms/r
+      - name: OIDC_CLIENT_ID
+        value: kube-term
+      - name: OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: idp-client
+            key: secret
+      - name: OIDC_REDIRECT_URL
+        value: https://kube-term.example.com/terminal/oauth2/callback
+      - name: OIDC_SCOPES
+        value: openid profile
+      - name: OIDC_USERNAME_CLAIM
+        value: preferred_username
+      - name: OIDC_GROUPS_CLAIM
+        value: groups
+      - name: OIDC_ALLOWED_GROUPS
+        value: /team-a,team-b
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].volumeMounts
+      value:
+      - name: config
+        mountPath: /etc/kube-term/config
+        readOnly: true
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].ports
+      value:
+      - name: http
+        containerPort: 8080
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[1].name
+      value: terminal
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[1].image
+      value: ghcr.io/aceeric/kube-term:9.9.9
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[1].securityContext
+      value:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[1].env
+      value:
+      - name: TTYD_BASE_PATH
+        value: /terminal
+      - name: KUBE_TERM_SHARED_ROLE
+        value: appDev
+      - name: KUBE_TERM_NAMESPACES
+        value: appdev1 project-x
+      - name: KUBE_TERM_DEFAULT_NAMESPACE
+        value: appdev1
+      - name: KUBE_TERM_SERVICEACCOUNT
+        valueFrom:
+          fieldRef:
+            fieldPath: spec.serviceAccountName
+      - name: KUBE_TERM_POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.namespace
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[1].volumeMounts
+      value:
+      - name: home
+        mountPath: /home/terminal
+      - name: tmp
+        mountPath: /tmp
+      - name: client-options
+        mountPath: /etc/kube-term/terminal
+        readOnly: true
+    template: templates/deployment.yaml
+- it: 'per-session: front only, session settings, API proxy port'
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - isKind:
+      of: Deployment
+    template: templates/deployment.yaml
+  - equal:
+      path: metadata.name
+      value: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.replicas
+      value: 1
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.strategy
+      value:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.selector.matchLabels
+      value:
+        app.kubernetes.io/name: kube-term
+        app.kubernetes.io/instance: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.metadata.labels["app.kubernetes.io/component"]
+      value: front
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.serviceAccountName
+      value: kube-term-front
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.securityContext
+      value:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+    template: templates/deployment.yaml
+  - lengthEqual:
+      path: spec.template.spec.containers
+      count: 1
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.volumes
+      value:
+      - name: config
+        configMap:
+          name: kube-term
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].name
+      value: front
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].image
+      value: ghcr.io/aceeric/kube-term:9.9.9
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].securityContext
+      value:
+        runAsUser: 1001
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+          - ALL
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].env
+      value:
+      - name: KUBE_TERM_MODE
+        value: per-session
+      - name: KUBE_TERM_BASE_PATH
+        value: /terminal
+      - name: KUBE_TERM_SESSION_MAX
+        value: 8h
+      - name: KUBE_TERM_IDLE_TIMEOUT
+        value: 30m
+      - name: KUBE_TERM_LOG_LEVEL
+        value: info
+      - name: KUBE_TERM_AUTH
+        value: oidc
+      - name: OIDC_ISSUER_URL
+        value: https://idp.example.com/realms/r
+      - name: OIDC_CLIENT_ID
+        value: kube-term
+      - name: OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: kube-term-auth
+            key: client-secret
+      - name: OIDC_REDIRECT_URL
+        value: https://kube-term.example.com/terminal/oauth2/callback
+      - name: OIDC_SCOPES
+        value: openid profile
+      - name: OIDC_USERNAME_CLAIM
+        value: preferred_username
+      - name: OIDC_GROUPS_CLAIM
+        value: groups
+      - name: OIDC_ALLOWED_GROUPS
+        value: /team-a,devops,auditors
+      - name: OIDC_CA_FILE
+        value: /etc/kube-term/config/oidc-ca.crt
+      - name: KUBE_TERM_POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.namespace
+      - name: KUBE_TERM_POD_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.name
+      - name: KUBE_TERM_POD_UID
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.uid
+      - name: KUBE_TERM_SESSION_IMAGE
+        value: ghcr.io/aceeric/kube-term:9.9.9
+      - name: KUBE_TERM_SESSION_IMAGE_PULL_POLICY
+        value: IfNotPresent
+      - name: KUBE_TERM_SESSION_SERVICEACCOUNT
+        value: kube-term-session
+      - name: KUBE_TERM_SESSION_GRACE
+        value: 15s
+      - name: KUBE_TERM_SESSION_START_TIMEOUT
+        value: 90s
+      - name: KUBE_TERM_MAX_SESSION_PODS
+        value: '50'
+      - name: KUBE_TERM_MAX_SESSION_PODS_PER_USER
+        value: '3'
+      - name: KUBE_TERM_API_URL
+        value: https://kube-term-api.kube-term.svc:6443
+      - name: KUBE_TERM_TERMINAL_OPTIONS_FILE
+        value: /etc/kube-term/config/client-options
+      - name: KUBE_TERM_ROLES_FILE
+        value: /etc/kube-term/config/roles.json
+      - name: KUBE_TERM_SESSION_POD_FILE
+        value: /etc/kube-term/config/session-pod.json
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].volumeMounts
+      value:
+      - name: config
+        mountPath: /etc/kube-term/config
+        readOnly: true
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.containers[0].ports
+      value:
+      - name: http
+        containerPort: 8080
+      - name: api
+        containerPort: 6443
+    template: templates/deployment.yaml
+  - equal:
+      path: spec.template.spec.imagePullSecrets
+      value:
+      - name: regcred
+    template: templates/deployment.yaml

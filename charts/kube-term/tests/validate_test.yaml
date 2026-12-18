@@ -1,0 +1,304 @@
+# Values the chart refuses. Helm checks values.schema.json before it
+# renders, so where the schema also refuses a value, either error passes:
+# the schema's names the value's path, or its parent with the missing
+# property (Helm versions differ).
+suite: Refused values
+templates:
+- templates/validate.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+tests:
+- it: refuses no auth method
+  set:
+    httpRoute.parentRef.name: gateway
+  asserts:
+  - failedTemplate:
+      errorPattern: enable one of auth.oidc and auth.basic
+- it: refuses both auth methods
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.basic.enabled: true
+    auth.basic.users:
+    - password: p
+      role: devops
+      username: a
+  asserts:
+  - failedTemplate:
+      errorPattern: not both
+- it: refuses no issuerUrl
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.issuerUrl: null
+  asserts:
+  - failedTemplate:
+      errorPattern: 'issuerUrl is required|at ''/auth/oidc/issuerUrl''|at ''/auth/oidc'': missing propert(y|ies) ''issuerUrl'''
+- it: refuses no externalUrl
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    externalUrl: null
+  asserts:
+  - failedTemplate:
+      errorPattern: 'externalUrl is required|at ''/externalUrl''|at '''': missing propert(y|ies) ''externalUrl'''
+- it: refuses externalUrl with a path
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    externalUrl: https://x.io/terminal
+  asserts:
+  - failedTemplate:
+      errorPattern: 'without a path|at ''/externalUrl''|at '''': missing propert(y|ies) ''externalUrl'''
+- it: refuses no groups
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups: []
+  asserts:
+  - failedTemplate:
+      errorPattern: 'at least one group|at ''/auth/oidc/groups''|at ''/auth/oidc'': missing propert(y|ies) ''groups'''
+- it: refuses a group twice
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups:
+    - name: g
+      role: devops
+    - name: /g
+      role: devops
+  asserts:
+  - failedTemplate:
+      errorPattern: is listed twice
+- it: refuses a group name that is not a role name
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups:
+    - name: team a
+      role: devops
+  asserts:
+  - failedTemplate:
+      errorPattern: 'can''t be a role name|at ''/auth/oidc/groups/0/name''|at ''/auth/oidc/groups/0'': missing propert(y|ies) ''name'''
+- it: refuses the oauth2 group name
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups:
+    - name: oauth2
+      role: devops
+  asserts:
+  - failedTemplate:
+      errorPattern: can't be a role name
+- it: refuses a group without a role
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups:
+    - name: g
+  asserts:
+  - failedTemplate:
+      errorPattern: 'needs role|at ''/auth/oidc/groups/0''|at ''/auth/oidc/groups'': missing propert(y|ies) ''0'''
+- it: refuses appDev without namespaces
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.groups:
+    - name: g
+      role: appDev
+  asserts:
+  - failedTemplate:
+      errorPattern: has role appDev but no namespaces
+- it: refuses a CA that is not PEM
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.tls.ca: not a certificate
+  asserts:
+  - failedTemplate:
+      errorPattern: 'must be PEM|at ''/auth/oidc/tls/ca''|at ''/auth/oidc/tls'': missing propert(y|ies) ''ca'''
+- it: refuses clientSecret and existingSecret
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    auth.oidc.clientSecret: a
+    auth.oidc.existingSecret: b
+  asserts:
+  - failedTemplate:
+      errorPattern: not both
+- it: refuses a route without a parent
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    httpRoute.parentRef.name: null
+  asserts:
+  - failedTemplate:
+      errorPattern: 'httpRoute\.parentRef\.name|at ''/httpRoute/parentRef/name''|at ''/httpRoute/parentRef'': missing propert(y|ies) ''name'''
+- it: refuses a theme that is not JSON
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    clientOptions.theme: '{bad'
+  asserts:
+  - failedTemplate:
+      errorPattern: not valid JSON
+- it: refuses a fixed tab title
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    clientOptions.extra.titleFixed: x
+  asserts:
+  - failedTemplate:
+      errorPattern: tab title
+- it: refuses a quota below maxPods
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    perSession.maxPods: 100
+  asserts:
+  - failedTemplate:
+      errorPattern: at least perSession\.maxPods \+ 2
+- it: refuses single pod without a role
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    mode: singlePod
+    auth.oidc.singlePod.role: null
+  asserts:
+  - failedTemplate:
+      errorPattern: 'needs auth\.oidc\.singlePod\.role|at ''/auth/oidc/singlePod/role''|at ''/auth/oidc/singlePod'': missing propert(y|ies) ''role'''
+- it: refuses single pod appDev without namespaces
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    mode: singlePod
+  asserts:
+  - failedTemplate:
+      errorPattern: needs auth\.oidc\.singlePod\.namespaces
+- it: refuses basic without users
+  values:
+  - values/minimal-basic.yaml
+  asserts:
+  - failedTemplate:
+      errorPattern: 'at least one user|at ''/auth/basic/users''|at ''/auth/basic'': missing propert(y|ies) ''users'''
+- it: refuses a bad username
+  values:
+  - values/minimal-basic.yaml
+  set:
+    auth.basic.users:
+    - password: p
+      role: devops
+      username: Sally
+  asserts:
+  - failedTemplate:
+      errorPattern: 'username|at ''/auth/basic/users/0/username''|at ''/auth/basic/users/0'': missing propert(y|ies) ''username'''
+- it: refuses a user without a password
+  values:
+  - values/minimal-basic.yaml
+  set:
+    auth.basic.users:
+    - password: ''
+      role: devops
+      username: sally
+  asserts:
+  - failedTemplate:
+      errorPattern: 'no password|at ''/auth/basic/users/0/password''|at ''/auth/basic/users/0'': missing propert(y|ies) ''password'''
+- it: refuses a user twice
+  values:
+  - values/minimal-basic.yaml
+  set:
+    auth.basic.users:
+    - password: p
+      role: devops
+      username: a
+    - password: q
+      role: devops
+      username: a
+  asserts:
+  - failedTemplate:
+      errorPattern: twice
+- it: refuses a user without a role
+  values:
+  - values/minimal-basic.yaml
+  set:
+    auth.basic.users:
+    - username: a
+      password: p
+  asserts:
+  - failedTemplate:
+      errorPattern: 'needs role|at ''/auth/basic/users/0''|at ''/auth/basic/users'': missing propert(y|ies) ''0'''
+- it: refuses read rule with verbs
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - x.io
+      resources:
+      - a
+      verbs:
+      - create
+  asserts:
+  - failedTemplate:
+      errorPattern: 'the chart adds the read verbs|at ''/appDev/extraReadRules/0''|at ''/appDev/extraReadRules'': missing propert(y|ies) ''0'''
+- it: refuses read rule for every group
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - '*'
+      resources:
+      - a
+  asserts:
+  - failedTemplate:
+      errorPattern: 'would include the core group|at ''/appDev/extraReadRules/0/apiGroups/0''|at ''/appDev/extraReadRules/0/apiGroups'': missing propert(y|ies) ''0'''
+- it: refuses read rule for every core resource
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - ''
+      resources:
+      - '*'
+  asserts:
+  - failedTemplate:
+      errorPattern: 'isn''t allowed: no'
+- it: refuses read rule for secrets
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - ''
+      - x.io
+      resources:
+      - secrets
+  asserts:
+  - failedTemplate:
+      errorPattern: 'isn''t allowed: no'
+- it: refuses read rule for pods/exec
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - ''
+      resources:
+      - pods/exec
+  asserts:
+  - failedTemplate:
+      errorPattern: 'isn''t allowed: no'
+- it: refuses read rule without resources
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    appDev.extraReadRules:
+    - apiGroups:
+      - x.io
+      resources: []
+  asserts:
+  - failedTemplate:
+      errorPattern: 'must both be non-empty|at ''/appDev/extraReadRules/0/resources''|at ''/appDev/extraReadRules/0'': missing propert(y|ies) ''resources'''

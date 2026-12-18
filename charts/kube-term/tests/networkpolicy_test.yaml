@@ -1,0 +1,114 @@
+# Each policy (per-session, with instance metadata blocked).
+# Expected values are the chart's own output for these values: when a
+# template changes on purpose, update them here.
+suite: NetworkPolicies
+templates:
+- templates/networkpolicy.yaml
+release:
+  name: kube-term
+  namespace: kube-term
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+- it: 'session pods: only the front reaches ttyd'
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 3
+  - isKind:
+      of: NetworkPolicy
+    documentIndex: 0
+  - equal:
+      path: metadata.name
+      value: kube-term-session
+    documentIndex: 0
+  - equal:
+      path: spec
+      value:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: kube-term-session
+        policyTypes:
+        - Ingress
+        ingress:
+        - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: kube-term
+                app.kubernetes.io/instance: kube-term
+                app.kubernetes.io/component: front
+          ports:
+          - protocol: TCP
+            port: 7681
+    documentIndex: 0
+- it: 'the front: browser port open, API proxy from session pods only'
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 3
+  - isKind:
+      of: NetworkPolicy
+    documentIndex: 1
+  - equal:
+      path: metadata.name
+      value: kube-term-front
+    documentIndex: 1
+  - equal:
+      path: spec
+      value:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: kube-term
+            app.kubernetes.io/instance: kube-term
+            app.kubernetes.io/component: front
+        policyTypes:
+        - Ingress
+        ingress:
+        - ports:
+          - protocol: TCP
+            port: 8080
+        - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: kube-term-session
+          ports:
+          - protocol: TCP
+            port: 6443
+    documentIndex: 1
+- it: instance metadata blocked for kube-term's pods
+  values:
+  - values/oidc-session.yaml
+  asserts:
+  - hasDocuments:
+      count: 3
+  - isKind:
+      of: NetworkPolicy
+    documentIndex: 2
+  - equal:
+      path: metadata.name
+      value: kube-term-no-imds
+    documentIndex: 2
+  - equal:
+      path: spec
+      value:
+        podSelector:
+          matchExpressions:
+          - key: app.kubernetes.io/name
+            operator: In
+            values:
+            - kube-term
+            - kube-term-session
+        policyTypes:
+        - Egress
+        egress:
+        - to:
+          - namespaceSelector: {}
+        - to:
+          - ipBlock:
+              cidr: 0.0.0.0/0
+              except:
+              - 169.254.169.254/32
+    documentIndex: 2
