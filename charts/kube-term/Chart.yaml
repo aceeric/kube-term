@@ -1,8 +1,9 @@
 apiVersion: v2
 appVersion: 1.1.0
 name: kube-term
-description: Runs a terminal in a Kubernetes pod with kubectl, helm, k9s, and useful shell utils.
+description: Kube-term runs a terminal in a Kubernetes pod with kubectl, helm, k9s, and useful shell utils.
 home: https://github.com/aceeric/kube-term
+icon: https://raw.githubusercontent.com/aceeric/kube-term/main/resources/kube-term-logo-symbol-only.svg
 type: application
 keywords:
 - kubernetes
@@ -18,9 +19,12 @@ maintainers:
 - name: Eric Ace
   url: https://github.com/aceeric
 annotations:
-  # The image Artifact Hub lists and scans. It can't find it by rendering the
-  # chart: the default values are refused (no auth method). The tag follows
-  # appVersion: task bump-chart sets both, release.yml checks them.
+  artifacthub.io/category: web-applications
   artifacthub.io/images: |
     - name: kube-term
       image: ghcr.io/aceeric/kube-term:1.1.0
+  artifacthub.io/links: |
+    - name: Chart Source
+      url: https://github.com/aceeric/kube-term/charts/kube-term
+    - name: Upstream Project
+      url: https://github.com/aceeric/kube-term/tree

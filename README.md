@@ -1,14 +1,12 @@
 ![logo](resources/kube-term-logo.svg)
 
-# Kube-term (Pre-release)
-
 ![Version](https://img.shields.io/github/v/tag/aceeric/kube-term?label=Version&style=rounded-square)
 [![Unit tests](https://github.com/aceeric/kube-term/actions/workflows/unit-test.yml/badge.svg)](https://github.com/aceeric/kube-term/actions/workflows/unit-test.yml)
 [![Go Vuln Check](https://github.com/aceeric/kube-term/actions/workflows/vulncheck.yml/badge.svg)](https://github.com/aceeric/kube-term/actions/workflows/vulncheck.yml)
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kube-term)](https://artifacthub.io/packages/search?repo=kube-term)
 ![coverage](https://raw.githubusercontent.com/aceeric/kube-term/badges/.badges/main/coverage.svg)
 
-# Kube-term
+# Kube-term  (pre-release)
 
 Kube-term is a kubernetes app that provides users with a browser-based terminal
 _in cluster_ running [kubectl], [helm], and [k9s] in a Pod. It also includes
