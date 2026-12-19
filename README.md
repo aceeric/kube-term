@@ -1,3 +1,5 @@
+![logo](resources/kube-term-logo.svg)
+
 # Kube-term (Pre-release)
 
 ![Version](https://img.shields.io/github/v/tag/aceeric/kube-term?label=Version&style=rounded-square)
