@@ -1,0 +1,1154 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/testing/">
+      
+      
+        <link rel="prev" href="../development/">
+      
+      
+        <link rel="next" href="../UPGRADING/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Testing - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#testing" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Testing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-per-session-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test per-session mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-was-tested" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was tested
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../UPGRADING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TESTED/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What Was Tested
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-per-session-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test per-session mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-was-tested" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was tested
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">&para;</a></h1>
+<!--
+Stub. "To document" lists what this page should cover, as input for the
+page's text. "Material from the old README" is the README's former text on
+this subject, moved here as source material; delete it once the page is
+written.
+-->
+
+<h2 id="to-document">To document<a class="headerlink" href="#to-document" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Automated</li>
+<li>The front's Go tests (and race detector)</li>
+<li>The chart's helm-unittest suites (<code>charts/kube-term/tests</code>, <code>task chart-test</code>): one suite per template, values in <code>tests/values</code>, refused values in <code>validate_test.yaml</code>; expected values are the chart's own output, so a deliberate template change updates them</li>
+<li><code>task chart-kubeconform</code>: the rendered manifests against the Kubernetes and Gateway API schemas</li>
+<li>Both run in containers (<code>HELM_UNITTEST_IMAGE</code>, <code>KUBECONFORM_IMAGE</code>)</li>
+<li>Not automated, checked by hand: the admission policies' CEL, Pod Security, the front reading the chart's configuration, NOTES.txt</li>
+<li>Manual checks on a cluster</li>
+<li>Login and rejections with the mock IdP</li>
+<li>appDev checks (namespaces, read, refusals, policies, Pod Security, metadata)</li>
+<li>Per-session checks (lifecycle, roles, identity, impersonation refusal, streaming/exec, tokens ending, shell, network policy, idle timeout, caps, quota, restart)</li>
+<li>What was tested per release (link to What Was Tested)</li>
+</ul>
+<h2 id="material-from-the-old-readme">Material from the old README<a class="headerlink" href="#material-from-the-old-readme" title="Permanent link">&para;</a></h2>
+<h3 id="test">Test<a class="headerlink" href="#test" title="Permanent link">&para;</a></h3>
+<p>With <code>test/chart/dtk-oidc-session.yaml</code> installed, browse to
+<code>https://dtk.io/terminal/</code> (<code>http://</code> with <code>tls: none</code>; with <code>mtls</code>, pick your
+client certificate when Firefox asks). You're sent to mock-oauth2-server's
+login page, on port 8443:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Username</td>
+<td><code>alice</code></td>
+</tr>
+<tr>
+<td>Claims</td>
+<td><code>{"preferred_username": "alice", "groups": ["kube-term-app-dev"]}</code></td>
+</tr>
+</tbody>
+</table>
+<p>You land in the terminal (role kube-term-app-dev, an appDev role with
+<code>appdev1</code> and <code>appdev2</code>); the banner names alice and the role. Log in shapes
+like Keycloak's to keep testing realistic (<code>preferred_username</code>; groups may
+also be written <code>/kube-term-app-dev</code>). Check the rejections too (log out first
+at <code>https://dtk.io/terminal/oauth2/logout</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Claims</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>{"groups": ["someone-else"]}</code></td>
+<td>"Not authorized" (403), <code>login_denied</code> / <code>not_in_group</code></td>
+</tr>
+<tr>
+<td><code>{}</code></td>
+<td>same: no groups</td>
+</tr>
+<tr>
+<td><code>{"groups": ["kube-term-app-dev"], "aud": "x"}</code></td>
+<td>"Login failed", <code>invalid_id_token</code> (audience)</td>
+</tr>
+<tr>
+<td><code>{"groups": ["kube-term-app-dev"], "exp": 1}</code></td>
+<td>"Login failed", <code>invalid_id_token</code> (expired)</td>
+</tr>
+</tbody>
+</table>
+<p>and watch <code>kubectl -n kube-term logs deploy/kube-term -c front -f</code>. Then, in the
+terminal:</p>
+<div class="highlight"><pre><span></span><code>appns<span class="w"> </span>list<span class="w">                                   </span><span class="c1"># appdev1/appdev2 don't exist yet</span>
+appns<span class="w"> </span>create<span class="w"> </span>appdev1<span class="w">                         </span><span class="c1"># namespace + full-control RoleBinding</span>
+kubectl<span class="w"> </span>auth<span class="w"> </span>can-i<span class="w"> </span>create<span class="w"> </span>deployments<span class="w">        </span><span class="c1"># yes (default namespace is appdev1)</span>
+
+<span class="c1"># heredoc + helm</span>
+helm<span class="w"> </span>create<span class="w"> </span>demo
+cat<span class="w"> </span><span class="s">&lt;&lt;EOF &gt; demo-values.yaml</span>
+<span class="s">replicaCount: 1</span>
+<span class="s">service:</span>
+<span class="s">  type: ClusterIP</span>
+<span class="s">EOF</span>
+helm<span class="w"> </span>install<span class="w"> </span>demo<span class="w"> </span>./demo<span class="w"> </span>--values<span class="w"> </span>demo-values.yaml
+kubectl<span class="w"> </span>get<span class="w"> </span>pods
+helm<span class="w"> </span>uninstall<span class="w"> </span>demo
+
+<span class="c1"># read everywhere, but no Secrets or exec outside the role's namespaces</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>kube-system<span class="w">               </span><span class="c1"># works</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>secrets<span class="w"> </span>-n<span class="w"> </span>kube-system<span class="w">            </span><span class="c1"># Forbidden</span>
+kubectl<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-n<span class="w"> </span>kube-system<span class="w"> </span>&lt;a-pod&gt;<span class="w"> </span>--<span class="w"> </span>ls<span class="w">     </span><span class="c1"># Forbidden</span>
+kubectl<span class="w"> </span>get<span class="w"> </span>nodes<span class="w">                             </span><span class="c1"># works</span>
+
+<span class="c1"># what the policy stops</span>
+kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>jailbreak<span class="w">            </span><span class="c1"># denied by kube-term-appdev-namespaces</span>
+kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>appdev2<span class="w">              </span><span class="c1"># denied: no Pod Security label (use appns)</span>
+kubectl<span class="w"> </span>create<span class="w"> </span>rolebinding<span class="w"> </span>x<span class="w"> </span>--clusterrole<span class="o">=</span>cluster-admin<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--group<span class="o">=</span>kube-term:kube-term-app-dev<span class="w"> </span>-n<span class="w"> </span>kube-system<span class="w">   </span><span class="c1"># denied by kube-term-appdev-rolebindings</span>
+
+<span class="c1"># a privileged pod is refused by Pod Security</span>
+kubectl<span class="w"> </span>run<span class="w"> </span>priv<span class="w"> </span>--image<span class="o">=</span>busybox<span class="w"> </span>--privileged<span class="w"> </span>--<span class="w"> </span>sleep<span class="w"> </span>1h<span class="w">   </span><span class="c1"># Forbidden (baseline)</span>
+
+<span class="c1"># instance metadata is unreachable (should time out)</span>
+curl<span class="w"> </span>-m<span class="w"> </span><span class="m">3</span><span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://169.254.169.254/latest/api/token<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-H<span class="w"> </span><span class="s1">'X-aws-ec2-metadata-token-ttl-seconds: 60'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"blocked"</span>
+
+appns<span class="w"> </span>delete<span class="w"> </span>appdev1<span class="w">                         </span><span class="c1"># namespace and everything in it</span>
+</code></pre></div>
+<p><code>kns appdev2</code> switches the default namespace for kubectl, helm and k9s in
+<strong>this terminal only</strong> (each tab has its own); the prompt shows it, and <code>kns</code>
+alone prints it. The earlier jailbreak script now fails at its first line
+(<code>create ns jailbreak</code>).</p>
+<h3 id="test-per-session-mode">Test per-session mode<a class="headerlink" href="#test-per-session-mode" title="Permanent link">&para;</a></h3>
+<p>On dtk, with the mock IdP:</p>
+<ol>
+<li><code>task image image-export &amp;&amp; task chart-install VALUES=test/chart/dtk-oidc-session.yaml CA_FILE=$DTKROOT/generated/dtk-ca/ca.crt</code></li>
+<li>In one shell: <code>kubectl -n kube-term get pods -w</code></li>
+<li>Log in at <code>/terminal/</code> with the mock's default claims (one group,
+   <code>kube-term-app-dev</code>): redirected to <code>/terminal/kube-term-app-dev/</code>,
+   "Starting your kube-term-app-dev terminal…", then the terminal. A pod
+   <code>kube-term-session-&lt;hash&gt;-&lt;suffix&gt;</code> appears (annotations <code>kube-term.io/user</code>,
+   <code>kube-term.io/role</code>; <code>echo $KUBE_TERM_ROLE</code> in the terminal).</li>
+<li>Open a second tab at the same URL: same pod. Close one tab: the pod stays.
+   Close the other: the pod and its Secret go about 15 seconds later.</li>
+<li>Reload the page: same pod (<code>touch ~/x</code> survives the reload).</li>
+<li>Type <code>/terminal/devops/</code>: 403 "Not authorized", and a <code>role_denied</code> line
+   in the front's log. No pod.</li>
+<li>Log out, log in with
+   <code>{"preferred_username": "alice", "groups": ["kube-term-app-dev", "devops"]}</code>
+   (the example values allow both groups): <code>/terminal/</code> shows the role page.
+   Open each role in its own tab: two pods, <code>~/x</code> made in one isn't in the
+   other. Close the devops tab: only its pod goes.</li>
+<li>Log in as a second user (a private window, another <code>preferred_username</code>):
+   their own pods.</li>
+<li><code>kubectl -n kube-term logs deploy/kube-term</code> for the <code>session_pod_*</code> events
+   (with <code>role</code>), and <code>impersonation_check</code> at startup with nothing missing.</li>
+<li><strong>Identity.</strong> In the kube-term-app-dev tab: <code>kubectl auth whoami</code> shows
+   <code>kube-term:session</code>, groups <code>kube-term:kube-term-app-dev</code> and
+   <code>system:authenticated</code>, extra <code>kube-term.io/user: alice</code>. The appDev
+   checks from "Test" behave as before (<code>appns create appdev1</code>, read
+   everywhere, no Secrets in kube-system, <code>kubectl create namespace jailbreak</code>
+   denied by the policy). <code>ls /var/run/secrets/kubernetes.io</code> finds nothing.</li>
+<li>In the devops tab: <code>kubectl auth whoami</code> shows group <code>kube-term:devops</code>;
+   <code>kubectl get secrets -n kube-system</code> works (cluster-admin).</li>
+<li>In the app-dev tab: <code>kubectl get secrets -n kube-system --as-group=kube-term:devops</code>
+   is refused by kube-term ("sessions can't impersonate"), and the front logs
+   <code>api_denied</code> / <code>impersonation</code>.</li>
+<li><code>kubectl exec</code>, <code>kubectl logs -f</code>, <code>kubectl get pods -w</code>, <code>kubectl
+   port-forward</code> and k9s work through the proxy (in appdev1).</li>
+<li>Copy <code>~/.kube/config</code> aside, close the tab, wait 15s: the copied
+   kubeconfig gets "this session has ended" (401).</li>
+<li>Note: <code>kubectl auth can-i</code> adds the current namespace to its question, so
+   in appdev1 it says yes to cluster-scoped things like
+   <code>create clusterrolebindings</code> (the namespace's RoleBinding grants
+   cluster-admin there). Ask with <code>-A</code> for cluster scope.</li>
+<li><strong>Shell.</strong> Tab titles read <code>kube-term: devops</code> and
+   <code>kube-term: kube-term-app-dev</code>. The devops prompt and banner are red
+   (cluster-admin), the app-dev ones cyan, with the app namespaces line. Two
+   tabs in one role: <code>kns kube-system</code> in one leaves the other's prompt and
+   <code>kubectl get pods</code> in appdev1. <code>kns &lt;Tab&gt;</code> completes namespaces. <code>k9s</code>
+   opens in the tab's namespace. <code>ls /tmp/kube-term-tabs</code> shows one file per
+   open tab of that role; closing a tab removes its file.</li>
+<li>From the first user's terminal: <code>curl -s &lt;second pod's IP&gt;:7681</code> must fail
+   (NetworkPolicy); from the pod list, no credential or token in <code>kubectl get pod -o yaml</code>.</li>
+<li><strong>Idle timeout.</strong> <code>helm upgrade kube-term charts/kube-term -n kube-term
+   --reuse-values --set idleTimeout=2m</code>, open a terminal and leave it: after 2
+   minutes ttyd shows the connection closed, the front logs <code>terminal_session</code>
+   with <code>"ended":"idle"</code>, and the pod goes 15 seconds later. A terminal you
+   type into stays open; one running <code>kubectl get pods -w</code> with no typing
+   closes too. Set it back to <code>30m</code>.</li>
+<li><strong>Caps.</strong> The same with <code>--set perSession.maxPodsPerUser=1</code>, then open the
+   devops role and the kube-term-app-dev role as alice: the second shows "Too
+   many terminals" and the front logs <code>session_refused</code> (<code>user_capacity</code>).
+   Set it back to <code>3</code>.</li>
+<li><code>kubectl -n kube-term get resourcequota kube-term</code>: pods used vs. 60.
+   <code>kubectl -n kube-term get networkpolicy</code>: <code>kube-term-session</code> and
+   <code>kube-term-front</code>. From a pod outside kube-term (e.g. in appdev1),
+   <code>curl -k https://kube-term-api.kube-term.svc:6443/</code> should time out; from a
+   session terminal it answers 401.</li>
+<li><code>kubectl -n kube-term rollout restart deploy/kube-term</code>: all session pods
+   go with the old front.</li>
+</ol>
+<h3 id="what-was-tested">What was tested<a class="headerlink" href="#what-was-tested" title="Permanent link">&para;</a></h3>
+<p>See <a href="../TESTED/">TESTED.md</a>: what was tested before each delivery, and what was then run on a cluster.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../development/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Development">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Development
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../UPGRADING/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrading">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Upgrading
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

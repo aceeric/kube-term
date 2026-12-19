@@ -1,0 +1,1132 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/development/">
+      
+      
+        <link rel="prev" href="../limitations/">
+      
+      
+        <link rel="next" href="../testing/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Development - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#development" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Development
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-tools-are-installed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How tools are installed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#development-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development loop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../UPGRADING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TESTED/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What Was Tested
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layout
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#how-tools-are-installed" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How tools are installed
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#development-loop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development loop
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="development">Development<a class="headerlink" href="#development" title="Permanent link">&para;</a></h1>
+<!--
+Stub. "To document" lists what this page should cover, as input for the
+page's text. "Material from the old README" is the README's former text on
+this subject, moved here as source material; delete it once the page is
+written.
+-->
+
+<h2 id="to-document">To document<a class="headerlink" href="#to-document" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Repository layout</li>
+<li>Building the image: Taskfile tasks, build args, pinning tool versions, registry/org/tag</li>
+<li>How tools are installed (<code>image/tools.d</code>): version lookup, verified downloads, adding a tool</li>
+<li>The front: Go module in <code>image/cmd</code>, standard library only, running its tests</li>
+<li>The chart: lint, helm-unittest suites and kubeconform (in containers), helm-docs</li>
+<li>Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up <code>:latest</code></li>
+<li>Docs: mkdocs build and preview</li>
+<li>Releasing: versions, changelog, release notes</li>
+<li><code>task bump-chart CHART_VERSION_NEW=n.n.n</code> (version, appVersion and the <code>artifacthub.io/images</code> tag, which Artifact Hub lists and scans: it can't detect the image because the default values are refused), a <code>## n.n.n</code> CHANGELOG section, optional <code>release-notes/n.n.n.md</code>, tag <code>n.n.n</code> (<code>n.n.n-xxx</code> for a pre-release), push</li>
+<li><code>task release-notes TAG=&lt;ref&gt;</code> to preview the GitHub release notes</li>
+<li>GitHub workflows (<code>.github/workflows</code>)</li>
+<li>unit-test.yml (every push): the front's tests with the coverage badge, <code>chart-lint</code>, <code>chart-test</code>, <code>chart-kubeconform</code></li>
+<li>vulncheck.yml (every push): govulncheck on the front</li>
+<li>docs.yml (push to main): mkdocs to GitHub Pages (<code>gh-pages</code> branch)</li>
+<li>release.yml (version tag): preflight checks, then server.yml (multi-arch image to <code>ghcr.io/aceeric/kube-term:&lt;tag&gt;</code>, OCI archive) and chart.yml (<code>oci://ghcr.io/aceeric/charts/kube-term:&lt;chart version&gt;</code>), then the GitHub release with the archive, chart package and <code>SHA256SUMS</code></li>
+<li>Repository setup: secret <code>MY_TOKEN</code> (pushes the coverage badge to the <code>badges</code> branch); ghcr.io uses the workflow's own token; Pages from the <code>gh-pages</code> branch; make the ghcr.io packages public after the first push; Artifact Hub registration and <code>task chart-artifacthub</code> (oras in a container: <code>GHCR_USER</code>, <code>GHCR_TOKEN</code>)</li>
+</ul>
+<h2 id="material-from-the-old-readme">Material from the old README<a class="headerlink" href="#material-from-the-old-readme" title="Permanent link">&para;</a></h2>
+<h3 id="layout">Layout<a class="headerlink" href="#layout" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>Taskfile.yml                    build, export, chart install/test/lint/docs, credential tasks (`task` lists them)
+image/                          everything the image is built from (the build context)
+  Dockerfile                    stages: download tools, build the front, a small Alpine runtime
+  tools.d/
+    _common.bash                helpers: arch detection, version lookup, sha256 check
+    10-kubectl.sh               one script per tool, run in number order
+    20-helm.sh
+    30-ttyd.sh
+    40-k9s.sh                   k9s, plus its bundled skins
+  cmd/                          kube-term-front (Go module, standard library only) and its tests
+    options.go                  the chart's files: basic users, roles, session pod options
+  entrypoint.sh                 starts ttyd: loopback + --auth-header beside the front, or pod network + credential in a session pod
+  bin/appns                     create/delete the app namespaces
+  rootfs/etc/profile.d/kube-term.sh   kubeconfig (shared + per tab), completion, `k`/`kns`, prompt, banner, k9s config
+  rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
+charts/kube-term/               the Helm chart (values.yaml, values.schema.json, README.md.gotmpl for helm-docs)
+charts/kube-term/tests/         helm-unittest suites and their values (task chart-test, chart-kubeconform)
+test/chart/dtk-*.yaml           values for desktop-kubernetes; lint-values.yaml for task chart-lint
+docs/mkdocs.yml                 the documentation site (mkdocs, Material)
+docs/docs/UPGRADING.md          each version's changes and how to move to it
+docs/docs/TESTED.md             what was tested before each delivery
+</code></pre></div>
+<h4 id="how-tools-are-installed">How tools are installed<a class="headerlink" href="#how-tools-are-installed" title="Permanent link">&para;</a></h4>
+<p>Like <code>devbox-alma10/tools.d</code>, each tool in <code>image/tools.d</code> is a self-contained numbered script, and
+adding a tool means adding a script. Two differences, both to keep the image small:</p>
+<ul>
+<li><strong>Versions are looked up with <code>git ls-remote --tags</code></strong>, as in the devbox, so
+  there are no GitHub API calls and no API rate limit.</li>
+<li><strong>Official release binaries are downloaded and sha256-verified</strong> instead of
+  built from source. kubectl comes from <code>dl.k8s.io</code>, helm from <code>get.helm.sh</code>,
+  ttyd and k9s from their GitHub releases (plain download URLs, not the API).</li>
+</ul>
+<p>Everything happens in the first build stage, so <code>git</code>, <code>curl</code> and the downloads
+never reach the final image.</p>
+<p>Version build args (empty = newest stable):</p>
+<table>
+<thead>
+<tr>
+<th>Arg</th>
+<th>Example</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KUBECTL_VERSION</code></td>
+<td><code>1.35</code></td>
+<td>newest 1.35.x</td>
+</tr>
+<tr>
+<td><code>HELM_VERSION</code></td>
+<td><code>4.3.2</code></td>
+<td>exactly that version</td>
+</tr>
+<tr>
+<td><code>TTYD_VERSION</code></td>
+<td><code>1.7.7</code></td>
+<td>(ttyd tags have no <code>v</code>)</td>
+</tr>
+<tr>
+<td><code>K9S_VERSION</code></td>
+<td><code>0.60</code></td>
+<td>newest 0.60.x</td>
+</tr>
+<tr>
+<td><code>ALPINE_VERSION</code></td>
+<td><code>3.24</code></td>
+<td>base image tag</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Pin <code>KUBECTL_VERSION</code> to your cluster's minor version.</strong> kubectl is supported
+within one minor version of the API server. Docker caches the tools layer, so
+with nothing pinned a rebuild won't pick up new releases until you change an
+arg or build with <code>--no-cache</code>.</p>
+<p><code>curl</code> and <code>openssl</code> come from Alpine's packages (the <code>apk add</code> line in the
+Dockerfile's last stage), not <code>tools.d</code>: they're ordinary distribution tools
+with no version to pin. Alpine is the smallest base with a package manager;
+<code>jq</code>, <code>yq</code>, an editor and the like are each one <code>apk add</code> away too. For a RHEL-family base, swap both <code>FROM</code>
+lines for <code>ubi9/ubi-minimal</code> or <code>almalinux:10-minimal</code> and use <code>microdnf install</code>.</p>
+<h3 id="build">Build<a class="headerlink" href="#build" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>task<span class="w">                              </span><span class="c1"># list tasks</span>
+task<span class="w"> </span>vartest<span class="w">                      </span><span class="c1"># show the image tag and tool versions it will use</span>
+task<span class="w"> </span>image<span class="w"> </span><span class="nv">KUBECTL_VERSION</span><span class="o">=</span><span class="m">1</span>.35<span class="w">   </span><span class="c1"># build ghcr.io/aceeric/kube-term:latest (not pushed)</span>
+task<span class="w"> </span>image-export<span class="w">                 </span><span class="c1"># save it into /var/lib/ociregistry/preload/ (sudo)</span>
+</code></pre></div>
+<p>If you change <code>REGISTRY</code>, <code>ORG</code> or <code>TAG</code>, set the chart's <code>image.registry</code>,
+<code>image.repository</code> and <code>image.tag</code> to match.</p>
+<h3 id="development-loop">Development loop<a class="headerlink" href="#development-loop" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>task<span class="w"> </span>unzip-increment<span class="w"> </span>--<span class="w"> </span>kube-term-increment-1.tar.gz<span class="w">   </span><span class="c1"># unpack a new increment over this directory</span>
+task<span class="w"> </span>image<span class="w"> </span><span class="nv">KUBECTL_VERSION</span><span class="o">=</span><span class="m">1</span>.35
+task<span class="w"> </span>image-export
+task<span class="w"> </span>chart-install<span class="w"> </span><span class="nv">VALUES</span><span class="o">=</span>test/chart/dtk-oidc-session.yaml<span class="w"> </span><span class="nv">CA_FILE</span><span class="o">=</span><span class="nv">$DTKROOT</span>/generated/dtk-ca/ca.crt
+task<span class="w"> </span>admin-creds<span class="w">                                        </span><span class="c1"># basic auth only: print the users and passwords</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>kube-term<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>deploy/kube-term<span class="w">   </span><span class="c1"># pick up a rebuilt :latest image</span>
+task<span class="w"> </span>test-front<span class="w">                                         </span><span class="c1"># front's tests (needs Go; the image build runs them too)</span>
+task<span class="w"> </span>chart-test<span class="w">                                         </span><span class="c1"># helm-unittest suites (needs docker)</span>
+task<span class="w"> </span>chart-kubeconform<span class="w">                                  </span><span class="c1"># rendered manifests against the schemas (needs helm, docker)</span>
+task<span class="w"> </span>chart-lint
+</code></pre></div>
+<p><code>unzip-increment</code> overwrites files that are in the archive and never deletes.</p>
+<p>If kubectl in the terminal hangs (<code>lookup kubernetes.default.svc: i/o timeout</code>,
+or a dial timeout to the API server), check for a NetworkPolicy in the
+kube-term namespace: <code>kubectl -n kube-term get networkpolicy</code>.
+<code>networkPolicy.blockInstanceMetadata</code> is only for EKS with the VPC CNI.</p>
+<p>See <a href="../UPGRADING/">UPGRADING.md</a> for what each version changed and how to move to it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../limitations/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Limitations">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Limitations
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../testing/" class="md-footer__link md-footer__link--next" aria-label="Next: Testing">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Testing
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
