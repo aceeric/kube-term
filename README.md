@@ -9,24 +9,24 @@
 # Kube-term  (pre-release)
 
 Kube-term is a kubernetes app that provides users with a browser-based terminal
-_in cluster_ running [kubectl], [helm], and [k9s] in a Pod. It also includes
+**_in cluster_** running [kubectl], [helm], and [k9s] in a Pod. It also includes
 other useful tools like `curl` and `openssl`. (Other tools can be added either
 by apk add, or adding an install script into `image/tools.d` and re-generating
 the image.)
 
-Kube-term supports both OIDC auth, and basic auth. Users authenticate either way
-and then - based on either their basic auth configuration in Helm values, or, a
-mapping of their OIDC group(s) in Helm values - each user is assigned one of two
-roles: AppDev, or DevOps. A _role_ is a set of RBAC assigned to the user when they
-access the terminal:
+Kube-term supports both OIDC auth, and basic auth. The Helm values maps their
+identity to one of two kube-term roles: AppDev, or DevOps. A _role_ is a set of
+RBAC assigned to the user when they access the terminal:
 
 * **AppDev:** This role has read access to most of the cluster and namespace
   admin for namespaces the chart installer defines in Helm values. Permissions
-  are limited to prevent this role from performing privilege escalation.
+  are limited to prevent this role from performing privilege escalation. The
+  intent is a serviceable role for app devs to troubleshoot their Production
+  clusters safely (from the perspective of DevOps.)
 * **DevOps:** The DevOps role is cluster admin: has full acccess to the cluster.
 
 Kube-term is exposed to external users using an `HTTPRoute` that the chart
-creates and can support HTTP and HTTPS with 1-way TLS and mTLS since these
+creates - and can support HTTP and HTTPS with 1-way TLS and mTLS since these
 concerns are all delegated to the Gateway API in Kubernetes.
 
 ## Two modes
@@ -72,13 +72,13 @@ Install Steps:
 To quickly assess kube-term, install in basic auth. Later, configure OIDC
 integration and PKI if available:
 
-1. Git clone the repo.
-2. Determine the features of your existing cluster Gateway. This example assumes
-   that your gateway terminates TLS, the browser has your certs, and the Gateway
-   is `default` in the `istio-ingress` namespace and serves over fictional
-   hostname `devcluster.myco.org`. (Of course you can always skip all that and
-   port-forward to the kube-term service.)
-3. Create a minimal `values.yaml` file that enables basic auth, and maps one
+1. Determine the features of your existing cluster Gateway. (Kube-term doesn't
+   create a Gateway.) This example assumes that your gateway terminates TLS, the
+   browser has your certs, and the Gateway is `default` in the `istio-ingress`
+   namespace and serves over fictional hostname `devcluster.myco.org`. (Of
+   course you can always skip all that and port-forward to the kube-term
+   service.)
+2. Create a minimal `values.yaml` file that enables basic auth, and maps one
    allowed user to the `appDev` with namespace owner for `appdev` & `project-x`
    namespaces. Same assumptions on pre-existing GWAPI resources in the cluster -
    tune as needed:
@@ -106,14 +106,21 @@ integration and PKI if available:
              - project-x
    EOF
    ```
-4. Install:
+3. Determine the current latest tag and install:
    ```sh
-   helm upgrade --install kube-term charts/kube-term\
-     --namespace kube-term --create-namespace\
+   helm upgrade --install kube-term oci://ghcr.io/aceeric/charts/kube-term\
+     --version N.N.N\
+     --namespace kube-term\
+     --create-namespace\
      --values kube-term-values.yaml
    ```
-5. Browse to `https://devcluster.myco.org/terminal` and log in as `sally`.
-6. Try `kubectl auth whoami` and `kubectl get po -A -owide` and `k9s`.
+4. Browse to `https://devcluster.myco.org/terminal` and log in as `sally`.
+5. Try:
+   - `k auth whoami`
+   - `k auth can-i --list`
+   - `k get po -A -owide`
+   - `k9s`
+   - etc.
 
 **This is a pre-release. Additional documentation is coming in the docs directory.**
 
