@@ -33,10 +33,10 @@ kube config context.)
 
 ## Architecture
 
-Kube-term runs one pod called _the front_ that creates a tty to hand to the user
+Kube-term runs one pod called _the front_ that creates a [ttyd] to hand to the user
 in the browser.
 
-![load-test.jpg](https://raw.githubusercontent.com/aceeric/kube-term/main/resources/kube-term-overview.svg)
+![kube-term-overview.svg](./docs/kube-term-overview.svg)
 
 ## Runtime Environment
 
@@ -132,7 +132,7 @@ in the browser.
 
 ## Operations
 
-- There is on front replica - sessions live in its memory. An upgrade, restart
+- There is one front replica - sessions live in its memory. An upgrade, restart
   or node drain ends every session; users reload and get new pods. `$HOME` in a
   session pod lasts as long as the pod.
 - The front restarts itself on changes to the chart's ConfigMap or Secret
@@ -188,3 +188,4 @@ in the browser.
 [kubectl]: https://kubernetes.io/docs/reference/kubectl/kubectl/
 [helm]: https://github.com/helm/helm
 [k9s]: https://k9scli.io/
+[ttyd]: https://github.com/tsl0922/ttyd

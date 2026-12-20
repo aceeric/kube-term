@@ -1,5 +1,5 @@
 apiVersion: v2
-appVersion: 1.2.0
+appVersion: 1.3.0
 name: kube-term
 description: Kube-term runs a terminal in a Kubernetes pod with kubectl, helm, k9s, and useful shell utils.
 home: https://github.com/aceeric/kube-term
@@ -12,7 +12,7 @@ keywords:
 - k9s
 sources:
 - https://github.com/aceeric/kube-term
-version: 1.2.0
+version: 1.3.0
 # ValidatingAdmissionPolicy v1 (admissionPolicies) and Gateway API HTTPRoute v1.
 kubeVersion: ">=1.30.0-0"
 maintainers:
@@ -22,7 +22,7 @@ annotations:
   artifacthub.io/category: web-applications
   artifacthub.io/images: |
     - name: kube-term
-      image: ghcr.io/aceeric/kube-term:1.2.0
+      image: ghcr.io/aceeric/kube-term:1.3.0
   artifacthub.io/links: |
     - name: Chart Source
       url: https://github.com/aceeric/kube-term/charts/kube-term

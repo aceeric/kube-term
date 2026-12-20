@@ -10,7 +10,7 @@
 # Or directly, from the repository root:
 #   docker build -t ghcr.io/aceeric/kube-term:latest --build-arg KUBECTL_VERSION=1.35 image
 
-ARG ALPINE_VERSION=3.24
+ARG ALPINE_VERSION=3.25.1
 ARG GO_VERSION=1.27
 
 # ---------------------------------------------------------------------------
