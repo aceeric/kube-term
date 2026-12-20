@@ -10,19 +10,19 @@
 
 Kube-term is a kubernetes app that provides users with a browser-based terminal
 **_in cluster_** running [kubectl], [helm], and [k9s] in a Pod. It also includes
-other useful tools like `curl` and `openssl`. (Other tools can be added either
-by apk add, or adding an install script into `image/tools.d` and re-generating
-the image.)
+other useful tools like `curl`. `yq`, `jq`, and `openssl`. (Other tools can be
+added either by apk add, or adding an install script into `image/tools.d` and
+re-generating the image.)
 
-Kube-term supports both OIDC auth, and basic auth. The Helm values maps their
-identity to one of two kube-term roles: AppDev, or DevOps. A _role_ is a set of
-RBAC assigned to the user when they access the terminal:
+Kube-term supports both OIDC auth, and basic auth. Helm values map each user to
+one of two kube-term roles: AppDev, or DevOps. A _role_ is a set of RBAC
+assigned to the user when they access the terminal:
 
 * **AppDev:** This role has read access to most of the cluster and namespace
-  admin for namespaces the chart installer defines in Helm values. Permissions
+  admin for namespaces the chart installer specifies in Helm values. Permissions
   are limited to prevent this role from performing privilege escalation. The
   intent is a serviceable role for app devs to troubleshoot their Production
-  clusters safely (from the perspective of DevOps.)
+  clusters safely (safely, that is, from the perspective of DevOps.)
 * **DevOps:** The DevOps role is cluster admin: has full acccess to the cluster.
 
 Kube-term is exposed to external users using an `HTTPRoute` that the chart
@@ -41,7 +41,7 @@ kube config context.)
 
 ## Goals of the project
 
-The project goals are provide a managed environment for teams to interact with
+The project goals are to provide a managed environment for teams to interact with
 their Kubernetes clusters from a terminal running inside the cluster without
 having to worry about tool installs and configuration / authentication details.
 
@@ -57,14 +57,14 @@ having to worry about tool installs and configuration / authentication details.
 5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API,
    TLS at the gateway, private CAs, air-gapped image builds.
 6. Simple to install and manage: one image, one chart, no state to back up,
-   e.g. installable with Argo CD, customizable through Helm values.
+   e.g. installable with Argo CD or OpenTofu/Terraform, customizable through Helm values.
 
 ## Quick start
 
 Kube-term has been tested in the following environment:
 
   - Kubernetes 1.30+
-  - Gateway API and a cluster gateway
+  - Gateway API and a pre-existing cluster `Gateway`
   - An optional OIDC IdP (basic auth otherwise)
 
 Install Steps:
@@ -79,14 +79,11 @@ integration and PKI if available:
    course you can always skip all that and port-forward to the kube-term
    service.)
 2. Create a minimal `values.yaml` file that enables basic auth, and maps one
-   allowed user to the `appDev` with namespace owner for `appdev` & `project-x`
-   namespaces. Same assumptions on pre-existing GWAPI resources in the cluster -
-   tune as needed:
+   allowed user to the `appDev` role with namespace owner for `appdev-1` &
+   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in
+   the cluster - tune as needed:
    ```sh
    cat <<EOF > kube-term-values.yaml
-   image:
-     tag: latest
-     pullPolicy: Always
    httpRoute:
      enabled: true
      parentRef:
@@ -102,11 +99,11 @@ integration and PKI if available:
            password: Gw&6Zw#4Mi(7Aq@-
            role: appDev
            namespaces:
-             - appdev1
+             - appdev-1
              - project-x
    EOF
    ```
-3. Determine the current latest tag and install:
+3. Determine the current latest chart version, and install:
    ```sh
    helm upgrade --install kube-term oci://ghcr.io/aceeric/charts/kube-term\
      --version N.N.N\

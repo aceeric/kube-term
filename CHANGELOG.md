@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 1.2.0
+
+20-Dec-2026
+
+1. Improve documentation
+
 ## 1.1.0
 
 17-Dec-2026
