@@ -1,10 +1,16 @@
 # CHANGELOG
 
+## 1.3.1
+
+20-Dec-2026
+
+1. Alpine 3.25.1 (really, this time)
+
 ## 1.3.0
 
 20-Dec-2026
 
-1. Alpine 3.25.1
+1. Alpine 3.25.1 (didn't work)
 
 ## 1.2.0
 

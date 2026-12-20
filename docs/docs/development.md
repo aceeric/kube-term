@@ -14,6 +14,7 @@ written.
 - How tools are installed (`image/tools.d`): version lookup, verified downloads, adding a tool
 - The front: Go module in `image/cmd`, standard library only, running its tests
 - The chart: lint, helm-unittest suites and kubeconform (in containers), helm-docs
+- Scanning the image: `task image-scan` (Trivy in a container, from a saved tar: no Docker socket; `SCAN_IMAGE`, `TRIVY_SEVERITY`, `TRIVY_EXIT_CODE`, `TRIVY_IMAGE` pinned)
 - Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up `:latest`
 - Docs: mkdocs build and preview
 - Releasing: versions, changelog, release notes
@@ -114,6 +115,7 @@ task test-front                                         # front's tests (needs G
 task chart-test                                         # helm-unittest suites (needs docker)
 task chart-kubeconform                                  # rendered manifests against the schemas (needs helm, docker)
 task chart-lint
+task image-scan                                         # Trivy on the image (needs docker)
 ```
 
 `unzip-increment` overwrites files that are in the archive and never deletes.
