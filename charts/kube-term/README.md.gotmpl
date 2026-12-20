@@ -31,6 +31,56 @@ for all users. This is a good way to quickly evaluate the functionality of
 kube-term. But - changes by one user will affect other users (e.g. changing the
 kube config context.)
 
+## Quick start (basic auth)
+
+1. Determine the features of your existing cluster Gateway. (Kube-term doesn't
+   create a Gateway.) This example assumes that your gateway terminates TLS, the
+   browser has your certs, and the Gateway is `default` in the `istio-ingress`
+   namespace and serves over fictional hostname `devcluster.myco.org`. (Of
+   course you can always skip all that and port-forward to the kube-term
+   service.)
+2. Create a minimal `values.yaml` file that enables basic auth, and maps one
+   allowed user to the `appDev` role with namespace owner for `appdev-1` &
+   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in
+   the cluster - tune as needed:
+   ```sh
+   cat <<EOF > kube-term-values.yaml
+   httpRoute:
+     enabled: true
+     parentRef:
+       group: gateway.networking.k8s.io
+       kind: Gateway
+       name: default
+       namespace: istio-ingress
+   auth:
+     basic:
+       enabled: true
+       users:
+         - username: sally
+           password: Gw&6Zw#4Mi(7Aq@-
+           role: appDev
+           namespaces:
+             - appdev-1
+             - project-x
+   EOF
+   ```
+3. Determine the current latest chart version, and install:
+   ```sh
+   helm upgrade --install kube-term oci://ghcr.io/aceeric/charts/kube-term\
+     --version N.N.N\
+     --namespace kube-term\
+     --create-namespace\
+     --values kube-term-values.yaml
+   ```
+4. Browse to `https://devcluster.myco.org/terminal` and log in as `sally`.
+5. Try:
+   - `k auth whoami`
+   - `k auth can-i --list`
+   - `k get po -A -owide`
+   - `k9s`
+   - etc.
+   - Change role to `devOps` and reinstall to have cluster-admin
+
 ## Architecture
 
 Kube-term runs one pod called _the front_ that creates a [ttyd] to hand to the user
