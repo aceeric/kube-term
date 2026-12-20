@@ -72,11 +72,11 @@ Version build args (empty = newest stable):
 
 | Arg | Example | Meaning |
 |---|---|---|
-| `KUBECTL_VERSION` | `1.35` | newest 1.35.x |
-| `HELM_VERSION` | `4.3.2` | exactly that version |
-| `TTYD_VERSION` | `1.7.7` | (ttyd tags have no `v`) |
-| `K9S_VERSION` | `0.60` | newest 0.60.x |
-| `ALPINE_VERSION` | `3.24` | base image tag |
+| `KUBECTL_VERSION` | `1.37`  | newest 1.37.x           |
+| `HELM_VERSION`    | `4.3.2` | exactly that version    |
+| `TTYD_VERSION`    | `1.7.7` | (ttyd tags have no `v`) |
+| `K9S_VERSION`     | `0.60`  | newest 0.60.x           |
+| `ALPINE_VERSION`  | `3.25`  | base image tag          |
 
 **Pin `KUBECTL_VERSION` to your cluster's minor version.** kubectl is supported
 within one minor version of the API server. Docker caches the tools layer, so
