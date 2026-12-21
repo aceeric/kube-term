@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 1.3.2
+
+20-Dec-2026
+
+1. Add a quickstart to the Helm README.
+
 ## 1.3.1
 
 20-Dec-2026
