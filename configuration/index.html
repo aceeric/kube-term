@@ -1,0 +1,1153 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/configuration/">
+      
+      
+        <link rel="prev" href="../security/">
+      
+      
+        <link rel="next" href="../terminal/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Configuration Reference - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#configuration-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Configuration Reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#front-configuration-environment-of-the-front-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Front configuration (environment of the front container)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../UPGRADING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TESTED/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What Was Tested
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#to-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        To document
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#material-from-the-old-readme" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Material from the old README
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Material from the old README">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#front-configuration-environment-of-the-front-container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Front configuration (environment of the front container)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="configuration-reference">Configuration reference<a class="headerlink" href="#configuration-reference" title="Permanent link">&para;</a></h1>
+<!--
+Stub. "To document" lists what this page should cover, as input for the
+page's text. "Material from the old README" is the README's former text on
+this subject, moved here as source material; delete it once the page is
+written.
+-->
+
+<h2 id="to-document">To document<a class="headerlink" href="#to-document" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Chart values: link to the generated values reference (helm-docs)</li>
+<li>The front's environment variables (what the chart sets, for reference and debugging)</li>
+<li>Common: auth, base path, session length, idle timeout, log level, cookie</li>
+<li>OIDC</li>
+<li>Basic auth: users file (and the single-credential form)</li>
+<li>Per-session: image, ServiceAccount, identity, API proxy, grace, timeouts, caps</li>
+<li>The files the chart mounts: users file, roles file, session pod options, client options, CA</li>
+<li>Endpoints: login, callback, logout, healthz</li>
+<li>Defaults and refusals at startup</li>
+</ul>
+<h2 id="material-from-the-old-readme">Material from the old README<a class="headerlink" href="#material-from-the-old-readme" title="Permanent link">&para;</a></h2>
+<h4 id="front-configuration-environment-of-the-front-container">Front configuration (environment of the <code>front</code> container)<a class="headerlink" href="#front-configuration-environment-of-the-front-container" title="Permanent link">&para;</a></h4>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KUBE_TERM_AUTH</code></td>
+<td><code>oidc</code></td>
+<td><code>oidc</code> or <code>basic</code> (the chart: whichever of <code>auth.oidc</code>, <code>auth.basic</code> is enabled)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_BASE_PATH</code></td>
+<td><code>/terminal</code></td>
+<td>Must match the HTTPRoute path and ttyd's <code>TTYD_BASE_PATH</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_UPSTREAM</code></td>
+<td><code>http://127.0.0.1:7681</code></td>
+<td>ttyd</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_MAX</code></td>
+<td><code>8h</code></td>
+<td>Session length; terminals close when it ends</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_IDLE_TIMEOUT</code></td>
+<td><code>0s</code> (never; the chart's <code>idleTimeout</code> is <code>30m</code>)</td>
+<td>A terminal without keyboard input for this long is closed (output alone, e.g. <code>kubectl logs -f</code>, doesn't count; neither do resizes). ttyd's page offers to reconnect: a new shell, in the same pod if it's still there</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_COOKIE_SECURE</code></td>
+<td><code>true</code> if the redirect URL is https</td>
+<td></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_BASIC_CREDENTIAL</code></td>
+<td></td>
+<td>basic mode: <code>user:password</code> (one user; not used by the chart)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_BASIC_USERS_FILE</code></td>
+<td></td>
+<td>basic mode, instead: a JSON list of <code>{"username", "password", "role"}</code> (the chart's). <code>role</code>, per-session: the user's role (else <code>KUBE_TERM_BASIC_ROLE</code>)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_ROLES_FILE</code></td>
+<td></td>
+<td>per-session: JSON <code>{"&lt;role&gt;": {"namespaces": [...]}}</code>, each role's app namespaces (the first is its default); roles not listed get <code>KUBE_TERM_NAMESPACES</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_POD_FILE</code></td>
+<td></td>
+<td>per-session: JSON with session pods' <code>resources</code>, <code>nodeSelector</code>, <code>tolerations</code>, <code>affinity</code>, <code>priorityClassName</code>, <code>imagePullSecrets</code> (names), <code>labels</code>, <code>annotations</code> (kube-term's own keys win), <code>homeSizeLimit</code></td>
+</tr>
+<tr>
+<td><code>OIDC_ISSUER_URL</code></td>
+<td></td>
+<td>Must be <strong>identical</strong> to the issuer the IdP reports</td>
+</tr>
+<tr>
+<td><code>OIDC_CLIENT_ID</code></td>
+<td></td>
+<td>Also the required ID token audience</td>
+</tr>
+<tr>
+<td><code>OIDC_CLIENT_SECRET</code></td>
+<td></td>
+<td>Empty means a public client</td>
+</tr>
+<tr>
+<td><code>OIDC_REDIRECT_URL</code></td>
+<td></td>
+<td><code>&lt;gateway URL&gt;&lt;base path&gt;/oauth2/callback</code></td>
+</tr>
+<tr>
+<td><code>OIDC_SCOPES</code></td>
+<td><code>openid profile</code></td>
+<td><code>openid</code> is always included</td>
+</tr>
+<tr>
+<td><code>OIDC_USERNAME_CLAIM</code></td>
+<td><code>preferred_username</code></td>
+<td>Falls back to <code>sub</code></td>
+</tr>
+<tr>
+<td><code>OIDC_GROUPS_CLAIM</code></td>
+<td><code>groups</code></td>
+<td>A list or a single string; missing means no groups</td>
+</tr>
+<tr>
+<td><code>OIDC_ALLOWED_GROUPS</code></td>
+<td></td>
+<td>Required. Comma-separated; membership in any one admits the user. Spaces around names and a leading <code>/</code> (Keycloak's full group path) are ignored; case counts. Replaces <code>OIDC_REQUIRED_GROUP</code>, which is now refused at startup. In the chart: a list in values.yaml, joined with commas</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_LOG_LEVEL</code></td>
+<td><code>info</code></td>
+<td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>; see "Debug logging"</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_MODE</code></td>
+<td><code>single</code></td>
+<td><code>single</code> or <code>per-session</code>; see "Per-session mode" for its settings</td>
+</tr>
+<tr>
+<td><code>OIDC_CA_FILE</code></td>
+<td></td>
+<td>PEM file of extra CAs to trust, on top of the system's, when calling the issuer (a private CA). Read at startup. The chart sets it when <code>auth.oidc.tls.ca</code> is set</td>
+</tr>
+</tbody>
+</table>
+<p>Endpoints: <code>&lt;base&gt;/oauth2/login</code>, <code>&lt;base&gt;/oauth2/callback</code>,
+<code>&lt;base&gt;/oauth2/logout</code> (ends the kube-term session; terminals already open stay
+open until the session's end), and <code>/healthz</code> (probes; not routed by the
+Gateway).</p>
+<p><strong>Front settings in per-session mode</strong> (the chart sets them):</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>KUBE_TERM_POD_NAMESPACE</code>, <code>KUBE_TERM_POD_NAME</code>, <code>KUBE_TERM_POD_UID</code></td>
+<td></td>
+<td>Required, from the Downward API: session pods run in the front's namespace and are owned by its pod</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_IMAGE</code></td>
+<td></td>
+<td>Required. The chart sets it to the front's image</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_IMAGE_PULL_POLICY</code></td>
+<td><code>IfNotPresent</code></td>
+<td>The chart: <code>image.pullPolicy</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_SERVICEACCOUNT</code></td>
+<td><code>kube-term-session</code></td>
+<td>Session pods' ServiceAccount. No token is mounted, whichever it is</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_USER</code></td>
+<td><code>kube-term:session</code></td>
+<td>The impersonated user. Not a <code>system:</code> name</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_GROUP_PREFIX</code></td>
+<td><code>kube-term:</code></td>
+<td>Role → impersonated group. Not <code>system:</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_BASIC_ROLE</code></td>
+<td></td>
+<td>With basic auth: the role of users without one of their own (the chart gives every user a role)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_API_LISTEN</code></td>
+<td><code>:6443</code></td>
+<td>The API proxy (TLS)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_API_URL</code></td>
+<td><code>https://kube-term-api.&lt;namespace&gt;.svc:6443</code></td>
+<td>The API proxy as session pods reach it; its host is in the proxy's certificate</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_GRACE</code></td>
+<td><code>15s</code></td>
+<td><code>0s</code> deletes the pod as soon as its last terminal closes</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_START_TIMEOUT</code></td>
+<td><code>90s</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_SESSION_PORT</code></td>
+<td><code>7681</code></td>
+<td>ttyd in the session pod</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_MAX_SESSION_PODS</code></td>
+<td><code>50</code></td>
+<td>Session pods in all. Past it: "kube-term is full" (503), <code>session_refused</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_MAX_SESSION_PODS_PER_USER</code></td>
+<td><code>3</code></td>
+<td>One person's session pods, i.e. roles open at once. Past it: "Too many terminals" (429)</td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_NAMESPACES</code>, <code>KUBE_TERM_DEFAULT_NAMESPACE</code></td>
+<td></td>
+<td>Passed on to session pods of roles not in <code>KUBE_TERM_ROLES_FILE</code></td>
+</tr>
+<tr>
+<td><code>KUBE_TERM_TERMINAL_OPTIONS_FILE</code></td>
+<td></td>
+<td>Fonts and colors, copied into each session pod's Secret</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../security/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Security">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Security
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../terminal/" class="md-footer__link md-footer__link--next" aria-label="Next: Terminal Appearance and k9s">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Terminal Appearance and k9s
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

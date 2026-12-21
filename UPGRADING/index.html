@@ -1,0 +1,1424 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/UPGRADING/">
+      
+      
+        <link rel="prev" href="../testing/">
+      
+      
+        <link rel="next" href="../TESTED/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Upgrading - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#upgrading" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Upgrading
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-helm-unittest-chart-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the helm-unittest chart tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-appdev-read-catalog-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the appDev read catalog version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-close-out-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the close-out layout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-helm-chart-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the Helm chart version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-hardening-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the hardening version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-shell-polish-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the shell polish version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-impersonation-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the impersonation version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-roles-in-the-url-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the roles-in-the-URL version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-per-session-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the per-session version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-allowed-groups-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the allowed-groups version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-curl-and-openssl-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the curl and openssl version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-k9s-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the k9s version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-terminal-appearance-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the terminal appearance version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-tls-modes-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the TLS modes version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-tls-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the TLS version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-oidc-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the OIDC version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-the-earlier-increment-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from the earlier increment 1
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../TESTED/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What Was Tested
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-helm-unittest-chart-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the helm-unittest chart tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-appdev-read-catalog-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the appDev read catalog version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-close-out-layout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the close-out layout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-helm-chart-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the Helm chart version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-hardening-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the hardening version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-shell-polish-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the shell polish version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-impersonation-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the impersonation version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-roles-in-the-url-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the roles-in-the-URL version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-per-session-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the per-session version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-allowed-groups-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the allowed-groups version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-curl-and-openssl-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the curl and openssl version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-k9s-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the k9s version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-terminal-appearance-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the terminal appearance version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-tls-modes-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the TLS modes version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-tls-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the TLS version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-to-the-oidc-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading to the OIDC version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#upgrading-from-the-earlier-increment-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Upgrading from the earlier increment 1
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="upgrading">Upgrading<a class="headerlink" href="#upgrading" title="Permanent link">&para;</a></h1>
+<p>Each kube-term version, newest first: what changed and what to do. Rebuild the image (<code>task image image-export</code>) and redeploy (<code>task kustomize-deploy AUTH=&lt;auth&gt; TLS=&lt;tls&gt; [MODE=per-session]</code>) unless a section says otherwise.</p>
+<h2 id="upgrading-to-the-helm-unittest-chart-tests">Upgrading to the helm-unittest chart tests<a class="headerlink" href="#upgrading-to-the-helm-unittest-chart-tests" title="Permanent link">&para;</a></h2>
+<ul>
+<li>No change to the chart or the image: nothing to redeploy.</li>
+<li><strong>The chart's tests are helm-unittest suites</strong> in <code>charts/kube-term/tests</code>
+  (excluded from the package by <code>.helmignore</code>). <code>task chart-test</code> runs them
+  in a container (<code>HELM_UNITTEST_IMAGE</code>), and the new
+  <code>task chart-kubeconform</code> checks the rendered manifests with kubeconform in
+  a container (<code>KUBECONFORM_IMAGE</code>). Both need Docker; Python is no longer
+  needed. <code>test/chart/test_chart.py</code> and the front's <code>TestChartConfig</code> are
+  removed. The admission policies' CEL, Pod Security, the front reading the
+  chart's configuration and NOTES.txt are now checked by hand.</li>
+</ul>
+<h2 id="upgrading-to-the-appdev-read-catalog-version">Upgrading to the appDev read catalog version<a class="headerlink" href="#upgrading-to-the-appdev-read-catalog-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>appDev roles can read more custom resources.</strong> The chart adds a static
+  ClusterRole of read rules for common operators
+  (<code>&lt;release&gt;-appdev-read-catalog</code>, from
+  <code>templates/rbac-appdev-read-catalog.yaml</code>) and binds it to appDev
+  subjects. Review it before upgrading; <code>appDev.readCatalog: false</code> drops it.
+  Argo CD and Flux are in it commented out (inline Helm values).</li>
+<li><code>appDev.extraReadRules</code> (empty by default) adds per-site read rules,
+  bound the same way (<code>&lt;release&gt;-appdev-read-extra</code>). They're read-only: the
+  chart refuses verbs, a <code>*</code> API group, and core-group <code>*</code>, Secrets and
+  subresources.</li>
+<li>No change for devops and external roles.</li>
+</ul>
+<h2 id="upgrading-to-the-close-out-layout">Upgrading to the close-out layout<a class="headerlink" href="#upgrading-to-the-close-out-layout" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Chart: <code>auth.oidc.tls.caPath</code> is gone.</strong> Put the CA in
+  <code>auth.oidc.tls.ca</code>: inline, or from a file with
+  <code>--set-file auth.oidc.tls.ca=&lt;path&gt;</code> (<code>task chart-install CA_FILE=&lt;path&gt;</code>).
+  The chart refuses <code>caPath</code> (schema) and a <code>ca</code> that isn't PEM
+  certificates. Any <code>front.extraVolumes</code> added only to mount the CA can go.</li>
+<li><strong>The kustomize deploy is removed</strong> (<code>deploy/</code>, <code>task kustomize-deploy</code>,
+  <code>task trust-ca</code>, <code>task verify-role</code>). Install with the chart. To move a
+  kustomize install to the chart, delete the kube-term namespace and the
+  kustomize install's cluster-scoped objects first (Helm won't adopt them).</li>
+<li><strong>The image's sources moved to <code>image/</code></strong> (the build context):
+  <code>image/Dockerfile</code>, <code>image/tools.d</code>, <code>image/rootfs</code>, <code>image/bin</code>,
+  <code>image/entrypoint.sh</code>, and the front's Go module in <code>image/cmd</code>.
+  <code>task image</code> builds from there; the image is unchanged.</li>
+<li><code>task admin-creds</code> now prints the chart's basic-auth users (Secret
+  <code>kube-term-auth</code>, key <code>users.json</code>).</li>
+<li>Docs are an mkdocs (Material) site: <code>docs/mkdocs.yml</code>, pages in
+  <code>docs/docs/</code>.</li>
+</ul>
+<h2 id="upgrading-to-the-helm-chart-version">Upgrading to the Helm chart version<a class="headerlink" href="#upgrading-to-the-helm-chart-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The Helm chart (<code>charts/kube-term</code>) is new; the kustomize deploy still
+  works unchanged. They can't share a cluster: remove one before installing
+  the other (their object names overlap, and Helm won't adopt objects it
+  didn't create).</li>
+<li>Rebuild the image: the front reads the chart's files (basic users, roles,
+  session pod options), and the shell's banner knows the single-pod role
+  (<code>KUBE_TERM_SHARED_ROLE</code>).</li>
+<li>New front settings, all optional: <code>KUBE_TERM_BASIC_USERS_FILE</code>,
+  <code>KUBE_TERM_ROLES_FILE</code>, <code>KUBE_TERM_SESSION_POD_FILE</code>.</li>
+</ul>
+<h2 id="upgrading-to-the-hardening-version">Upgrading to the hardening version<a class="headerlink" href="#upgrading-to-the-hardening-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (front) and redeploy.</li>
+<li><strong>Both modes:</strong> terminals close after 30 minutes without keyboard input
+  (<code>KUBE_TERM_IDLE_TIMEOUT</code> in the base Deployment; <code>0s</code> turns it off).
+  <code>terminal_session</code> events gain <code>ended</code>.</li>
+<li><strong>Per-session:</strong> new objects: NetworkPolicy <code>kube-term-front</code> (the API
+  proxy port from session pods only; port 8080 open) and ResourceQuota
+  <code>kube-term</code> (60 pods, 70 Secrets). Caps on session pods: 50 in all, 3 per
+  person (<code>KUBE_TERM_MAX_SESSION_PODS</code>, <code>..._PER_USER</code>).
+  If your namespace runs an Istio sidecar or ambient mesh, check that the
+  front still becomes ready under the new policy (see its comments).</li>
+<li><strong><code>eks-no-imds</code></strong> now also selects session pods (and the front), so in
+  per-session mode it protects the terminals it was meant for.</li>
+<li>The README was reorganized: the upgrade notes (this file) and the test
+  record (<code>docs/TESTED.md</code>) moved out of it.</li>
+</ul>
+<h2 id="upgrading-to-the-shell-polish-version">Upgrading to the shell polish version<a class="headerlink" href="#upgrading-to-the-shell-polish-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (profile script, <code>entrypoint.sh</code>); nothing in the
+  manifests changed. Both modes get per-tab namespaces; per-session also the
+  role in tab titles, prompts and banners.</li>
+<li>In single-pod mode the generated kubeconfig's cluster is now named
+  <code>kube-term</code> (was <code>in-cluster</code>); it's regenerated in each new pod.</li>
+</ul>
+<h2 id="upgrading-to-the-impersonation-version">Upgrading to the impersonation version<a class="headerlink" href="#upgrading-to-the-impersonation-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (front, profile script, <code>appns</code>), then redeploy. The
+  base changes for both modes: the app-dev bindings gain the group
+  <code>kube-term:kube-term-app-dev</code>, and the admission policies match it (their
+  match condition is renamed <code>is-app-dev</code>). Single-pod mode behaves as before.</li>
+<li>Per-session: new objects (ServiceAccount <code>kube-term-session</code>, ClusterRole
+  and ClusterRoleBinding <code>kube-term-front-impersonate</code>, Service
+  <code>kube-term-api</code>, and on OIDC overlays ClusterRoleBinding <code>kube-term-devops</code>).
+  Check the front's log for <code>impersonation_check</code> without <code>missing</code>.</li>
+<li>App namespaces created in single-pod mode (or before this version) bind
+  kube-term's ServiceAccount only: run <code>appns create &lt;ns&gt;</code> again from a
+  kube-term-app-dev session to add the group's binding (the namespace is
+  kept).</li>
+</ul>
+<h2 id="upgrading-to-the-roles-in-the-url-version">Upgrading to the roles-in-the-URL version<a class="headerlink" href="#upgrading-to-the-roles-in-the-url-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image and redeploy with <code>MODE=per-session</code>. Bookmarks of
+  <code>/terminal/</code> still work (the role page or the single role). Everyone logs in
+  again anyway (the new front has a new signing key), which records the roles.</li>
+<li>The <code>oidc-mock-*</code> components now allow <code>kube-term-app-dev,devops</code>, to test
+  two roles. In single-pod mode a <code>devops</code> login gets the same app-dev rights
+  as everyone.</li>
+<li>Single-pod mode and basic login are unchanged.</li>
+</ul>
+<h2 id="upgrading-to-the-per-session-version">Upgrading to the per-session version<a class="headerlink" href="#upgrading-to-the-per-session-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (<code>task image image-export</code>): the front has the new mode,
+  and <code>entrypoint.sh</code> the session-pod way of starting ttyd.</li>
+<li>Single-pod mode is unchanged: <code>task kustomize-deploy AUTH=&lt;auth&gt; TLS=&lt;tls&gt;</code>.</li>
+<li>Per-session: <code>task kustomize-deploy AUTH=&lt;auth&gt; TLS=&lt;tls&gt; MODE=per-session</code>.
+  Switching between the two with <code>kubectl apply</code> works both ways (the terminal
+  container, volumes and ServiceAccount change on the Deployment).</li>
+</ul>
+<h2 id="upgrading-to-the-allowed-groups-version">Upgrading to the allowed-groups version<a class="headerlink" href="#upgrading-to-the-allowed-groups-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li><code>OIDC_REQUIRED_GROUP</code> is replaced by <code>OIDC_ALLOWED_GROUPS</code>, a comma-separated
+  list (e.g. <code>devops,project-x-dev</code>). The front refuses to start if the old
+  variable is still set, so a stale manifest can't silently admit the wrong
+  people. The <code>oidc-mock-*</code> components are updated; check any copies.</li>
+<li>Rebuild the image, then <code>task kustomize-deploy AUTH=oidc TLS=&lt;tls&gt;</code>.</li>
+</ul>
+<h2 id="upgrading-to-the-curl-and-openssl-version">Upgrading to the curl and openssl version<a class="headerlink" href="#upgrading-to-the-curl-and-openssl-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (<code>task image image-export</code>) and restart:
+  <code>kubectl -n kube-term rollout restart deploy/kube-term</code>.</li>
+<li>Both trust the system CAs only. For <code>https://dtk.io/...</code> from the terminal,
+  pass the gateway CA: <code>curl --cacert &lt;file&gt;</code>, with the file copied in from
+  ConfigMap <code>kube-public/dtk-ca</code> (readable with the app-dev role:
+  <code>kubectl -n kube-public get cm dtk-ca -o jsonpath='{.data.ca\.crt}' &gt; ~/dtk-ca.crt</code>).</li>
+</ul>
+<h2 id="upgrading-to-the-k9s-version">Upgrading to the k9s version<a class="headerlink" href="#upgrading-to-the-k9s-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (<code>task image image-export</code>); it now runs <code>tools.d/40-k9s.sh</code>.
+  Docker's cache keeps the earlier tools layer only if nothing in <code>tools.d</code>
+  changed, so this build downloads all tools again.</li>
+<li><code>task kustomize-deploy AUTH=&lt;auth&gt; TLS=&lt;tls&gt;</code>: the terminal container's
+  memory limit goes from 512Mi to 2Gi.</li>
+</ul>
+<h2 id="upgrading-to-the-terminal-appearance-version">Upgrading to the terminal appearance version<a class="headerlink" href="#upgrading-to-the-terminal-appearance-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Rebuild the image (<code>entrypoint.sh</code> reads the options file), then
+  <code>task kustomize-deploy AUTH=&lt;auth&gt; TLS=&lt;tls&gt;</code>.</li>
+<li>The terminal turns black on white. To keep ttyd's dark look, empty
+  <code>deploy/base/terminal-options.conf</code> (or delete its <code>theme</code> line).</li>
+</ul>
+<h2 id="upgrading-to-the-tls-modes-version">Upgrading to the TLS modes version<a class="headerlink" href="#upgrading-to-the-tls-modes-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The base moved to <code>deploy/base/</code> (without route or login); you deploy an
+  overlay, <code>deploy/overlays/&lt;auth&gt;-&lt;tls&gt;</code>. <code>task kustomize-deploy</code>
+  takes <code>AUTH</code> (<code>basic</code>, <code>oidc</code>; default <code>oidc</code>) and <code>TLS</code> (<code>none</code>, <code>1way</code>,
+  <code>mtls</code>; default <code>none</code>, like the istio add-on). <strong>Match <code>TLS</code> to the istio
+  add-on's <code>tls</code> setting.</strong></li>
+<li><code>unzip-increment</code> doesn't delete, so remove the moved and replaced files once:
+  <code>rm -r deploy/kustomization.yaml deploy/[0-9]*.yaml deploy/components/dtk-gateway deploy/components/oidc-mock</code>.</li>
+<li>With TLS, the issuer moved to port 8443: <code>https://dtk.io:8443/mock-oauth2-server/kube-term</code>.
+  Reinstall the <code>istio</code> add-on (new 8443 listener) and the <code>mock-oauth2-server</code>
+  add-on (comments only), then <code>task kustomize-deploy TLS=&lt;mode&gt;</code>.</li>
+<li>In the istio add-on, delete <code>gateway-template.yaml</code> (replaced by
+  <code>gateway-class.yaml</code> and <code>gateway-&lt;tls&gt;.yaml</code>) and add <code>tls: 1way</code> (or
+  <code>mtls</code>) to its <code>config.yaml</code> entry: the default is <code>none</code>, which removes the
+  https listeners.</li>
+<li>No image rebuild needed.</li>
+</ul>
+<h2 id="upgrading-to-the-tls-version">Upgrading to the TLS version<a class="headerlink" href="#upgrading-to-the-tls-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Rebuild the image</strong>: the front has the new <code>OIDC_CA_FILE</code> option.</li>
+<li><strong>Reinstall the <code>istio</code> add-on</strong> (with the <code>coredns</code> add-on's <code>import</code>
+  change in place). It creates the gateway CA and certificate, ConfigMap
+  <code>kube-public/dtk-ca</code> and the CoreDNS override; see its README.</li>
+<li><strong>Reinstall the <code>mock-oauth2-server</code> add-on</strong>: its route now attaches to
+  both listeners, so it answers on <code>https://dtk.io/...</code>.</li>
+<li><strong>Import the CA into Firefox</strong>: <code>generated/dtk-ca/ca.crt</code> in your
+  desktop-kubernetes directory (steps in the istio add-on's README, "Trusting
+  the CA in Firefox").</li>
+<li><code>task kustomize-deploy</code> now also runs <code>task trust-ca</code>, which copies the CA
+  into ConfigMap <code>kube-term/kube-term-ca</code>. The pod waits in
+  <code>ContainerCreating</code> until that ConfigMap exists.</li>
+<li>Browse to <code>https://dtk.io/terminal/</code>. <code>http://dtk.io/terminal...</code>
+  redirects there.</li>
+</ul>
+<h2 id="upgrading-to-the-oidc-version">Upgrading to the OIDC version<a class="headerlink" href="#upgrading-to-the-oidc-version" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Rebuild the image</strong> (<code>task image &amp;&amp; task image-export</code>): it now contains
+  <code>kube-term-front</code>, and the entrypoint changed.</li>
+<li>The Service port changed from 7681 to <strong>8080</strong> (port-forward commands too).</li>
+<li>The Deployment now has two containers, <code>front</code> and <code>terminal</code>; logs and
+  <code>kubectl exec</code> need <code>-c front</code> or <code>-c terminal</code>.</li>
+<li><code>kube-term-auth</code> is now only used in basic mode and may be left in place.</li>
+<li>The <code>istio</code> add-on's CoreDNS rewrite must be in place: the front reaches the
+  IdP at <code>dtk.io</code> from inside the cluster.</li>
+</ul>
+<h2 id="upgrading-from-the-earlier-increment-1">Upgrading from the earlier increment 1<a class="headerlink" href="#upgrading-from-the-earlier-increment-1" title="Permanent link">&para;</a></h2>
+<p>The earlier version bound <code>edit</code> in the kube-term namespace. <code>kubectl apply</code>
+doesn't delete objects that disappeared from the manifests, so remove it once:</p>
+<div class="highlight"><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>kube-term<span class="w"> </span>delete<span class="w"> </span>rolebinding<span class="w"> </span>kube-term-edit<span class="w"> </span>--ignore-not-found
+kubectl<span class="w"> </span>-n<span class="w"> </span>kube-term<span class="w"> </span>delete<span class="w"> </span>networkpolicy<span class="w"> </span>kube-term-no-imds<span class="w"> </span>--ignore-not-found<span class="w">   </span><span class="c1"># unless you enabled eks-no-imds</span>
+kubectl<span class="w"> </span>delete<span class="w"> </span>validatingadmissionpolicybinding<span class="w"> </span>kube-term-app-dev<span class="w"> </span>--ignore-not-found<span class="w">   </span><span class="c1"># replaced by three</span>
+kubectl<span class="w"> </span>delete<span class="w"> </span>validatingadmissionpolicy<span class="w"> </span>kube-term-app-dev<span class="w"> </span>--ignore-not-found<span class="w">          </span><span class="c1"># kube-term-app-dev-* policies</span>
+rm<span class="w"> </span>-f<span class="w"> </span>deploy/50-networkpolicy.yaml<span class="w">        </span><span class="c1"># moved to deploy/components/eks-no-imds/</span>
+</code></pre></div>
+<p>Also delete anything you installed into the kube-term namespace while testing
+(e.g. <code>helm -n kube-term uninstall demo</code>): that namespace now enforces the
+<code>restricted</code> Pod Security level.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../testing/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Testing">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Testing
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../TESTED/" class="md-footer__link md-footer__link--next" aria-label="Next: What Was Tested">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                What Was Tested
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

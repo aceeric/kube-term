@@ -1,0 +1,1199 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/TESTED/">
+      
+      
+        <link rel="prev" href="../UPGRADING/">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>What Was Tested - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-was-tested" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              What Was Tested
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../intro/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../UPGRADING/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What Was Tested
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="what-was-tested">What was tested<a class="headerlink" href="#what-was-tested" title="Permanent link">&para;</a></h1>
+<p>Before each delivery, in the development sandbox (no cluster: the front's Go tests, schema validation, an emulated kustomize, stub commands), and then on desktop-kubernetes by the user where noted.</p>
+<p><strong>Per-session mode (increment 2, step 1):</strong></p>
+<ul>
+<li>The front's new tests, against a fake Kubernetes API (pods and Secrets,
+  label selectors, bearer token) and a fake session ttyd that only answers
+  requests carrying a credential stored in one of the Secrets:</li>
+<li>the page shows "Starting your terminal…" until the pod is ready, then the
+    pod's page, assets and token; terminals reach the user's own pod;</li>
+<li>a second tab shares the pod, closing one of two keeps it, closing the last
+    deletes the pod and Secret after the grace period;</li>
+<li>a reload within the grace period keeps the same pod;</li>
+<li>two users get two pods, each cookie reaching only its owner's pod, and pod
+    names don't contain user names;</li>
+<li>before the pod is ready, assets, the token and the WebSocket get 503;</li>
+<li>an image pull failure deletes the pod and shows the reason; the next load
+    starts a new one;</li>
+<li>an unused pod is deleted after the start timeout plus grace;</li>
+<li>the login session's expiry closes the terminal, and the pod goes;</li>
+<li>the manifests: credential in the Secret only, terminal options copied,
+    labels, controller owner reference to the front pod,
+    <code>activeDeadlineSeconds</code>, restricted security contexts, image and env;</li>
+<li>the startup sweep deletes session objects in the namespace only;</li>
+<li>configuration defaults and every invalid value;</li>
+<li>all of it under the race detector.</li>
+<li>Mutation checks: not sending the credential, or deleting a pod while a
+  terminal is still open, each makes a test fail.</li>
+<li>The session Pod and Secret manifests against the Kubernetes 1.34 schema and
+  Pod Security "restricted".</li>
+<li><code>entrypoint.sh</code> in both ways of starting ttyd (stub <code>ttyd</code>), and a credential
+  file without <code>user:password</code> refused.</li>
+<li>All twelve overlays (emulated kustomize, now with <code>$patch: delete</code>):
+  per-session ones have only the front container, the <code>kube-term-front</code>
+  ServiceAccount and its Role, the mode's env with the session image equal to
+  the front's, a NetworkPolicy whose selectors match the session pods' and the
+  front's labels, and a Deployment selector and Service selector that <strong>don't</strong>
+  match session pods.</li>
+</ul>
+<p>Step 1 was then run on dtk by the user (the checklist in "Test per-session
+mode"): all as expected.</p>
+<p><strong>Per-session mode, step 2 (roles in the URL):</strong></p>
+<ul>
+<li>The step-1 tests, moved to <code>/terminal/&lt;role&gt;/</code>, with ttyd still seeing
+  <code>/terminal/</code> paths.</li>
+<li>New tests (<code>front/roles_test.go</code>): the role page (only the user's usable
+  roles, in configured order, no pod started); a single role redirected to;
+  <code>/terminal/&lt;role&gt;</code> without a slash redirected; 403 plus <code>role_denied</code> and no
+  pod for another allowed group, an unknown group, <code>oauth2</code>, an encoded space,
+  page, token and WebSocket alike; an encoded <code>/../</code> in the path refused
+  (400); two roles giving two pods, each tab's requests reaching its own
+  role's pod (checked by the credential the fake ttyd receives), closing one
+  role's last terminal deleting only that pod; no usable role; basic login
+  without roles; <code>userRoles</code> (order, full paths, duplicates) and
+  <code>validRoleName</code>; all under the race detector.</li>
+<li>Mutation checks: dropping the membership check, or not stripping the role
+  before proxying, each makes tests fail.</li>
+</ul>
+<p>Step 2 was then run on dtk by the user: as expected.</p>
+<p><strong>Per-session mode, step 3 (impersonation):</strong></p>
+<ul>
+<li>The front's new tests (<code>front/apiproxy_test.go</code>), with the real API proxy
+  over TLS in front of the fake API server, and clients built only from the
+  kubeconfig in the session Secret (its server, CA and token), as kubectl
+  would:</li>
+<li>a session's request reaches the API server with the front's token,
+    <code>Impersonate-User: kube-term:session</code>, the role's group and the user
+    extra, nothing else, path and query intact, and the session's token
+    nowhere; the extra's header decodes to <code>kube-term.io/user</code>;</li>
+<li>two roles of one user: two tokens, two groups; basic auth: the basic
+    role's group;</li>
+<li>no token, a wrong token, the front's own token, a closed session's token:
+    401 with a Kubernetes <code>Status</code>, <code>api_denied</code>, nothing forwarded;</li>
+<li><code>Impersonate-User</code>, <code>-Group</code> (another role, <code>system:masters</code>), <code>-Extra-*</code>
+    (any case), <code>-Uid</code> from a session: 403, nothing forwarded;</li>
+<li>tokens end with the login session and with a failed pod, and are dropped
+    with the pod;</li>
+<li>watches stream (the first event arrives before the response ends);
+    <code>exec</code>-style upgrades pass through both ways;</li>
+<li>the startup check asks exactly the user, each role's group (full paths
+    stripped, unusable names skipped) and the extra, and names what's
+    missing;</li>
+<li>the certificate verifies for its host only, and only against its own
+    CA;</li>
+<li>the manifests: no ServiceAccount token, <code>kube-term-session</code>, kubeconfig
+    in the Secret only (context named after the role, default namespace),
+    <code>KUBE_TERM_GROUP</code>; configuration defaults and refused values
+    (<code>system:</code> user or prefix, http or path in the API URL, missing or invalid
+    basic role).</li>
+<li>All of it under the race detector.</li>
+<li>Mutation checks: not refusing impersonation headers, not setting the group,
+  accepting unknown tokens, ignoring the login session's end, keeping a
+  forgotten pod's token: each makes tests fail.</li>
+<li>The session Pod and Secret against the Kubernetes 1.34 schema.</li>
+<li>The admission policies' new match condition, evaluated with a CEL
+  interpreter: true for kube-term's ServiceAccount and for a session in
+  kube-term-app-dev, false for a devops session and for others (including a
+  request without groups).</li>
+<li>All twelve overlays (emulated kustomize): per-session ones have the API
+  Service selecting the front and its <code>api</code> port (and the <code>http</code> port kept),
+  an impersonation ClusterRole whose users are exactly <code>kube-term:session</code>,
+  whose groups cover every allowed group (OIDC) or the basic role, with no
+  <code>system:</code> names, bound only to <code>kube-term-front</code>; a token-less
+  <code>kube-term-session</code>; the devops binding only on OIDC overlays. All twelve
+  have the group on the three app-dev bindings and in the three policies.</li>
+<li><code>verify-role.sh session</code> and <code>appns</code> (both subjects) against a stub
+  <code>kubectl</code>; the profile script in a session pod's environment (kubeconfig
+  copied, mode 600, banner).</li>
+</ul>
+<p>Step 3 was then run on dtk by the user: as expected (the <code>can-i</code> answer
+for cluster-scoped resources, explained under "Test per-session mode", is
+kubectl's namespace default, not a gap).</p>
+<p><strong>Per-session mode, step 4 (shell polish):</strong></p>
+<ul>
+<li>The profile script with a stub <code>kubectl</code> (which rewrites the first
+  KUBECONFIG file on <code>set-context</code>, as kubectl does for a context defined
+  there), in a session pod's and a single pod's environment: the tab's file
+  and <code>KUBECONFIG</code> order, a dead tab's file removed at start and the tab's
+  own at exit, <code>kns</code> show/change/unknown namespace (warning), the prompt
+  reading the tab's file, red prompt and cluster-admin banner for an admin
+  role and cyan with the app-namespaces line otherwise, <code>k9s</code> started in the
+  tab's namespace with a later <code>-n</code> kept.</li>
+<li><code>entrypoint.sh</code>: the title with and without a role.</li>
+</ul>
+<p>Then run on dtk by the user: two tabs in one role kept separate namespaces
+through <code>kubectl config set-context --current --namespace</code> (kubectl writes
+the tab's file), and helm and k9s followed each tab's namespace.</p>
+<p><strong>Allowed groups:</strong></p>
+<ul>
+<li>The front's new tests, through the whole login with the fake IdP and
+  <code>OIDC_ALLOWED_GROUPS=" devops , /project-x-dev,,kube-term-app-dev "</code>:
+  admitted by any listed group, with or without full paths on either side and
+  with a single-string <code>groups</code> claim, and the <code>login</code> line names the group
+  that admitted the user; refused (403, <code>login_denied</code> with the allowed list,
+  a page listing the groups) for other groups, a group differing only in case,
+  near-misses (<code>project-x-devs</code>, <code>dev</code>) and no <code>groups</code> claim.</li>
+<li>Parsing: spaces, slashes and empty entries dropped, inner spaces kept; an
+  empty or separators-only list refused in OIDC mode; not needed in basic
+  mode; <code>OIDC_REQUIRED_GROUP</code> refused.</li>
+<li>Mutation check: comparing case-insensitively makes a test fail.</li>
+</ul>
+<p><strong>k9s:</strong></p>
+<ul>
+<li><code>tools.d/40-k9s.sh</code> run here against the real downloads (only its last
+  line, which runs <code>k9s version</code>, left out; the image build runs it): v0.60.0
+  resolved from the tags, the tarball verified against <code>checksums.sha256</code>, the
+  binary extracted, and the 44 skins plus <code>LICENSE</code> installed from the same
+  tag. A pinned minor (<code>0.50</code>) resolves to <code>v0.50.18</code>.</li>
+<li><code>k9s-config.yaml</code> against k9s v0.60.0's own config schema; <code>one-light</code>
+  exists in the skins.</li>
+<li>The profile's k9s part with a fake <code>HOME</code>: the first login copies the config
+  and all skins, later logins leave them (and the user's edits) alone.</li>
+<li>How k9s v0.60.0 finds skins (its source): only in its config directory's
+  <code>skins/</code>, and <code>K9S_SKIN</code> takes precedence over the config.</li>
+<li>The overlays (emulated, as before) with the new resource settings.</li>
+</ul>
+<p>Not yet run: k9s itself in the terminal.</p>
+<p><strong>Terminal appearance:</strong></p>
+<ul>
+<li><code>entrypoint.sh</code> against a stub <code>ttyd</code> that prints its arguments: the
+  default file becomes one <code>--client-option</code> per line, with the value intact
+  (spaces, commas, the theme JSON); comments, blank lines, CRLF line endings
+  and a missing final newline are handled; a missing file gives ttyd's
+  defaults. Refused, each with its line number: an unknown key, a misspelled
+  key, a line without <code>=</code> or without a value, <code>=</code> inside a value, a theme that
+  isn't a JSON object.</li>
+<li>How ttyd will read each default value, with the same json-c function ttyd
+  uses (<code>json_tokener_parse</code>): numbers and booleans as JSON, font and style
+  names as strings, the theme as an object; a font name starting with a digit
+  is misread unless quoted, hence the note in the file.</li>
+<li>The theme's colors: each text color's contrast on white computed (WCAG),
+  all at least 4.5:1.</li>
+<li>The overlays, emulated as before plus the ConfigMap generator: one
+  ConfigMap in <code>kube-term</code>, its hashed name referenced by the Deployment's
+  volume, mounted where <code>entrypoint.sh</code> reads it; validated against the
+  Kubernetes 1.34 schema.</li>
+</ul>
+<p>Not yet run: in a browser.</p>
+<p><strong>Debug logging:</strong></p>
+<ul>
+<li>The front's new tests: at <code>debug</code>, a whole login and terminal produce each
+  debug event, with the reason for a missing session and the username and
+  groups from the token; the log contains none of the code, <code>state</code>, <code>nonce</code>,
+  ID token (whole or any part), login or session cookie, or client secret;
+  paths are logged without queries and <code>/healthz</code> isn't logged; a WebSocket
+  still upgrades and echoes through the request logger and is logged as 101.
+  At the default level, no debug lines. Invalid levels are refused at startup.</li>
+<li>Mutation checks: logging the query, or the nonce, each makes a test fail.</li>
+</ul>
+<p><strong>The TLS modes version:</strong></p>
+<ul>
+<li>All six overlays, rendered by emulating kustomize (resources, components,
+  strategic merge patches, image rewrite; I couldn't run kustomize here),
+  checked against the Kubernetes 1.34 and Gateway API v1.7.0 schemas. For each:
+  every route's <code>sectionName</code> exists in the matching <code>gateway-&lt;tls&gt;.yaml</code>; with
+  TLS, the issuer's port is an HTTPS listener exempt from client certificates,
+  and the CA volume and <code>OIDC_CA_FILE</code> are present; without TLS, neither is.</li>
+<li>The istio add-on's three Gateways against the Gateway API v1.7.0 schema with
+  unknown fields rejected; its <code>install</code> against stub <code>kubectl</code>/<code>helm</code>/<code>xec</code>
+  in each mode (which objects and files it creates; an invalid <code>tls</code> value
+  stops it).</li>
+<li>Istio 1.30.9's source: <code>spec.tls.frontend</code> with a ConfigMap CA becomes
+  <code>MUTUAL</code> on the ports it covers, and a <code>perPort</code> entry without <code>validation</code>
+  leaves that port without client certificates.</li>
+<li><code>gen-client-cert</code> against <code>openssl s_server</code> requiring client certificates
+  from the CA: no certificate, the server certificate used as a client
+  certificate, and a certificate from another CA are refused; the PEM files
+  and the <code>.p12</code> (password <code>dtk</code>) are accepted. A second run changes nothing.</li>
+<li>mock-oauth2-server 7.0.2's source: with Host <code>dtk.io:8443</code> and
+  <code>X-Forwarded-Proto: https</code>, the issuer is <code>https://dtk.io:8443/...</code>.</li>
+<li>The <code>kustomize-deploy</code> task's condition for <code>trust-ca</code> (Go template, all six
+  combinations).</li>
+</ul>
+<p>Not yet run: any of it on the cluster, in particular Istio's handling of
+<code>spec.tls.frontend</code> and Firefox's client certificate prompt.</p>
+<p><strong>The TLS version:</strong></p>
+<ul>
+<li>The front's new tests: the whole login against a fake IdP served over HTTPS
+  by a private CA, with <code>OIDC_CA_FILE</code> naming it; the same issuer refused
+  without the CA and with an unrelated CA; a missing or non-PEM CA file
+  refused at startup. Mutation checks: skipping certificate verification, or
+  not using the CA file, each makes a test fail.</li>
+<li>The istio add-on's <code>gen-certs</code>: CA and server certificate extensions
+  (CA:TRUE with pathlen 0; leaf CA:FALSE, serverAuth, SANs); <code>curl</code> and the
+  front's own HTTP client against <code>openssl s_server</code> with that certificate
+  accept <code>dtk.io</code>, <code>kube-term.dtk.io</code> and the controller name, and refuse
+  another name, no CA, and an old CA; a second run changes nothing; a changed
+  SAN list or a new CA reissues the certificate. The add-on's <code>install</code>
+  against stub <code>kubectl</code>/<code>helm</code>/<code>xec</code>.</li>
+<li>mock-oauth2-server 7.0.2's source: with <code>X-Forwarded-Proto: https</code> and a
+  Host without a port it advertises <code>https://dtk.io/...</code> (port 443).</li>
+<li>The kustomize result (emulated patch) against the Kubernetes 1.34 schema;
+  both HTTPRoutes and the mock's route against the Gateway API v1.7.0 schema.</li>
+</ul>
+<p>Not yet run: any of it on the cluster (Istio's handling of the certificate
+and the redirect, the login over https).</p>
+<p><strong>The OIDC version:</strong></p>
+<ul>
+<li><code>kube-term-front</code>'s Go tests (<code>front/front_test.go</code>), against a fake IdP with
+  discovery, JWKS and a token endpoint that checks the code, PKCE verifier,
+  redirect URI and client secret:</li>
+<li>the whole login flow; proxying with the user header; client-supplied user
+    header, <code>Authorization</code> and <code>Cookie</code> not passed to ttyd; Host preserved;</li>
+<li>14 rejections: no/other group, wrong <code>aud</code>, wrong <code>azp</code>, wrong <code>iss</code>,
+    expired, no <code>exp</code>, future <code>iat</code>, wrong nonce, <code>alg: none</code>, HS256, tampered
+    payload, unknown key, username with a newline;</li>
+<li>6 acceptances: ES256, Keycloak-style <code>/group</code>, group as a string, <code>sub</code>
+    fallback, <code>aud</code> as a list without <code>azp</code>, fractional <code>exp</code>;</li>
+<li>key rotation (JWKS refetched); missing login cookie, forged <code>state</code>, and an
+    IdP error page (not reflected unescaped); forged, foreign-key, expired and
+    swapped cookies; WebSocket proxying, and the terminal closed when the
+    session ends; cross-origin WebSockets refused; basic mode; configuration
+    validation and an issuer mismatch at discovery.</li>
+<li>Mutation checks: disabling the signature check, the nonce, <code>state</code> or
+  audience checks, setting no user header, forwarding the cookie, not
+  preserving Host, or letting terminals outlive the session each makes a test
+  fail.</li>
+<li>The built binary in front of the real ttyd 1.7.7 (<code>--interface lo
+  --auth-header</code>): a WebSocket shell with a heredoc through the front, with
+  <code>TTYD_USER</code> set from the front's header; ttyd bound to 127.0.0.1 only and
+  answering 407 without the header; a foreign Origin refused with 403.</li>
+<li>The kustomize result (emulated: resources, both components, the env patch
+  and image rewrite) against the Kubernetes 1.30 schemas; route, Service, port
+  and base path consistent; no OIDC settings or secrets in the terminal
+  container; both containers meet Pod Security <code>restricted</code>.</li>
+</ul>
+<p>Not yet run: the image build (Go stage), and the login against the real
+mock-oauth2-server on the cluster.</p>
+<p><strong>Earlier:</strong></p>
+<p>I couldn't build the image or reach a cluster here (no Docker daemon; the
+sandbox blocks <code>dl.k8s.io</code>, <code>get.helm.sh</code> and Docker Hub). Checked:</p>
+<ul>
+<li>Every manifest, and the two objects <code>appns</code> creates, against the Kubernetes
+  1.30 and 1.36 schemas (strict mode).</li>
+<li>The admission policy's CEL expressions, evaluated with a CEL interpreter
+  against 14 sample requests: allowed and denied cases for each rule, plus
+  requests from other identities, which the policy must ignore.</li>
+<li><code>appns</code>, the shell profile (kubeconfig generation, banner, <code>kns</code>) and
+  <code>verify-role.sh</code> against a stub <code>kubectl</code>. <code>verify-role.sh</code> passed all 50
+  checks against a simulated correct cluster, and reported 29 failures (exit
+  code 1) against a simulated cluster with RBAC wide open and no admission
+  policy.</li>
+<li>From increment 1 earlier: tool version lookup, the ttyd download and install,
+  and ttyd's basic auth, origin check and heredoc over WebSocket.</li>
+<li>The HTTPRoute against the Gateway API v1.7.0 CRD schema (unknown fields
+  rejected), and that its path, Service and port match the Deployment.</li>
+<li>ttyd 1.7.7 under <code>--base-path /terminal</code>: <code>/terminal/</code> serves the page,
+  <code>/terminal</code> redirects there, <code>/</code> is 404, no credentials get 401, and a
+  WebSocket shell works with gateway-style Host/Origin headers (host name with
+  and without a port) and through port-forward; a foreign Origin is refused.</li>
+<li>In the NGINX Gateway Fabric v2.8.1 source: it forwards the original Host
+  header and adds WebSocket upgrade headers on every HTTP route. (The route
+  now targets the istio add-on's Gateway; Envoy does both by default.)</li>
+</ul>
+<p>Run on desktop-kubernetes since: everything above, including the route
+through nginx-gateway-fabric. Not yet run: the route through the istio
+add-on's Gateway.</p>
+<p><strong>Per-session mode, step 5 (hardening):</strong></p>
+<ul>
+<li>The front's new tests (<code>front/idle_test.go</code>):</li>
+<li>the WebSocket input parser: typing (text and binary frames, masked or
+    not, 7- and 16-bit lengths) counts; resizes, ttyd's auth message, pings,
+    pongs, empty frames and a 64-bit-length frame not starting with input
+    don't; the same over a stream of all of them fed whole and in 1-, 3- and
+    7-byte pieces;</li>
+<li>per-session: a terminal typed into every 100ms stays open past the
+    400ms timeout; with only resizes and pongs it closes 300-400ms after the
+    last keystroke, logs <code>"ended":"idle"</code>, and its pod is deleted;</li>
+<li>single-pod mode closes an idle terminal too; an ordinary close logs
+    <code>"ended":"closed"</code>;</li>
+<li>caps: a person's second role past a per-person cap of 1 gets 429 "Too
+    many terminals", a third person past a total of 2 gets 503 "kube-term is
+    full", both logged as <code>session_refused</code>, no pod made; configuration
+    defaults and refused values.</li>
+<li>All the front's tests under the race detector.</li>
+<li>Mutation checks: counting every frame as input, or not applying the
+  timeout, makes tests fail.</li>
+<li>The new NetworkPolicy, ResourceQuota and the changed <code>eks-no-imds</code> policy
+  against the Kubernetes 1.34 schema; all twelve overlays (emulated
+  kustomize) with the idle timeout set, and per-session ones with the front
+  policy selecting the front on ports 8080 and 6443 only, and the quota above
+  the cap plus two.</li>
+</ul>
+<p>Not yet run on the cluster.</p>
+<p><strong>The Helm chart:</strong></p>
+<ul>
+<li>No <code>helm</code> binary in the sandbox: the chart was rendered with a stand-in
+  (Go's text/template with sprig, Helm's <code>include</code>/<code>tpl</code>/<code>required</code>/
+  <code>toYaml</code>/<code>fromJson</code>, <code>missingkey=zero</code>), built from sprig's and
+  sigs.k8s.io/yaml's sources. <code>task chart-test</code> runs the same checks with
+  real <code>helm template</code>; <code>task chart-lint</code> runs <code>helm lint</code>. Neither has been
+  run with real helm yet.</li>
+<li><code>test/chart/test_chart.py</code>, seven cases (OIDC and basic, per-session and
+  single pod, devops and external single-pod roles, no admission policies,
+  and one with the extras: release name, namespace, base path, hostname,
+  existing client secret, CA path with an extra volume, sidecar, init
+  container, image without registry, metadata blocking, quota off, client
+  options):</li>
+<li>the values against <code>values.schema.json</code>; every object against the
+    Kubernetes 1.34 schema; the Deployment and the front's session pod
+    against Pod Security <code>restricted</code>;</li>
+<li>per case: the impersonation list (exactly the roles' groups and
+    <code>kube-term:session</code>), who each binding names, per-role delete rights
+    with names, no binding for external roles, Services and policies
+    selecting the front and not session pods (with the session pod's labels
+    from the front itself), the route, the quota, NOTES;</li>
+<li>the admission policies' CEL evaluated (celpy): a role creates and binds
+    in its own namespaces only, needs the Pod Security label, and the
+    policies don't apply to devops or anyone else;</li>
+<li>the front container's rendered environment and files fed to the
+    front's own loader (<code>TestChartConfig</code>): it accepts them, its roles and
+    groups equal the impersonation list, each role's namespaces, users and
+    their roles, API URL, and the session pod it would build (scheduling,
+    resources, pull secrets, image).</li>
+<li>34 refused values, each with the expected message: the chart's own
+  checks (auth methods, issuer, external URL, groups, roles, namespaces,
+  CA, secrets, route, theme, title, quota, single-pod role, users) and the
+  schema's (unknown or removed keys, enums, durations, namespace names,
+  conditional requirements).</li>
+<li>Mutation checks: dropping <code>allowPrivilegeEscalation</code>, building the
+  impersonation list from something else, or a namespace policy that allows
+  everything: each makes cases fail.</li>
+<li>Front: tests for the users file (single-pod and per-session: each user's
+  own password, role, group and namespaces), the roles file and the session
+  pod options (refused content, kube-term's labels winning), all with the
+  rest of the front's tests and under the race detector.</li>
+<li>The profile's single-pod banner for appDev, devops (red, cluster-admin)
+  and external, with a stub kubectl.</li>
+<li>The dtk example values render and pass the schema.</li>
+</ul>
+<p>Not yet run on a cluster, nor with real helm.</p>
+<p><strong>Close-out layout:</strong></p>
+<ul>
+<li>The front's tests from <code>image/cmd</code> (module
+  <code>github.com/aceeric/kube-term/image/cmd</code>), with the race detector; the
+  chart tests with the driver pointing at <code>image/cmd</code>: seven cases and 36
+  refusals, including a CA that isn't PEM (chart and schema) and the
+  removed <code>caPath</code> (schema).</li>
+<li>The dtk OIDC example renders without <code>caPath</code>; <code>mkdocs build --strict</code>
+  succeeds.</li>
+<li>Not run: <code>docker build</code> of <code>image/</code> (no Docker daemon in the sandbox); the
+  paths the Dockerfile copies were checked against the tree.</li>
+</ul>
+<p><strong>appDev read catalog:</strong></p>
+<ul>
+<li>Chart tests (stand-in renderer with the schema applied first, as helm
+  does): eight cases and 46 refusals.</li>
+<li>Per-session: the static catalog role and its binding to the appDev group
+    only; 13 rules, every one read verbs only, no <code>*</code> group, no core-group
+    <code>*</code>, Secrets or subresources; Argo Rollouts active, Argo CD and Flux
+    commented out; no extra role when <code>extraReadRules</code> is empty.</li>
+<li>Single pod: the ServiceAccount as the subject; the catalog turned off;
+    extra rules (with <code>resourceNames</code>) and their binding.</li>
+<li>No appDev role (devops, external): no read roles at all.</li>
+<li>Refused: verbs, a <code>*</code> group, core-group <code>*</code>, Secrets, <code>pods/exec</code>,
+    <code>nodes/proxy</code>, empty resources, <code>nonResourceURLs</code>, a non-boolean
+    <code>readCatalog</code>.</li>
+<li>Mutation checks: loosening the core-group check, or a write verb in the
+    static catalog, makes tests fail.</li>
+<li>Kyverno's API groups checked against its documentation; the other
+  entries' groups and kinds are from the operators' APIs as known,
+  unverified on a cluster (a wrong name is inert).</li>
+<li>The front's tests and the chart tests were run with Go 1.24 (the
+  sandbox's toolchain; <code>go.mod</code> says 1.27): the front uses nothing newer.</li>
+</ul>
+<p>Not yet run on a cluster.</p>
+<p><strong>helm-unittest chart tests:</strong></p>
+<ul>
+<li>helm-unittest and kubeconform couldn't be run in the sandbox (no Docker,
+  and Docker Hub, ghcr.io and helm.sh are unreachable). The suites were
+  written to helm-unittest 1.2.0's documented syntax; every expected value
+  is the stand-in renderer's output for the test's values, with the chart's
+  version pinned to 9.9.9 as the suites pin it.</li>
+<li>The 30 refusals in <code>validate_test.yaml</code> were checked against the stand-in
+  renderer (the chart's message) and <code>jsonschema</code> (where the schema refuses
+  first, its path is in the pattern).</li>
+<li>Kubernetes 1.34.0 schemas and the CRDs-catalog's <code>httproute_v1.json</code>
+  checked to exist.</li>
+<li>The front's tests still pass without <code>TestChartConfig</code> (Go 1.24, as
+  before).</li>
+</ul>
+<p>Not yet run: <code>task chart-test</code> and <code>task chart-kubeconform</code>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../UPGRADING/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Upgrading">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Upgrading
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
