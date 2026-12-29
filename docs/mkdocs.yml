@@ -20,6 +20,7 @@ nav:
   - What Was Tested: TESTED.md
 
 theme:
+  logo: assets/kube-term-logo-symbol-only-white.svg
   name: material
   features:
     - navigation.footer

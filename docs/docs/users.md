@@ -1,83 +1,64 @@
 # Using kube-term
 
-<!--
-Stub. "To document" lists what this page should cover, as input for the
-page's text. "Material from the old README" is the README's former text on
-this subject, moved here as source material; delete it once the page is
-written.
--->
+Users access Kube-term on a configurable path that defaults to `/terminal`. E.g.:
 
-## To document
+[https://my.cluster.org/terminal](https://my.cluster.org/terminal)
 
-- Opening kube-term: the URL, logging in (IdP or basic auth)
-- Choosing a role
-  - One role: straight in; several: the chooser page
-  - `/terminal/<role>/` per tab, bookmarkable; several roles side by side in different tabs
-  - What "Not authorized" means (a role you don't have) and when roles change (next login)
-- The terminal
-  - Banner: who you are, your role, your rights, your namespaces
-  - Prompt: role and namespace; red when the role is cluster-admin
-  - Tab title shows the role
-- Tools: `kubectl` (`k`), `helm`, `k9s`, `curl`, `openssl`; completion
-- Namespaces
-  - `kns` per tab; `kns <Tab>` completion
-  - `appns create|delete|list` for appDev roles
-- Checking your identity and rights: `kubectl auth whoami`, `kubectl auth can-i --list -n <ns>`, the `-A` caveat for cluster-scoped questions
-- What you can't do and why (Secrets outside your namespaces, exec outside them, `--as`, other roles' namespaces)
-- Files: `$HOME` per role's pod, lost when the pod goes; shared between tabs of the same role
-- Session end: idle timeout (only typing counts), login session length, logout (and that open terminals stay until the session ends), reconnecting
-- Limits: how many roles open at once ("Too many terminals"), "kube-term is full"
-- Containers without a shell (k9s `s` / `kubectl exec`): `kubectl debug`
-- Terminal tips: fonts/size per browser via URL query, Ctrl+W and k9s, copy/paste
+If IdP is configured then users will be redirected to the IdP to complete the
+login process. For basic auth users get a username / password browser popup.
 
-## Material from the old README
+If only a single Kube-term role is assigned to the user then they go straight
+into their terminal session. If the user has >1 role they get a chooser page.
+Once into the terminal the URL is like `/terminal/<role>/` per tab. Tabs are
+bookmarkable; several roles can be side-by-side in different tabs. In the case
+where the IdP returns groups that the chart installer has not mapped to
+Kube-term roles, users will see "Not authorized". In this case, contact the
+chart installer.
 
-**Roles in the URL** (OIDC login). A role is one of the user's groups that
-is also in `OIDC_ALLOWED_GROUPS`, as recorded in the signed session cookie at
-login. Each browser tab picks one in its URL:
-- **`/terminal/<role>/`** opens a terminal in that role, e.g.
-  `/terminal/devops/` and `/terminal/team-a-dev/` side by side in two tabs.
-  Bookmarkable.
-- **`/terminal/`** sends a user with one role straight to it, and shows a
-  page of links (in `OIDC_ALLOWED_GROUPS` order) to a user with several.
-- **A role the user doesn't have** (another allowed group, any other group, a
-  made-up name) gets 403, a page linking back to the choice, and a
-  `role_denied` warning in the log. The check uses only the cookie, so a
-  user's roles change at their next login. No pod is created for a refused
-  role.
-- `/terminal/<role>` gets a trailing slash; a Keycloak full path
-  (`/team-a-dev`) is the role `team-a-dev`. A group that can't be a path
-  segment (spaces, slashes, `oauth2`) isn't offered (`role_unusable` in the log).
-- **The front strips the role before proxying**, so the session pod's ttyd
-  still serves `/terminal/`; the browser's relative URLs (`token`, `ws`) keep
-  the role.
-- **Basic-auth users have one role each** (their own group,
-  `kube-term:user-<username>`): `/terminal/` is the terminal, one pod per
-  user.
+## The terminal
 
-**The shell.** Each tab:
-- **Title:** the browser tab is titled `kube-term: <role>`.
-- **Prompt:** `<role>:<namespace> <dir> $`, the role in red when the role is
-  cluster-admin (asked once per tab: `kubectl auth can-i '*' '*' -A`), else
-  cyan. Single-pod mode keeps `k8s:<namespace>`.
-- **Banner:** who and which role, a cluster-admin warning or where the
-  rights come from, the app namespaces only if the role can create
-  namespaces.
-- **Its own namespace:** `kns <name>` (with tab completion of namespace
-  names) changes the namespace of this tab only, for kubectl, helm and k9s.
-  How: `KUBECONFIG=/tmp/kube-term-tabs/<pid>.yaml:$HOME/.kube/config`. The
-  shared file holds the cluster and credentials; the tab's file holds one
-  context (named after the role) with its namespace, and kubectl writes
-  namespace changes back to that file. The tab's file goes when its shell
-  exits (or at the next tab's start, if the shell was killed). The prompt
-  reads it without running kubectl. `k9s` starts in the tab's namespace.
-- Same in single-pod mode, where it also means one user's `kns` no longer
-  changes everyone's namespace.
+The terminal login banner says who you are, your role, your rights, & your
+namespaces. The shell prompt also has your role and namespace; red when the role
+is cluster-admin. The tab title shows the role.
 
-Inside a session: `kubectl auth whoami` shows the session identity, and
-`kubectl auth can-i --list -n <namespace>` its rights in a namespace (plain
-`can-i` answers for the current namespace: see "Test per-session mode"). Each session pod also carries
-`KUBE_TERM_USER`, `KUBE_TERM_ROLE`, `KUBE_TERM_GROUP` and the annotations
-`kube-term.io/user` and `kube-term.io/role`. `appns create` binds the role's
-group (RoleBinding `kube-term-full-control-<role>`) rather than a
-ServiceAccount.
+## Tools
+
+- `kubectl` (aliased to `k`)
+- `helm`
+- `k9s`
+- `curl`
+- `openssl`
+- `yq`
+- `jq`
+
+## Namespaces
+
+The terminal ships with a utility script `kns` to set the namespace context.
+(`kns <Tab>` completion.) For users in the appdev role, the included `appns` CLI
+can create namespaces for which the user is namespace owner. E.g.: `appns create
+| delete | list`. (Meaningless for cluster admins.) Appdev users could create
+their namespaces by hand but the utlity creates the namespace with mandatory pod
+security labels that prevent privilege escalation for the appdev role. (An
+admission policy enforces the labels.)
+
+## Your RBAC
+
+Cluster admin (_devops_ role) can do everything. Users mapped to the _appdev_
+role have limits. All users can check their identity and rights with `kubectl
+auth whoami`, `kubectl auth can-i --list -n <ns>`. Note that `-A`
+(`--all-namespaces`) will likely error for appdev because the role can't read
+all things in all namespaces.
+
+Appdev can't impersonate. (`--as` is disallowed.)
+
+Each pod has a `$HOME` directory which is lost when the pod goes. But `$HOME` is
+shared between tabs of the same user + role.
+
+There is an idle timeout (only typing counts), and login session max length.
+There is a limit to the number of open terminals at one time. The error is "Too
+many terminals". If you run `k9s`, you can use it to get a shell into a pod. But
+not all pods have a shell so you may observe K9s to just blink / flash the page
+in this case. If you can't `kubectl exec` then you can't get a shell using K9s.
+
+You can resize the terminal fonts with CTRL PLUS and CTRL MINUS, log out with
+CTRL-W, copy/paste to from the terminal, etc.

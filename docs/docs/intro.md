@@ -1,35 +1,61 @@
-# Introduction
+# Kube-Term
 
-**Docs are an outline at this time to be refined**
+![logo](assets/kube-term-logo.svg)
 
-## To document
+Kube-term is a kubernetes app that provides users with a browser-based terminal
+**_running inside a Pod_** with [kubectl], [helm], and [k9s]. It also includes
+other useful tools like `curl`. `yq`, `jq`, and `openssl`. Other tools can be
+added either by apk add, or adding an install script into `image/tools.d` and
+re-generating the image.
 
-- What kube-term is: a browser terminal running inside the cluster, with `kubectl`, `helm`, `k9s`, `curl` and `openssl`
-- The problem it solves: app teams supporting their applications without local tooling, kubeconfigs or cluster credentials on their machines
-- Who it's for: app teams (appDev roles), platform/DevOps (devops role), auditors or others (external roles)
-- Key features
-  - Login with OIDC (groups from the ID token) or basic auth
-  - Two install modes: per-session pods (default) and a single shared pod
-  - Roles chosen per browser tab in the URL (`/terminal/<role>/`)
-  - Per-person identity in the Kubernetes audit log (per-session mode), through impersonation
-  - appDev roles: read the cluster, full control of their own namespaces, nothing else
-  - Per-tab namespace (`kns`), role in the tab title and prompt (red for cluster-admin)
-  - Idle timeout and maximum session length
-  - Installed with one Helm chart; works with Argo CD
-- What it is not: not a replacement for DevOps' own cluster-admin access; not a general-purpose shell host; no persistent home directories
-- A picture of the request path (browser → Gateway → front → terminal → API server)
-- Where to go next: Install, Using kube-term, Design
+Kube-term supports both OIDC auth, and basic auth. Helm values map each user to
+one of two kube-term roles: AppDev, or DevOps. A _role_ is a set of RBAC
+assigned to the user when they access the terminal:
 
-## Material from the old README
+* **AppDev:** This role has read access to most of the cluster and namespace
+  admin for namespaces the chart installer specifies in Helm values. Permissions
+  are limited to prevent this role from performing privilege escalation. The
+  intent is a serviceable role for app devs to troubleshoot their Production
+  clusters safely (safely, that is, from the perspective of DevOps.)
+* **DevOps:** The DevOps role is cluster admin: has full acccess to the cluster.
 
-A browser terminal in Kubernetes, with `kubectl`, `helm`, `k9s`, `curl` and
-`openssl`, reached through the cluster's Gateway at `/terminal/` (or with
-`kubectl port-forward`). Users log in with OIDC (or, optionally, basic auth).
-Two install modes, one image:
+There's also an **external** role for manual configuration post-install.
 
-| | Single pod | Per-session |
-|---|---|---|
-| Terminals run in | one shared pod | a pod per person and role, started on demand, deleted when the last terminal closes |
-| Kubernetes identity | kube-term's ServiceAccount, with one role (`auth.*.singlePod`) for everyone | the role picked in the URL (`/terminal/<role>/`), one of the person's OIDC groups, impersonated by the front, with the person's name in the audit log |
-| `$HOME` | shared by everyone | the person's, per role |
-| Install | the Helm chart (`charts/kube-term`) with `mode: singlePod` | the same with `mode: perSessionPods` (the default) |
+Kube-term is exposed to external users using an `HTTPRoute` that the chart
+creates - and can support HTTP and HTTPS with 1-way TLS and mTLS since these
+concerns are all delegated to the Gateway API in Kubernetes.
+
+## Two modes
+
+Kube-term can run in two modes:
+
+* **Per-Session:** In per-session mode (the default), each user/role gets their own pod.
+* **Single Pod:** In single pod mode, there is one shared terminal and one role
+for all users. This is a good way to quickly evaluate the functionality of
+kube-term. But - changes by one user will affect other users (e.g. changing the
+kube config context.)
+
+## Goals of the project
+
+The project goals are to provide a managed environment for teams to interact with
+their Kubernetes clusters from a terminal running inside the cluster without
+having to worry about tool installs and configuration / authentication details.
+
+1. Gives app teams cluster access for supporting their applications without
+   kubeconfigs, credentials or tools on their machines.
+2. Enables least privilege by default: The AppDev role has read everywhere
+   except Secrets, write only in their team's own namespaces, enforced by RBAC
+   and admission policies.
+3. When Kubernetes auditing is enabled, kube-term attributes every action to a
+   person in per-session mode while RBAC stays group-based.
+4. There are no standing credentials in terminals: session pods get a
+   short-lived token valid only through kube-term.
+5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API,
+   TLS at the gateway, private CAs, air-gapped image builds.
+6. Is simple to install and manage: one image, one chart, no state to back up,
+   e.g. installable with Argo CD or OpenTofu/Terraform, customizable through
+   Helm values.
+
+[kubectl]: https://kubernetes.io/docs/reference/kubectl/kubectl/
+[helm]: https://github.com/helm/helm
+[k9s]: https://k9scli.io/
