@@ -102,15 +102,24 @@ source <(helm completion bash)
 alias k=kubectl
 complete -o default -F __start_kubectl k
 
-# k9s: a starting config (light skin, no update check) and k9s's bundled
+# k9s: a starting config (the skin, no update check) and k9s's bundled
 # skins, copied once per pod into $HOME (shared by all sessions). k9s reads
-# skins only from its own config directory.
+# skins only from its own config directory. The skin is the chart's
+# clientOptions.k9sSkin (KUBE_TERM_K9S_SKIN), if it names a bundled skin;
+# else the config's one-light.
 if command -v k9s >/dev/null; then
   _kt_k9s="${XDG_CONFIG_HOME:-$HOME/.config}/k9s"
   if [ ! -e "${_kt_k9s}/config.yaml" ]; then
     mkdir -p "${_kt_k9s}/skins"
     cp -n /usr/local/share/k9s/skins/*.yaml "${_kt_k9s}/skins/" 2>/dev/null || true
     cp -n /usr/local/share/kube-term/k9s-config.yaml "${_kt_k9s}/config.yaml" 2>/dev/null || true
+    if [ -n "${KUBE_TERM_K9S_SKIN:-}" ]; then
+      if [ -f "${_kt_k9s}/skins/${KUBE_TERM_K9S_SKIN}.yaml" ]; then
+        sed -i "s/^\(    skin:\).*/\1 ${KUBE_TERM_K9S_SKIN}/" "${_kt_k9s}/config.yaml"
+      else
+        echo "kube-term: no k9s skin '${KUBE_TERM_K9S_SKIN}' (clientOptions.k9sSkin): k9s uses one-light" >&2
+      fi
+    fi
   fi
   unset _kt_k9s
 fi

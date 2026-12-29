@@ -6,7 +6,8 @@ k9s:
   # pins k9s, and the site may have no internet access.
   skipLatestRevCheck: true
   ui:
-    # A light skin to match the terminal's white background. All of k9s's
-    # bundled skins are in ~/.config/k9s/skins; try one with
+    # A light skin to match the terminal's white background. The chart's
+    # clientOptions.k9sSkin replaces it when the profile copies this file.
+    # All of k9s's bundled skins are in ~/.config/k9s/skins; try one with
     # `K9S_SKIN=<name> k9s` (e.g. dracula with a dark terminal).
     skin: one-light

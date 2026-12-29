@@ -563,6 +563,9 @@ func (m *SessionManager) podManifest(sp *sessionPod, expires time.Time) map[stri
 	if m.options != "" {
 		env = append(env, map[string]any{"name": "TTYD_CLIENT_OPTIONS_FILE", "value": sessionMount + "/client-options"})
 	}
+	if po.K9sSkin != "" {
+		env = append(env, map[string]any{"name": "KUBE_TERM_K9S_SKIN", "value": po.K9sSkin})
+	}
 	tcp := map[string]any{"tcpSocket": map[string]any{"port": sc.Port}}
 	pod := map[string]any{
 		"apiVersion": "v1", "kind": "Pod",

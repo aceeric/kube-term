@@ -302,3 +302,11 @@ tests:
   asserts:
   - failedTemplate:
       errorPattern: 'must both be non-empty|at ''/appDev/extraReadRules/0/resources''|at ''/appDev/extraReadRules/0'': missing propert(y|ies) ''resources'''
+- it: refuses a k9s skin that isn't a skin name
+  values:
+  - values/minimal-oidc.yaml
+  set:
+    clientOptions.k9sSkin: ../dracula
+  asserts:
+  - failedTemplate:
+      errorPattern: at '/clientOptions/k9sSkin'

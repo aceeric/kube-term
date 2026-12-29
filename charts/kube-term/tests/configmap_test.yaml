@@ -44,7 +44,7 @@ tests:
   - equal:
       path: data["session-pod.json"]
       value: |
-        {"affinity":{},"annotations":{},"homeSizeLimit":"1Gi","imagePullSecrets":["regcred"],"labels":{},"nodeSelector":{"pool":"terminals"},"priorityClassName":"low","resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"128Mi"}},"tolerations":[]}
+        {"affinity":{},"annotations":{},"homeSizeLimit":"1Gi","imagePullSecrets":["regcred"],"k9sSkin":"one-light","labels":{},"nodeSelector":{"pool":"terminals"},"priorityClassName":"low","resources":{"limits":{"memory":"1Gi"},"requests":{"cpu":"50m","memory":"128Mi"}},"tolerations":[]}
   - equal:
       path: data["oidc-ca.crt"]
       value: |

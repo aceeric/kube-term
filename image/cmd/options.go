@@ -48,6 +48,8 @@ type podOptions struct {
 	ImagePullSecrets []string                     `json:"imagePullSecrets,omitempty"`
 	HomeSizeLimit    string                       `json:"homeSizeLimit,omitempty"`
 	PriorityClass    string                       `json:"priorityClassName,omitempty"`
+	// The k9s skin terminals start with (KUBE_TERM_K9S_SKIN).
+	K9sSkin string `json:"k9sSkin,omitempty"`
 }
 
 func readJSONFile(path string, v any) error {

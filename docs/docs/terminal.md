@@ -62,10 +62,11 @@ role allows.
 - **Config.** At the first login after the pod starts, the profile copies
   `k9s-config.yaml` from `/usr/local/share/kube-term` to
   `~/.config/k9s/config.yaml` and the skins to `~/.config/k9s/skins/` (k9s reads
-  skins only from there). The config picks the `one-light` skin, to match the
-  white terminal, and turns off k9s's check for a newer version (a call to
-  api.github.com). Like everything in `$HOME`, it's shared by all sessions and
-  lost when the pod restarts.
+  skins only from there). The config picks the chart's `clientOptions.k9sSkin`
+  (default `one-light`, to match the white terminal; an unknown name falls back
+  to it, with a message at login), and turns off k9s's check for a newer version
+  (a call to api.github.com). Like everything in `$HOME`, it's shared by all
+  sessions and lost when the pod restarts.
 - **Another skin** for one run you can override the skin: `K9S_SKIN=snazzy k9s`
   (any file name in `~/.config/k9s/skins`, without `.yaml`). The profile sets
   `COLORTERM=truecolor` so skins show their exact colors.
@@ -92,8 +93,9 @@ Some other things to be aware of regarding k9s:
 - Configure `terminal.resources` (single pod) for the number of concurrent k9s
   users (100-300Mi **each** on a busy cluster, plus the shells), or
   `sessionPod.resources` in per-session mode.
-- k9s's default skin assumes a dark terminal; the image defaults to `one-light`.
-  If the chart's terminal theme is changed to dark, change the k9s skin too.
+- k9s's default skin assumes a dark terminal; kube-term starts k9s with
+  `one-light`. If the chart's terminal theme is changed to dark, set
+  `clientOptions.k9sSkin` to a dark skin too (e.g. `dracula`).
 - The values file has `disableLeaveAlert=false` so Ctrl+W in k9s doesn't
   silently close the tab.
 - k9s's update check is disabled, so air-gapped sites see no delays or errors

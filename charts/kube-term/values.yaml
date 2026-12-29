@@ -359,6 +359,13 @@ clientOptions:
       "brightCyan":"#00807f",
       "brightWhite":"#404040"
     }
+  # -- The k9s skin (color scheme) terminals start with: one of k9s's bundled
+  # skins (`ls ~/.config/k9s/skins` in a terminal), without `.yaml`. The default
+  # suits the white theme above; with a dark theme, pick a dark skin (e.g.
+  # `dracula`). Users can still change it: `~/.config/k9s/config.yaml`, or
+  # `K9S_SKIN=<name> k9s` for one run. An unknown name falls back to
+  # `one-light`, with a message at login.
+  k9sSkin: one-light
   # -- Any other ttyd client option, as `name: value`. The tab title is set by
   # kube-term (the role) and can't be set here.
   extra: {}

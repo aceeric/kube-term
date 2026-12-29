@@ -30,7 +30,7 @@ data:
     {{- end -}}
     {{- $pull := list -}}
     {{- range ($sp.imagePullSecrets | default .Values.imagePullSecrets | default list) }}{{ $pull = append $pull .name }}{{ end -}}
-    {{- $po := dict "resources" $res "nodeSelector" ($sp.nodeSelector | default dict) "tolerations" ($sp.tolerations | default list) "affinity" ($sp.affinity | default dict) "labels" ($sp.podLabels | default dict) "annotations" ($sp.podAnnotations | default dict) "imagePullSecrets" $pull "homeSizeLimit" (toString ($sp.homeSizeLimit | default "")) "priorityClassName" ($sp.priorityClassName | default "") }}
+    {{- $po := dict "resources" $res "nodeSelector" ($sp.nodeSelector | default dict) "tolerations" ($sp.tolerations | default list) "affinity" ($sp.affinity | default dict) "labels" ($sp.podLabels | default dict) "annotations" ($sp.podAnnotations | default dict) "imagePullSecrets" $pull "homeSizeLimit" (toString ($sp.homeSizeLimit | default "")) "priorityClassName" ($sp.priorityClassName | default "") "k9sSkin" (.Values.clientOptions.k9sSkin | default "") }}
     {{- toJson $po | nindent 4 }}
   {{- end }}
   {{- if and .Values.auth.oidc.enabled .Values.auth.oidc.tls.ca }}

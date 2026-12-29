@@ -189,7 +189,8 @@ func TestSessionPodOptions(t *testing.T) {
 		"annotations":{"cost-center":"42","kube-term.io/user":"mallory"},
 		"imagePullSecrets":["regcred"],
 		"homeSizeLimit":"2Gi",
-		"priorityClassName":"low"}`)
+		"priorityClassName":"low",
+		"k9sSkin":"dracula"}`)
 	h := newSessionHarness(t, map[string]string{"KUBE_TERM_SESSION_POD_FILE": podFile})
 	ck := h.loginAs("alice")
 	h.openTerminal(ck)
@@ -209,6 +210,7 @@ func TestSessionPodOptions(t *testing.T) {
 		"priority":    {js(spec["priorityClassName"]), `"low"`},
 		"resources":   {js(spec["containers"].([]any)[0].(map[string]any)["resources"]), `{"limits":{"memory":"2Gi"},"requests":{"cpu":"100m","memory":"256Mi"}}`},
 		"home":        {js(spec["volumes"].([]any)[0]), `"sizeLimit":"2Gi"`},
+		"k9s skin":    {js(spec["containers"].([]any)[0].(map[string]any)["env"]), `{"name":"KUBE_TERM_K9S_SKIN","value":"dracula"}`},
 	}
 	for name, c := range checks {
 		if !strings.Contains(c[0], c[1]) {

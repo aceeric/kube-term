@@ -175,6 +175,8 @@ tests:
         value: /terminal
       - name: KUBE_TERM_SHARED_ROLE
         value: appDev
+      - name: KUBE_TERM_K9S_SKIN
+        value: one-light
       - name: KUBE_TERM_NAMESPACES
         value: appdev1 project-x
       - name: KUBE_TERM_DEFAULT_NAMESPACE

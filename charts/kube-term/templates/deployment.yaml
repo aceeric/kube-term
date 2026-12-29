@@ -211,6 +211,10 @@ spec:
               value: {{ .Values.basePath | quote }}
             - name: KUBE_TERM_SHARED_ROLE
               value: {{ $sp.role }}
+            {{- with .Values.clientOptions.k9sSkin }}
+            - name: KUBE_TERM_K9S_SKIN
+              value: {{ . | quote }}
+            {{- end }}
             - name: KUBE_TERM_NAMESPACES
               value: {{ join " " $sp.namespaces | quote }}
             - name: KUBE_TERM_DEFAULT_NAMESPACE
