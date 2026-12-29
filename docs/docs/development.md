@@ -1,67 +1,62 @@
 # Development
 
-<!--
-Stub. "To document" lists what this page should cover, as input for the
-page's text. "Material from the old README" is the README's former text on
-this subject, moved here as source material; delete it once the page is
-written.
--->
+## Project structure
 
-## To document
+The main directories and files that make up Kube-Term are shown below:
 
-- Repository layout
-- Building the image: Taskfile tasks, build args, pinning tool versions, registry/org/tag
-- How tools are installed (`image/tools.d`): version lookup, verified downloads, adding a tool
-- The front: Go module in `image/cmd`, standard library only, running its tests
-- The chart: lint, helm-unittest suites and kubeconform (in containers), helm-docs
-- Scanning the image: `task image-scan` (Trivy in a container, from a saved tar: no Docker socket; `SCAN_IMAGE`, `TRIVY_SEVERITY`, `TRIVY_EXIT_CODE`, `TRIVY_IMAGE` pinned)
-- Working on desktop-kubernetes: example values, CA file, preload registry, restarting to pick up `:latest`
-- Docs: mkdocs build and preview
-- Releasing: versions, changelog, release notes
-  - `task bump-chart CHART_VERSION_NEW=n.n.n` (version, appVersion and the `artifacthub.io/images` tag, which Artifact Hub lists and scans: it can't detect the image because the default values are refused), a `## n.n.n` CHANGELOG section, optional `release-notes/n.n.n.md`, tag `n.n.n` (`n.n.n-xxx` for a pre-release), push
-  - `task release-notes TAG=<ref>` to preview the GitHub release notes
-- GitHub workflows (`.github/workflows`)
-  - unit-test.yml (every push): the front's tests with the coverage badge, `chart-lint`, `chart-test`, `chart-kubeconform`
-  - vulncheck.yml (every push): govulncheck on the front
-  - docs.yml (push to main): mkdocs to GitHub Pages (`gh-pages` branch)
-  - release.yml (version tag): preflight checks, then server.yml (multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, OCI archive) and chart.yml (`oci://ghcr.io/aceeric/charts/kube-term:<chart version>`), then the GitHub release with the archive, chart package and `SHA256SUMS`
-  - Repository setup: secret `MY_TOKEN` (pushes the coverage badge to the `badges` branch); ghcr.io uses the workflow's own token; Pages from the `gh-pages` branch; make the ghcr.io packages public after the first push; Artifact Hub registration and `task chart-artifacthub` (oras in a container: `GHCR_USER`, `GHCR_TOKEN`)
-
-## Material from the old README
-
-### Layout
-
-```
-Taskfile.yml                    build, export, chart install/test/lint/docs, credential tasks (`task` lists them)
-image/                          everything the image is built from (the build context)
-  Dockerfile                    stages: download tools, build the front, a small Alpine runtime
-  tools.d/
-    _common.bash                helpers: arch detection, version lookup, sha256 check
-    10-kubectl.sh               one script per tool, run in number order
-    20-helm.sh
-    30-ttyd.sh
-    40-k9s.sh                   k9s, plus its bundled skins
-  cmd/                          kube-term-front (Go module, standard library only) and its tests
-    options.go                  the chart's files: basic users, roles, session pod options
-  entrypoint.sh                 starts ttyd: loopback + --auth-header beside the front, or pod network + credential in a session pod
-  bin/appns                     create/delete the app namespaces
-  rootfs/etc/profile.d/kube-term.sh   kubeconfig (shared + per tab), completion, `k`/`kns`, prompt, banner, k9s config
-  rootfs/usr/local/share/kube-term/k9s-config.yaml   the k9s config each pod starts with
-charts/kube-term/               the Helm chart (values.yaml, values.schema.json, README.md.gotmpl for helm-docs)
-charts/kube-term/tests/         helm-unittest suites and their values (task chart-test, chart-kubeconform)
-test/chart/dtk-*.yaml           values for desktop-kubernetes; lint-values.yaml for task chart-lint
-docs/mkdocs.yml                 the documentation site (mkdocs, Material)
-docs/docs/UPGRADING.md          each version's changes and how to move to it
-docs/docs/TESTED.md             what was tested before each delivery
+```text
+.
+├── charts
+│   └── kube-term
+├── docs
+├── image
+│   ├── bin
+│   ├── cmd
+│   ├── Dockerfile
+│   ├── entrypoint.sh
+│   ├── rootfs
+│   └── tools.d
+├── release-notes
+├── resources
+├── scripts
+├── Taskfile.yml
+└── test
+    └── chart
 ```
 
-#### How tools are installed
+|Item|Type|Description|
+|-|-|-|
+|charts/kube-term    | Dir  | The Helm chart |
+|docs                | Dir  | [MkDocs] Documentation |
+|image/bin           | Dir  | Script(s) to copy to terminal pods |
+|image/cmd           | Dir  | The _Front_ container go code |
+|image/Dockerfile    | File | Builds the image |
+|image/entrypoint.sh | File | Entrypoint for the terminal container |
+|image/rootfs        | Dir  | Inits the terminal container file system (profile, etc.) |
+|image/tools.d       | Dir  | Downloads, builds, installs `kubectl`, `helm`, `ttyd`, and `k9s` |
+|release-notes       | Dir  | Release Notes |
+|resources           | Dir  | Images, logo, etc. |
+|scripts             | Dir  | Misc. helpers |
+|Taskfile.yml        | File | The project [Taskfile] (instead of Makefile) |
+|test/chart          | Dir  | Supports some ancillary chart automation |
 
-Like `devbox-alma10/tools.d`, each tool in `image/tools.d` is a self-contained numbered script, and
-adding a tool means adding a script. Two differences, both to keep the image small:
+## Taskfile
 
-- **Versions are looked up with `git ls-remote --tags`**, as in the devbox, so
-  there are no GitHub API calls and no API rate limit.
+The project standardizes on [Taskfile] rather than the venerable Make. So to use
+the project automation on your dev environment will require you install Task:
+
+[https://taskfile.dev/docs/installation]
+
+Once installed, to see a list of provided tasks, run `task` with no args.
+
+## How tools are installed
+
+The terminal container gets its tools (e.g. `kubectl`) from `image/tools.d`:
+each tool is a self-contained numbered script. To add a tool, you add a script.
+Things to note:
+
+- **Versions are looked up with `git ls-remote --tags`**, so there are no GitHub
+  API calls and no API rate limit.
 - **Official release binaries are downloaded and sha256-verified** instead of
   built from source. kubectl comes from `dl.k8s.io`, helm from `get.helm.sh`,
   ttyd and k9s from their GitHub releases (plain download URLs, not the API).
@@ -69,7 +64,7 @@ adding a tool means adding a script. Two differences, both to keep the image sma
 Everything happens in the first build stage, so `git`, `curl` and the downloads
 never reach the final image.
 
-Version build args (empty = newest stable):
+The Taskfile acceps version build args. Empty means newest stable:
 
 | Arg | Example | Meaning |
 |---|---|---|
@@ -79,50 +74,74 @@ Version build args (empty = newest stable):
 | `K9S_VERSION`     | `0.60`  | newest 0.60.x           |
 | `ALPINE_VERSION`  | `3.25`  | base image tag          |
 
-**Pin `KUBECTL_VERSION` to your cluster's minor version.** kubectl is supported
+Pin `KUBECTL_VERSION` to your cluster's minor version. `kubectl` is supported
 within one minor version of the API server. Docker caches the tools layer, so
-with nothing pinned a rebuild won't pick up new releases until you change an
-arg or build with `--no-cache`.
+with nothing pinned a rebuild won't pick up new releases until you change an arg
+or build with `--no-cache`.
 
-`curl` and `openssl` come from Alpine's packages (the `apk add` line in the
-Dockerfile's last stage), not `tools.d`: they're ordinary distribution tools
-with no version to pin. Alpine is the smallest base with a package manager;
-`jq`, `yq`, an editor and the like are each one `apk add` away too. For a RHEL-family base, swap both `FROM`
-lines for `ubi9/ubi-minimal` or `almalinux:10-minimal` and use `microdnf install`.
-
-### Build
-
-```sh
-task                              # list tasks
-task vartest                      # show the image tag and tool versions it will use
-task image KUBECTL_VERSION=1.35   # build ghcr.io/aceeric/kube-term:latest (not pushed)
-task image-export                 # save it into /var/lib/ociregistry/preload/ (sudo)
-```
-
-If you change `REGISTRY`, `ORG` or `TAG`, set the chart's `image.registry`,
-`image.repository` and `image.tag` to match.
+The `curl` and `openssl` tools come from Alpine's packages (the `apk add` line
+in the Dockerfile's last stage), not `tools.d`: they're ordinary distribution
+tools with no version to pin. Alpine is the smallest base with a package
+manager. For a RHEL-family base, swap both `FROM` lines for `ubi9/ubi-minimal`
+or `almalinux:10-minimal` and use `microdnf install`.
 
 ### Development loop
 
+This is the dev loop that I followed when developing Kube-Term. Some background:
+
+When developing for Kubernetes you have an OCI image that you are iteratively updating that you need your test cluster to use.
+The way I accomplish this is tailored to my dev environment:
+
+1. I run small Kubernetes clusters in VMs on my desktop.
+2. I run my own caching pull-through registry [Ociregistry] as a systemd service
+   on my desktop, configured to watch for container image updates in a certain
+   file system directory.
+3. I configure containerd in the Kubernetes cluster to mirror to _Ociregistry_.
+4. I use Task to build the image and export it as a tarball to the _Ociregistry_
+   watch directory.
+5. _Ociregistry_ picks up the new image and caches it.
+6. I configure the Front deployment image pull policy `image.pullPolicy` in the
+   `values.yaml` file as `Always`.
+7. So re-building and exporting the image only requires to `rollout restart` the
+   Kube-Term deployment to test new changes incrementally.
+
+Since this is my dev workflow, the specific tasks supported by the
+`Taskfile.yml` are optimized to implement that workflow.
+
+Example for testing with a Mock OAuth2 IdP:
+
 ```sh
-task unzip-increment -- kube-term-increment-1.tar.gz   # unpack a new increment over this directory
-task image KUBECTL_VERSION=1.35
-task image-export
-task chart-install VALUES=test/chart/dtk-oidc-session.yaml CA_FILE=$DTKROOT/generated/dtk-ca/ca.crt
-task admin-creds                                        # basic auth only: print the users and passwords
-kubectl -n kube-term rollout restart deploy/kube-term   # pick up a rebuilt :latest image
-task test-front                                         # front's tests (needs Go; the image build runs them too)
-task chart-test                                         # helm-unittest suites (needs docker)
-task chart-kubeconform                                  # rendered manifests against the schemas (needs helm, docker)
-task chart-lint
-task image-scan                                         # Trivy on the image (needs docker)
+task image                                    # build the image (needs docker)
+task image-export                             # to .tar file for Ociregistry
+task chart-install\                           # (re)install the chart
+  VALUES=test/chart/dtk-oidc-session.yaml\
+  CA_FILE=$DTKROOT/generated/dtk-ca/ca.crt
+task admin-creds                              # basic auth only: print the users and passwords
+kubectl -n kube-term rollout\                 # pick up a rebuilt :latest image
+  restart deploy/kube-term
+task test-front                               # front's tests (needs Go; the image build runs them too)
+task chart-test                               # helm-unittest suites (needs docker)
+task chart-kubeconform                        # rendered manifests against the schemas (needs helm, docker)
+task chart-lint                               # Lint chart changes
+task image-scan                               # Trivy on the image (needs docker)
 ```
 
-`unzip-increment` overwrites files that are in the archive and never deletes.
+## Releasing
 
-If kubectl in the terminal hangs (`lookup kubernetes.default.svc: i/o timeout`,
-or a dial timeout to the API server), check for a NetworkPolicy in the
-kube-term namespace: `kubectl -n kube-term get networkpolicy`.
-`networkPolicy.blockInstanceMetadata` is only for EKS with the VPC CNI.
+See `RELEASE-CHKLIST.md` in the project root.
 
-See [UPGRADING.md](UPGRADING.md) for what each version changed and how to move to it.
+## GitHub Workflows (`.github/workflows`)
+
+| Workflow | When | What |
+|-|-|-|
+| chart.yml | Called by `release.yml` | Build and push `oci://ghcr.io/aceeric/charts/kube-term:<chart version>` |
+| docs.yml | Every push to main | Runs mkdocs to GitHub Pages (`gh-pages` branch) |
+| release.yml | Every version tag | Runs preflight checks, then `server.yml` and `chart.yml`, then the GitHub release with the archive, chart package and `SHA256SUMS` |
+| server.yml | Called by `release.yml` | Build multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, and OCI archive |
+| unit-test.yml | Every push | Runs the front's tests with the coverage badge, `chart-lint`, `chart-test`, `chart-kubeconform` |
+| vulncheck.yml | Every push | Runs govulncheck on the front |
+
+[Taskfile]: https://taskfile.dev/
+[MkDocs]: https://www.mkdocs.org/
+[Ociregistry]: https://github.com/aceeric/ociregistry
+[https://taskfile.dev/docs/installation]: https://taskfile.dev/docs/installation

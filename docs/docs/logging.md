@@ -1,32 +1,12 @@
 # Logging and troubleshooting
 
-<!--
-Stub. "To document" lists what this page should cover, as input for the
-page's text. "Material from the old README" is the README's former text on
-this subject, moved here as source material; delete it once the page is
-written.
--->
+The front logs JSON lines to stdout. To view them:
 
-## To document
+```sh
+kubectl -n kube-term logs deploy/kube-term -c front
+```
 
-- The front's JSON log: where to read it, event list with fields
-- Audit use: logins, refusals, terminals, session pods, API proxy refusals
-- The Kubernetes audit log for per-session actions (`impersonatedUser.extra["kube-term.io/user"]`)
-- Debug logging: turning it on, what it adds, what is never logged
-- Troubleshooting
-  - Login fails (issuer mismatch, audience, groups claim missing, CA): reading `oidc_claims` and `login_denied`
-  - "Not authorized" (groups), role refused, "Too many terminals", "kube-term is full"
-  - Session pod doesn't start (image pull, quota, scheduling)
-  - kubectl "forbidden" in a session (role bindings, `impersonation_check`)
-  - kubectl hangs (NetworkPolicy, DNS)
-  - Terminal closes (idle timeout, session end)
-  - Front not ready (network policy with a mesh)
-
-## Material from the old README
-
-#### Audit log
-
-The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term -c front`):
+## What is logged
 
 | `event` | When |
 |---|---|
@@ -46,10 +26,13 @@ The front logs JSON lines to stdout (`kubectl -n kube-term logs deploy/kube-term
 | `impersonation_check` | Per-session mode, at startup: whether the front may impersonate the session user, every role's group and the user extra; `missing` lists what RBAC lacks (warning) |
 | `api_request` (debug) | Per-session mode: each API request a session makes: `user`, `role`, `method`, `path`, `query` |
 
-#### Debug logging
+## Debug logging
 
-`KUBE_TERM_LOG_LEVEL` (`debug`, `info`, `warn`, `error`; default `info`) sets
-the front's minimum level. To turn on debug logging on a running deployment:
+The log level is determined by `logLevel` in values (`debug`, `info`, `warn`,
+`error`; default `info`) which flows to environment variable
+`KUBE_TERM_LOG_LEVEL` in the Front container.
+
+Patching without re-install:
 
 ```sh
 kubectl -n kube-term set env deploy/kube-term -c front KUBE_TERM_LOG_LEVEL=debug
@@ -58,8 +41,7 @@ kubectl -n kube-term logs deploy/kube-term -c front -f
 
 Changing the environment restarts the pod, which ends everyone's sessions (the
 cookie key is per process), and the next `helm upgrade` sets the level back to
-the chart's `logLevel`. To keep it, set `logLevel: debug` in the values
-instead.
+the chart's `logLevel`. To keep it, set `logLevel: debug` in the values instead.
 
 At `debug` the front adds:
 
@@ -73,5 +55,19 @@ At `debug` the front adds:
 | `oidc_token` | The code was exchanged; token endpoint and client authentication method |
 | `oidc_claims` | Before any checks: the ID token's claim names, `iss`, `sub`, `aud`, `azp`, `exp`, and the username and groups claims as received. Shows at once a missing `groups` claim or a wrong audience. |
 
-Never logged at any level: the authorization code, `state`, `nonce`, tokens,
-cookies and the client secret.
+At any level, logging always excludes: the authorization code, `state`, `nonce`,
+tokens, cookies and the client secret.
+
+## Troubleshooting
+
+Common issues and possible causes:
+
+| Issue | Possible cause(s) |
+|-|-|
+| OIDC Login fails | IdP issuer mismatch, audience, groups claim missing, CA didn't validate IdP certs |
+| Not authorized | Groups incorrectly mapped from the IdP, Too many terminals |
+| Session pod doesn't start | Iimage pull error, quota, scheduling, available nodes, taints |
+| kubectl "forbidden" in a session | Role bindings, attept to impersonate |
+| kubectl just hangs | NetworkPolicy, DNS resolution |
+| Terminal closes | Idle timeout, session end |
+| Front not ready | Network policy with a mesh |
