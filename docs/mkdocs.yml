@@ -2,7 +2,7 @@ site_name: kube-term
 site_url: https://aceeric.github.io/kube-term
 
 nav:
-  - Introduction: intro.md
+  - Introduction: index.md
   - Install: install.md
   - Using kube-term: users.md
   - Design: design.md
