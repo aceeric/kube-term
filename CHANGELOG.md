@@ -1,11 +1,12 @@
 # CHANGELOG
 
-## 1.4.0 (TODO)
+## 1.4.0
 
-??-Dec-2026
+30-Dec-2026
 
-1. appDev -> appdev
-2. Documentation
+1. In helm values, rename role `appDev` -> `appdev` for consistency.
+2. Add `clientOptions.k9sSkin` to Helm values to align _K9s_ skin with _ttyd_ terminal theme.
+3. Finalize all documentation.
 
 ## 1.3.2
 

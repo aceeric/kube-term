@@ -153,3 +153,11 @@ See `RELEASE-CHKLIST.md` in the project root.
 [MkDocs]: https://www.mkdocs.org/
 [Ociregistry]: https://github.com/aceeric/ociregistry
 [https://taskfile.dev/docs/installation]: https://taskfile.dev/docs/installation
+
+## Testing the image
+
+After building the image locally with `task image`, then:
+
+```sh
+docker run -it --rm --entrypoint sh ghcr.io/aceeric/kube-term:latest
+```
