@@ -20,10 +20,10 @@ user to the terminal pod on port 7681.
 
 ## From Terminal to API Server
 
-In single-pod mode there is no proxy - the terminal container's kubeconfig
+In single-pod mode there is no API proxy - the terminal container's kubeconfig
 directly addresses the API Server. In per-session mode, each terminal pod proxies
-to the API server via the front's `kube-term-api` Service. E.g. in a per-session
-terminal pod:
+to the API server via the front's `kube-term-api` Service. E.g. in a
+**per-session** terminal pod:
 
 ```sh
 echo $KUBECONFIG
@@ -45,7 +45,7 @@ https://kube-term-api.kube-term.svc:6443
 
 Each terminal is a `bash` process started by `ttyd`. Each session runs
 `rootfs/etc/profile.d/kube-term.sh` which is built into the runtime image by the
-Dockerfile.
+[Dockerfile].
 
 ## Per-Session mode
 
@@ -57,14 +57,14 @@ A NetworkPolicy is installed by the chart that secures network traffic between t
 front and the session pods.
 
 In per-session mode, the API Proxy adds the user extra `kube-term.io/user` (the
-`Impersonate-Extra-kube-term.io%2fuser` header) to each call to the Kube API
-Server. This enables audit logging - if enabled in Kubernetes - at the individual
-user level. Without this, logging is only available at the group level.
+`Impersonate-Extra-kube-term.io/user` header) to each call to the Kube API Server.
+This enables audit logging - if enabled in Kubernetes - at the individual user
+level. Without this, logging is only available at the group level.
 
 ## Single-pod mode
 
 In single-pod mode, the Deployment's pod has two containers built from the same
-image (see chart's `deployment.yaml`):
+image (see the chart's `deployment.yaml`):
 
 | Container | Runs |
 |---|---|
@@ -81,7 +81,8 @@ pod's loopback.
 
 ## Process flow
 
-These diagrams show the interaction between the main actors in the architecture:
+The UML sequence diagrams below show the interaction between the main actors in
+the architecture:
 
 1. Browser
 2. Front
@@ -90,74 +91,22 @@ These diagrams show the interaction between the main actors in the architecture:
 5. kubectl
 6. Kubernetes API Server
 
-The diagrams omit `Service` and `Gateway` actors as they over-complicate. The API
-proxy is drawn as its own participant, but it runs in the same process as the
-front: `kube-term-front` serves both `:8080` and `:6443`. Login itself (the OIDC
-redirect or basic auth) is shown as one step, since the identity provider isn't
-one of the actors.
+The diagrams omit `Service`, `Gateway`, and IdP actors as they over-complicate.
+The API proxy is drawn as its own participant, but it runs in the same process as
+the front as its own goroutine (`kube-term-front` serves both `:8080` and
+`:6443`.) Login itself (the OIDC redirect or basic auth) is shown as one step,
+since the identity provider isn't one of the actors.
+
+!!! Tip
+
+    The diagrams are dense so consider opening them in another tab...
 
 ### Per-Session Mode
 
-The diagram shows OIDC's `/terminal/<role>/` URL; with basic auth it's
-`/terminal/`.
+The diagram shows OIDC's `/terminal/<role>/` URL. (With basic auth the terminal
+URL is simply `/terminal/`.)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant B as Browser
-    participant F as front (:8080)
-    participant P as API proxy (:6443, in the front's process)
-    participant T as ttyd (session pod :7681)
-    participant K as kubectl (in the session pod)
-    participant A as Kubernetes API server
-
-    Note over B,F: login: OIDC sets the session cookie, basic auth sends the password with each request
-    B->>F: GET /terminal/#lt;role#gt;/ (cookie)
-    alt no session pod for this user and role yet
-        F->>A: create Secret (ttyd credential, API token), as SA kube-term-front
-        A-->>F: created
-        F->>A: create Pod
-        A-->>F: created
-        F-->>B: "Starting your terminal" page (Refresh: 1)
-        par front, in the background (watchStart)
-            loop every 1s until Ready, failed or startTimeout
-                F->>A: get Pod
-                A-->>F: status
-            end
-            Note over F: Ready: record the pod IP (failed: delete the Pod and Secret)
-        and browser
-            loop every 1s while the pod is starting
-                B->>F: GET /terminal/#lt;role#gt;/ (reload)
-                F-->>B: "Starting your terminal" page (from the front's own state)
-            end
-        end
-    end
-    B->>F: GET /terminal/#lt;role#gt;/ (the reload after Ready)
-    F->>T: proxied HTTP, with the pod's ttyd credential
-    T-->>F: ttyd page
-    F-->>B: ttyd page
-    B->>F: WebSocket upgrade
-    F->>T: WebSocket (ttyd credential)
-    Note over T: ttyd starts bash --login for this tab
-    B-)F: keystrokes
-    F-)T: keystrokes
-    T-)F: output
-    F-)B: output
-
-    Note over K: the user runs kubectl get pods
-    K->>P: HTTPS kube-term-api:6443<br/>Bearer #lt;per-pod token#gt;
-    P->>P: check the token: which session pod, user, role
-    P->>A: same request, as SA kube-term-front<br/>Impersonate-User: kube-term:session<br/>Impersonate-Group: kube-term:#lt;role#gt;<br/>Impersonate-Extra-kube-term.io/user: #lt;user#gt;
-    A-->>P: response (RBAC on group kube-term:#lt;role#gt;)
-    P-->>K: response
-
-    Note over B,F: the user closes the last tab
-    B--xF: WebSocket closed
-    F--xT: WebSocket closed
-    Note over F: after the grace period (15s) with no tabs open
-    F->>A: delete Pod and Secret
-    A-->>F: deleted
-```
+![uml seq per-session]
 
 Notes on per-session mode:
 
@@ -178,50 +127,23 @@ Notes on per-session mode:
 
 ### Single-Pod Mode
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant B as Browser
-    participant F as front (:8080, container "front")
-    participant T as ttyd (127.0.0.1:7681, container "terminal")
-    participant K as kubectl (in container "terminal")
-    participant A as Kubernetes API server
-
-    Note over B,F: login: OIDC sets the session cookie, basic auth sends the password with each request
-    B->>F: GET /terminal/ (cookie or password)
-    F->>T: proxied HTTP over the pod's loopback<br/>X-Kube-Term-User: #lt;user#gt;
-    T-->>F: page
-    F-->>B: page
-    B->>F: WebSocket upgrade
-    F->>T: WebSocket over loopback (X-Kube-Term-User)
-    Note over T: ttyd starts bash --login for this tab<br/>(every user shares the container and $HOME)
-    B-)F: keystrokes
-    F-)T: keystrokes
-    T-)F: output
-    F-)B: output
-
-    Note over K: the user runs kubectl get pods
-    K->>A: HTTPS kubernetes.default.svc<br/>Bearer #lt;the pod's ServiceAccount token#gt;
-    A-->>K: response (RBAC on SA kube-term, the same for every user)
-
-    Note over B,F: closing a tab ends its bash, nothing is deleted
-    B--xF: WebSocket closed
-    F--xT: WebSocket closed
-```
+![uml seq single-pod]
 
 ### Differences
 
 The two diagrams differ in three places:
 
 - **Session pods:** in per-session mode the front talks to the API server itself,
-  to create and delete each session pod and its Secret. In single-pod mode it
-  never does.
+  to create and delete each session pod and its Secret. In single-pod mode it does
+  not issue API server calls.
 - **How the front reaches ttyd:** in per-session mode it crosses the pod network
   to the session pod's IP and authenticates with the pod's own ttyd credential. In
   single-pod mode it goes over the pod's loopback and passes only the user header.
 - **How kubectl reaches the API server:** in per-session mode every call goes
-  through the proxy, which adds the impersonation headers. In single-pod mode
-  kubectl calls the API server directly with the pod's ServiceAccount token.
+  through the API proxy (a goroutine running in the front container), which adds
+  the impersonation headers. In single-pod mode kubectl calls the API server
+  directly with the pod's ServiceAccount token. This is also true for any command
+  reaching the Kubernetes API server (k9s, helm, etc.)
 
 ## Terminal Lifecycle
 
@@ -237,8 +159,8 @@ shared files (`$HOME`). Tabs in different roles are in different pods and share
 nothing.
 
 A role's pod is deleted when its last terminal has been closed for
-`perSession.grace` (default 15s): long enough that reloading the page reconnects
-to the same pod. Files in `$HOME` go with it.
+`perSession.grace` in values (default 15s): long enough that reloading the page
+reconnects to the same pod. Files in `$HOME` go with it.
 
 Any pod that is created but no terminal connects to it (i.e. the tab was closed
 while it started) is deleted after `perSession.startTimeout` (default 90s) plus
@@ -280,3 +202,6 @@ Each Session pod ttyd process listens on the pod network:
 [kube-term architecture]: assets/kube-term-architecture.svg
 [ttyd]: https://github.com/tsl0922/ttyd
 [Security]: security.md#network-policy
+[Dockerfile]: https://github.com/aceeric/kube-term/blob/main/image/Dockerfile
+[uml seq per-session]: assets/kube-term-sequence-per-session.svg
+[uml seq single-pod]: assets/kube-term-sequence-single-pod.svg

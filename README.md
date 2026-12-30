@@ -110,8 +110,9 @@ integration and PKI if available:
    ```
 3. Determine the current latest chart version, and install:
    ```sh
+   CHARTVER=N.N.N &&\
    helm upgrade --install kube-term oci://ghcr.io/aceeric/charts/kube-term\
-     --version N.N.N\
+     --version $CHARTVER\
      --namespace kube-term\
      --create-namespace\
      --values kube-term-values.yaml

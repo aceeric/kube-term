@@ -29,12 +29,12 @@ The main directories and files that make up Kube-term are shown below:
 |charts/kube-term    | Dir  | The Helm chart |
 |docs                | Dir  | [MkDocs] Documentation |
 |image               | Dir  | Builds the single image that runs both the _front_, and _terminal_ pods / container |
-|image/bin           | Dir  | Script(s) to copy to terminal pods |
+|image/bin           | Dir  | Script(s) to copy to terminal pods - mainly to help AppDev's administer their owned namespaces |
 |image/cmd           | Dir  | The _Front_ container go code |
 |image/Dockerfile    | File | Builds the image |
 |image/entrypoint.sh | File | Entrypoint for the terminal container |
 |image/rootfs        | Dir  | Inits the terminal container file system (profile, etc.) |
-|image/tools.d       | Dir  | Downloads, builds, installs `kubectl`, `helm`, `ttyd`, and `k9s` |
+|image/tools.d       | Dir  | Downloads, builds, installs `kubectl`, `helm`, `ttyd`, and `k9s`. Clone the pattern to add more tools |
 |release-notes       | Dir  | Release Notes |
 |resources           | Dir  | Images, logo, etc. |
 |scripts             | Dir  | Misc. helpers |
@@ -44,7 +44,7 @@ The main directories and files that make up Kube-term are shown below:
 ## Taskfile
 
 The project standardizes on [Taskfile] rather than the venerable Make. So to use
-the project automation on your dev environment will require you to install
+the project automation in your dev environment will require you to install
 **Taskfile**:
 
 [https://taskfile.dev/docs/installation]
@@ -99,10 +99,11 @@ tailored to my dev environment:
 2. I run my own caching pull-through registry [Ociregistry] as a systemd service
    on my desktop, configured to watch for container image updates in a certain
    file system directory.
-3. I configure containerd in the Kubernetes cluster to mirror to _Ociregistry_.
+3. I configure containerd in the Kubernetes dev cluster to mirror to
+   _Ociregistry_.
 4. I use Task to build the image and export it as a tarball to the _Ociregistry_
-   watch directory.
-5. _Ociregistry_ picks up the new image and caches it.
+   watch directory. (`task image image-export`.)
+5. _Ociregistry_ picks up the new image from the watch directory and caches it.
 6. I configure the Front deployment image pull policy `image.pullPolicy` in the
    `values.yaml` file as `Always`.
 7. So re-building and exporting the image only requires to `rollout restart` the

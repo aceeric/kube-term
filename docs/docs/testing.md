@@ -49,7 +49,7 @@ that environment named `dtk-...` (dtk=desktop-kubernetes.)
 ## OIDC
 
 All development and testing of Kube-term's OIDC integration was performed using
-[mock-oauth2-server] in Desktop Kubernetes. With Kube-term installed supporting
+[mock-oauth2-server] in [Desktop Kubernetes]. With Kube-term installed supporting
 OIDC via `test/chart/dtk-oidc-session.yaml`, browse to `https://dtk.io/terminal/`
 assuming the cluster Gateway terminates TLS. You're sent to mock-oauth2-server's
 login page, on port 8443.
@@ -244,3 +244,4 @@ were performed:
 [mock-oauth2-server]: https://github.com/navikt/mock-oauth2-server
 [kubeconform]: https://github.com/yannh/kubeconform
 [Terminal commands]: #terminal-commands
+[Desktop Kubernetes]: https://github.com/aceeric/desktop-kubernetes

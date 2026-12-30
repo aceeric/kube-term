@@ -43,39 +43,51 @@ main use case of cluster and app administration:
 The terminal ships with a utility script `kns` to set the namespace context.
 (`kns <Tab>` completion.) For users in the AppDev role, the included `appns` CLI
 can create namespaces for which the user is namespace owner. E.g.:
-`appns create | delete | list`. (Meaningless for cluster admins.) AppDev users
-could create their namespaces by hand but the utility creates the namespace with
-mandatory pod security labels that prevent privilege escalation for the AppDev
-role. (An admission policy enforces the labels.)
+`appns create | delete | list`. These CLI utils are really intended for the AppDev
+role to simplify working with their namespaces. AppDev users could create their
+namespaces by hand but the utility creates the namespace with mandatory pod
+security labels that prevent privilege escalation for the AppDev role. (An
+admission policy enforces the labels.)
 
-## Your RBAC
+## RBAC
 
 Cluster admin (DevOps role) can do everything. Users mapped to the AppDev role
 have limits. All users can check their identity and rights with
 `kubectl auth whoami`, `kubectl auth can-i --list -n <ns>`. Note that `-A`
 (`--all-namespaces`) will likely error for AppDev because the role can't read all
-things in all namespaces.
+things in all namespaces to begin with.
 
 In per-session mode no terminal can impersonate, whatever its role: kube-term
 refuses `kubectl --as` and `--as-group`. To act in another role, open a terminal
 in that role. In single-pod mode it's up to the shared role's RBAC: a DevOps
-(cluster-admin) role can impersonate, an AppDev role can't.
+(cluster-admin) role can impersonate, an AppDev role cannot.
+
+## `$HOME`
 
 `$HOME` is lost when the pod goes. In per-session mode it's shared between the
-tabs of the same user and role. In single-pod mode every user shares one `$HOME`.
+tabs of the same user and role. In single-pod mode every user shares one `$HOME`
+(because they share one terminal container.)
+
+## Timeouts
 
 There is an idle timeout (only typing counts), and with OIDC a maximum login
-session length (`sessionMax`), after which your terminals close. Basic auth has no
-login session: the browser sends your password with every request. In per-session
-mode your session pod still ends `sessionMax` plus a minute after it started;
-reload the page to get a new one. In per-session mode there's a limit on session
-pods, which is to say on roles open at once: per person
+session length (values `sessionMax`), after which your terminals close. Basic auth
+has no login session: the browser sends your password with every request.
+
+In per-session mode your session pod still ends `sessionMax` plus a minute after
+it started. You can reload the page to get a new session. In per-session mode
+there's a limit on session pods, which is to say on roles open at once: per person
 (`perSession.maxPodsPerUser`, default 3) and in total (`perSession.maxPods`,
 default 50). Tabs in a role you already have open don't count. Past a limit the
-page says "Too many terminals". If you run `k9s`, you can use it to get a shell
-into a pod. But not all pods have a shell so you may observe K9s to just blink /
-flash the page in this case. If you can't `kubectl exec` then you can't get a
-shell using K9s.
+page says "Too many terminals".
+
+## K9s and `kubectl exec`
+
+If you run `k9s`, you can use it to get a shell into a pod. But not all pods have
+a shell so you may observe K9s to just blink / flash the page in this case. If you
+can't `kubectl exec` then you can't get a shell using K9s.
+
+## Misc
 
 You can resize the terminal fonts with CTRL PLUS and CTRL MINUS, and copy/paste to
 and from the terminal. CTRL-W closes the browser tab (the "leave site?" prompt

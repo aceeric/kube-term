@@ -94,8 +94,8 @@ allows.
   (`sessionPod.resources`, 1Gi).
 - **Image size.** The k9s binary is about 140MB, more than kubectl and helm
   together; the image roughly doubles.
-- **License.** Apache 2.0, the binary and the skins (`LICENSE` is installed next
-  to the skins).
+- **License.** Apache 2.0, the binary and the skins. The license is in the image
+  at `/usr/local/share/k9s/LICENSE`.
 
 [ttyd]: https://tsl0922.github.io/ttyd/
 [xterm.js]: https://xtermjs.org/

@@ -1,7 +1,7 @@
 # Authentication
 
 All requests come in through the _front_ pod and are authenticated there.
-Authenticated requests are proxied to ttyd:
+Authenticated requests are then proxied to ttyd:
 
 - **Single-pod mode:** ttyd runs in the same pod and listens on the pod's loopback
   interface only, so nothing outside the pod can reach it. It accepts a request
@@ -34,18 +34,19 @@ per process, lasting `sessionMax` in values.
 Logging out ends the kube-term login only. Open terminals stay until the session's
 end.
 
-If the IdP's certificate isn't issued by a CA the image already trusts, give
-kube-term that CA in `auth.oidc.tls.ca` for 1-way TLS from the front (inside the
-cluster) to the IdP. It's optional: the CAs are trusted in addition to the image's
-system CAs. The client secret can be inline in values or in an `existingSecret`.
+If the IdP's certificate isn't issued by a CA the image already trusts, installers
+must provide kube-term that CA in values - `auth.oidc.tls.ca` for 1-way TLS from
+the front (inside the cluster) to the IdP. It's optional: the CAs are trusted in
+addition to the image's system CAs. The client secret can be inline in values or
+in an `existingSecret`.
 
 ## Basic auth
 
 Basic auth is intended to help users evaluate Kube-term with a simpler install
-footprint, or in a port-forward. Users and passwords are in values, so it's best
-to generate those with install tooling like Ansible or Terraform. Each user's role
-is directly specified in the values. Changing a password requires changing values,
-then helm upgrade, restarting the front.
+footprint, or in a port-forward scenarios. Users and passwords are in values, so
+it's best to generate those securely with install tooling like Ansible or
+Terraform. Each user's role is directly specified in the values. Changing a
+password requires changing values, then helm upgrade, restarting the front.
 
 Basic auth has no login session and no logout: the browser sends the password with
 every request until it's closed. So `sessionMax` doesn't close basic-auth
@@ -55,7 +56,15 @@ each session pod `sessionMax` plus a minute after it starts
 
 ## TLS
 
-TLS (1-way or mTLS) is implemented at the Gateway and is invisible to kube-term.
+There are two TLS connections:
+
+- **Browser to Gateway:** TLS (1-way or mTLS) ends at the Gateway and is invisible
+  to kube-term. From the Gateway to the front is plain HTTP.
+- **Front to IdP (OIDC only):** the front connects to the IdP itself over HTTPS
+  (TLS 1.2 or later), to fetch the discovery document and signing keys and to
+  exchange the code for tokens. It verifies the IdP's certificate against the
+  image's system CAs, plus any CAs in `auth.oidc.tls.ca`. The front presents no
+  client certificate: an IdP that requires mTLS from its clients isn't supported.
 
 ## Single Pod Mode
 

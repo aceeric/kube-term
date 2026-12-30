@@ -5,9 +5,9 @@ nav:
   - Introduction: intro.md
   - Install: install.md
   - Using kube-term: users.md
+  - Design: design.md
   - Authentication: auth.md
   - Roles and RBAC: rbac.md
-  - Design: design.md
   - Security: security.md
   - Configuration Reference: configuration.md
   - Terminal Appearance and k9s: terminal.md

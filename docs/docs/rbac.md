@@ -8,6 +8,13 @@ from the IdP.
 
 There are three roles.
 
+!!! Note
+
+    The documentation uses `appdev` and `devops` when referring to the literal
+    Helm values and _AppDev_ and _DevOps_ in prose when referring to the roles in
+    concept and practice. The Helm values are all lowercase and mixed case won't
+    work there.
+
 ### `appdev` - (Application Developers)
 
 The AppDev role has read access to most cluster resources: the built-in Kubernetes
@@ -57,17 +64,18 @@ add-on or DevOps request is ever evaluated by them. They also deny
 ### `devops`
 
 The DevOps role has cluster-admin. In single-pod mode, there's only one role which
-everyone shares. So - consider that when installing with DevOps role.
+everyone shares. So - consider that when installing with DevOps role in single-pod
+mode.
 
 ### `external`
 
 The external role is intended for cases where the chart's pre-defined role
-composition doesn't meet requirements. In this case you deploy your own RBAC and
-bind it to the role. For an external role, kube-term handles the login, the
-session pod and the impersonation, but the chart binds no rights at all. You
-decide what the role can do, with ordinary RBAC bound to the role's group. The
-admission policies only cover AppDev roles, so the binding you create is the whole
-definition of the role.
+composition doesn't meet requirements. In this case you deploy your own RBAC
+externally to the Helm install and bind it to the role. For an external role,
+kube-term handles the login, the session pod and the impersonation, but the chart
+binds no rights at all. You decide what the role can do, with ordinary RBAC bound
+to the role's group. _The admission policies installed by the chart only cover the
+AppDev role_, so the binding you create is the whole definition of the role.
 
 For example, say you want an `auditors` group who can read the namespaced
 resources that the built-in `view` role covers (not Secrets, not cluster-scoped
@@ -216,8 +224,8 @@ install kube-term has no easy way to discover these.
 Kube-term solves the problem by creating a "catalog" of resources (see
 `templates/rbac-appdev-read-catalog.yaml`) that app devs can view across the
 cluster. Since this is implemented via Helm templating it can be tuned over time.
-It lists common api groups. If those aren't installed then the RBAC is ignored by
-Kubernetes for that api group or resources.
+It lists common api groups. If those particular api groups aren't installed then
+the RBAC is ignored by Kubernetes for that api group and related resources.
 
 Argo CD and Flux are listed but commented out. It's the choice of each site
 whether app devs should have access to those resources since they will certainly

@@ -1,8 +1,9 @@
 # Security
 
-Kube-term's raison d'être is to give Kubernetes cluster maintainers a `kubectl`,
-`helm`, and `k9s` terminal in the cluster to troubleshoot and maintain the
-cluster, and the applications that dev teams have deployed to the cluster.
+Kube-term's raison d'être is to give Kubernetes cluster maintainers and app
+maintainers a `kubectl`, `helm`, and `k9s` terminal in the cluster to troubleshoot
+and maintain the cluster, and the applications that dev teams have deployed to the
+cluster.
 
 There are three topline considerations framing the security approach:
 

@@ -2,7 +2,7 @@
 
 The annotated [values] are the full reference (they're also in the generated
 [chart] README). This page shows the authentication setups, then lists the other
-values most installs set.
+values most installs can expect to set.
 
 ## OIDC - Per-Session mode
 
@@ -111,6 +111,8 @@ YAML block scalar (`ca: |`), or with
 isn't PEM. These CAs are trusted in addition to the image's system CAs.
 
 ## Other values
+
+This is a subset of the `values.yaml` settings:
 
 | Value | Default | What it decides |
 |---|---|---|
