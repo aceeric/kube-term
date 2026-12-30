@@ -53,15 +53,15 @@ Once installed, to see a list of provided tasks, run `task` with no args.
 
 ## How tools are installed
 
-The terminal container gets its tools (e.g. `kubectl`) from `image/tools.d`:
-each tool is a self-contained numbered script. To add a tool, you add a script.
-Things to note:
+The terminal container gets its tools (e.g. `kubectl`) from `image/tools.d`: each
+tool is a self-contained numbered script. To add a tool, you add a script. Things
+to note:
 
 - **Versions are looked up with `git ls-remote --tags`**, so there are no GitHub
   API calls and no API rate limit.
 - **Official release binaries are downloaded and sha256-verified** instead of
-  built from source. kubectl comes from `dl.k8s.io`, helm from `get.helm.sh`,
-  ttyd and k9s from their GitHub releases (plain download URLs, not the API).
+  built from source. kubectl comes from `dl.k8s.io`, helm from `get.helm.sh`, ttyd
+  and k9s from their GitHub releases (plain download URLs, not the API).
 
 Everything happens in the first build stage, so `git`, `curl` and the downloads
 never reach the final image.
@@ -77,15 +77,15 @@ The Taskfile accepts version build args. Empty means newest stable:
 | `ALPINE_VERSION`  | `3.25`  | base image tag          |
 
 Pin `KUBECTL_VERSION` to your cluster's minor version. `kubectl` is supported
-within one minor version of the API server. Docker caches the tools layer, so
-with nothing pinned a rebuild won't pick up new releases until you change an arg
-or build with `--no-cache`.
+within one minor version of the API server. Docker caches the tools layer, so with
+nothing pinned a rebuild won't pick up new releases until you change an arg or
+build with `--no-cache`.
 
-The `curl` and `openssl` tools come from Alpine's packages (the `apk add` line
-in the Dockerfile's last stage), not `tools.d`: they're ordinary distribution
-tools with no version to pin. Alpine is the smallest base with a package
-manager. For a RHEL-family base, swap both `FROM` lines for `ubi9/ubi-minimal`
-or `almalinux:10-minimal` and use `microdnf install`.
+The `curl` and `openssl` tools come from Alpine's packages (the `apk add` line in
+the Dockerfile's last stage), not `tools.d`: they're ordinary distribution tools
+with no version to pin. Alpine is the smallest base with a package manager. For a
+RHEL-family base, swap both `FROM` lines for `ubi9/ubi-minimal` or
+`almalinux:10-minimal` and use `microdnf install`.
 
 ### Development loop
 
@@ -108,8 +108,8 @@ tailored to my dev environment:
 7. So re-building and exporting the image only requires to `rollout restart` the
    Kube-Term deployment to test new changes incrementally.
 
-Since this is my dev workflow, the specific tasks supported by the
-`Taskfile.yml` are optimized to implement that workflow.
+Since this is my dev workflow, the specific tasks supported by the `Taskfile.yml`
+are optimized to implement that workflow.
 
 Example for testing with a Mock OAuth2 IdP:
 

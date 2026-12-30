@@ -10,14 +10,14 @@ Kube-term supports both OIDC auth, and basic auth. Helm values map each user to
 one of three kube-term roles: AppDev, DevOps, or External. A _role_ is a set of
 RBAC assigned to the user when they access the terminal:
 
-* **AppDev:** This role has read access to most of the cluster and namespace
-  admin for namespaces the chart installer specifies in Helm values. Permissions
-  are limited to prevent this role from performing privilege escalation. The
-  intent is a serviceable role for app devs to troubleshoot their Production
-  clusters safely (safely, that is, from the perspective of DevOps.)
+* **AppDev:** This role has read access to most of the cluster and namespace admin
+  for namespaces the chart installer specifies in Helm values. Permissions are
+  limited to prevent this role from performing privilege escalation. The intent is
+  a serviceable role for app devs to troubleshoot their Production clusters safely
+  (safely, that is, from the perspective of DevOps.)
 * **DevOps:** The DevOps role is cluster admin: has full access to the cluster.
-* **External:** The chart grants this role nothing. You bind your own RBAC to
-  the role's group after install, for cases the other two roles don't fit.
+* **External:** The chart grants this role nothing. You bind your own RBAC to the
+  role's group after install, for cases the other two roles don't fit.
 
 Kube-term is exposed to external users using an `HTTPRoute` that the chart
 creates - and can support HTTP and HTTPS with 1-way TLS and mTLS since these
@@ -28,23 +28,22 @@ concerns are all delegated to the Gateway API in Kubernetes.
 Kube-term can run in two modes:
 
 * **Per-Session:** In per-session mode (the default), each user/role gets their
-own pod. * **Single Pod:** In single pod mode, there is one shared terminal and
-one role for all users. This is a good way to quickly evaluate the functionality
-of kube-term. Each tab has its own context file
-(`/tmp/kube-term-tabs/<pid>.yaml`.)
+  own pod.
+* **Single Pod:** In single pod mode, there is one shared terminal and one role
+  for all users. This is a good way to quickly evaluate the functionality of
+  kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
 
 ## Quick Start (Basic Auth)
 
 1. Determine the features of your existing cluster Gateway. (Kube-term doesn't
    create a Gateway.) This example assumes that your gateway terminates TLS, the
    browser has your certs, and the Gateway is `default` in the `istio-ingress`
-   namespace and serves over fictional hostname `devcluster.myco.org`. (Of
-   course you can always skip all that and port-forward to the kube-term
-   service.)
+   namespace and serves over fictional hostname `devcluster.myco.org`. (Of course
+   you can always skip all that and port-forward to the kube-term service.)
 2. Create a minimal `values.yaml` file that enables basic auth, and maps one
    allowed user to the `appDev` role with namespace owner for `appdev-1` &
-   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in
-   the cluster - tune as needed:
+   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in the
+   cluster - tune as needed:
    ```sh
    cat <<EOF > kube-term-values.yaml
    httpRoute:
@@ -106,11 +105,11 @@ user in the browser.
   - Client ID & secret
   - Egress to the IdP
   - An optional CA in `auth.oidc.tls.ca` for 1-way TLS from kube-term to the IdP
-  only if the IdP cert is not trusted at the OS level.
-- A dedicated namespace: holds session credentials
-  (Secrets) and session pods. Only cluster admin should read its Secrets. Pod
-  Security `restricted` admits everything the chart and the front create (check
-  your own `front.initContainers`/`extraContainers`).
+    only if the IdP cert is not trusted at the OS level.
+- A dedicated namespace: holds session credentials (Secrets) and session pods.
+  Only cluster admin should read its Secrets. Pod Security `restricted` admits
+  everything the chart and the front create (check your own
+  `front.initContainers`/`extraContainers`).
 - One install per cluster: the group prefix `kube-term:` and the session user
   `kube-term:session` are fixed.
 
@@ -119,19 +118,18 @@ user in the browser.
 - `mode`, `externalUrl` (required for OIDC: it makes the redirect URL and the
   cookie's Secure flag), `basePath`, `httpRoute.*`.
 - `auth.oidc` or `auth.basic`, exactly one enabled (the chart fails otherwise).
-- `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL
-  path segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored).
-  Per-session, each needs a `role`; appDev also `namespaces`.
-- `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain
-  text in values; generate it in the tooling that runs the install), per-session
-  `role` and `namespaces`. Each user is their own role, group
+- `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL path
+  segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored). Per-session,
+  each needs a `role`; appDev also `namespaces`.
+- `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain text
+  in values; generate it in the tooling that runs the install), per-session `role`
+  and `namespaces`. Each user is their own role, group
   `kube-term:user-<username>`.
 - `auth.*.singlePod`: required for `mode: singlePod`; then only group names /
   usernames and passwords are used from the lists.
-- The chart refuses inconsistent values with a message (both auth methods,
-  appDev without namespaces, duplicate groups, a theme that isn't JSON, a quota
-  below the pod cap, ...); `values.schema.json` refuses unknown keys and wrong
-  types.
+- The chart refuses inconsistent values with a message (both auth methods, appDev
+  without namespaces, duplicate groups, a theme that isn't JSON, a quota below the
+  pod cap, ...); `values.schema.json` refuses unknown keys and wrong types.
 
 ## Security
 
@@ -140,28 +138,27 @@ user in the browser.
   valid only while the session lasts. Sessions can't impersonate (`--as` is
   refused).
 - The front has access to pods and Secrets in its namespace (create / list /
-  delete). Its code never reads Secrets, but `list` returns their contents, so
-  its ServiceAccount can read every Secret in the namespace. It may impersonate
-  only `kube-term:session`,
-  the configured roles' groups and the user extra `kube-term.io/user`. The
-  impersonation list is generated from the groups/users, so it can't drift.
+  delete). Its code never reads Secrets, but `list` returns their contents, so its
+  ServiceAccount can read every Secret in the namespace. It may impersonate only
+  `kube-term:session`, the configured roles' groups and the user extra
+  `kube-term.io/user`. The impersonation list is generated from the groups/users,
+  so it can't drift.
 - In the Kubernetes audit log a person's actions carry
   `impersonatedUser.extra["kube-term.io/user"]` and the role's group; the front
   logs logins, refusals, terminals and session pods as JSON (`kubectl logs`,
   container `front`).
 - The appDev role has namespace owner rights (create namespaces, create
-  RoleBindings.) The admission policies narrow these to the role's own
-  namespaces and require a Pod Security label. With `admissionPolicies.enabled:
-  false`, appDev gets read access only and DevOps creates and binds its
-  namespaces.
-- The appDev role has read access to custom resources: `view` covers an
-  operator's kinds only if the operator ships an `aggregate-to-view` role. The
-  chart adds a static ClusterRole of read rules for common operators
+  RoleBindings.) The admission policies narrow these to the role's own namespaces
+  and require a Pod Security label. With `admissionPolicies.enabled: false`,
+  appDev gets read access only and DevOps creates and binds its namespaces.
+- The appDev role has read access to custom resources: `view` covers an operator's
+  kinds only if the operator ships an `aggregate-to-view` role. The chart adds a
+  static ClusterRole of read rules for common operators
   (`<release>-appdev-read-catalog`: Gateway API, cert-manager, Istio, Argo
   Rollouts, Prometheus Operator, External Secrets, KEDA, VPA, volume snapshots,
   Cilium, Kyverno, Karpenter, AWS Load Balancer Controller), bound to appDev
-  roles. Rules for operators that aren't installed are inert, and take effect
-  when the operator arrives. The catalog changes with chart releases.
+  roles. Rules for operators that aren't installed are inert, and take effect when
+  the operator arrives. The catalog changes with chart releases.
 - Argo CD and Flux are in the catalog but commented out: `Applications` and
   `HelmReleases` can carry inline Helm values. Installers may elect to add those
   per site with `appDev.extraReadRules` if yours don't hold secrets.
@@ -169,29 +166,27 @@ user in the browser.
   (`<release>-appdev-read-extra`), with or without the catalog. With
   `appDev.readCatalog: false`, copy the catalog entries you want here.
 - Read rules from values are read-only by construction: the chart adds `get` /
-  `list` / `watch` and refuses verbs, a `*` API group, and core-group `*`,
-  Secrets and subresources (`pods/exec` and `nodes/proxy` are reachable with
-  read verbs).
+  `list` / `watch` and refuses verbs, a `*` API group, and core-group `*`, Secrets
+  and subresources (`pods/exec` and `nodes/proxy` are reachable with read verbs).
 - `devops` is cluster-admin for all users in that group. In single-pod mode a
   `devops` role makes every user cluster-admin in one shared pod.
-- Basic-auth passwords sit in values and in Helm's release Secret; the chart
-  puts them in a Secret mounted only into the front. Use TLS at the Gateway:
-  basic auth sends them with every request.
-- Network policies (`networkPolicy.enabled`): only the front reaches session
-  pods' terminals; only session pods reach the front's API proxy; the front's
-  browser port (8080) is open to every source, not just the Gateway. The
-  policies restrict incoming traffic only: session pods' outgoing traffic is
-  not restricted. With an Istio sidecar or ambient mesh
-  in the namespace, check the front still becomes ready. `blockInstanceMetadata`
-  blocks 169.254.169.254 (recommended on EKS).
+- Basic-auth passwords sit in values and in Helm's release Secret; the chart puts
+  them in a Secret mounted only into the front. Use TLS at the Gateway: basic auth
+  sends them with every request.
+- Network policies (`networkPolicy.enabled`): only the front reaches session pods'
+  terminals; only session pods reach the front's API proxy; the front's browser
+  port (8080) is open to every source, not just the Gateway. The policies restrict
+  incoming traffic only: session pods' outgoing traffic is not restricted. With an
+  Istio sidecar or ambient mesh in the namespace, check the front still becomes
+  ready. `blockInstanceMetadata` blocks 169.254.169.254 (recommended on EKS).
 - The front runs as a different UID from terminals, with a read-only root
-  filesystem; all pods drop all capabilities, run as non-root with
-  RuntimeDefault seccomp.
+  filesystem; all pods drop all capabilities, run as non-root with RuntimeDefault
+  seccomp.
 
 ## Operations
 
-- There is one front replica - sessions live in its memory. An upgrade, restart
-  or node drain ends every session; users reload and get new pods. `$HOME` in a
+- There is one front replica - sessions live in its memory. An upgrade, restart or
+  node drain ends every session; users reload and get new pods. `$HOME` in a
   session pod lasts as long as the pod.
 - The front restarts itself on changes to the chart's ConfigMap or Secret
   (checksum annotations). Not on changes to an `existingSecret` or an extra
@@ -205,8 +200,8 @@ user in the browser.
   `priorityClassName`, labels, annotations, pull secrets. `front.extra*` (env,
   volumes, sidecars, init containers) apply to the front's pod only, not to
   session pods.
-- The first session pod on a node waits for the image pull (k9s alone is
-  ~140MB); consider pre-pulling on large clusters.
+- The first session pod on a node waits for the image pull (k9s alone is ~140MB);
+  consider pre-pulling on large clusters.
 - All kubectl traffic from sessions goes through the front, as one client to the
   API server (API Priority and Fairness); many k9s windows are a steady load.
 - At startup the front checks it may impersonate every role's group and logs
@@ -226,8 +221,8 @@ user in the browser.
   terminals (they end at the login's end).
 - Only typing counts as activity for the idle timeout: a terminal following
   `kubectl logs -f` closes too.
-- Session pods take the chart's image and the front's scheduling options only;
-  no extra volumes or sidecars in them.
+- Session pods take the chart's image and the front's scheduling options only; no
+  extra volumes or sidecars in them.
 - The tab title is set by kube-term; ttyd client options otherwise pass through
   `clientOptions` (and `clientOptions.extra`).
 

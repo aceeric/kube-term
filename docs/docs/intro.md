@@ -1,6 +1,6 @@
 # Kube-Term
 
-![logo](assets/kube-term-logo.svg)
+![logo]
 
 Kube-term is a kubernetes app that provides users with a browser-based terminal
 **_running inside a Pod_** with [kubectl], [helm], and [k9s]. It also includes
@@ -12,15 +12,15 @@ Kube-term supports both OIDC auth, and basic auth. Helm values map each user to
 one of three kube-term roles: AppDev, DevOps, or External. A _role_ is a set of
 RBAC assigned to the user when they access the terminal:
 
-* **AppDev:** This role has read access to most of the cluster and namespace
-  admin for namespaces the chart installer specifies in Helm values. Permissions
-  are limited to prevent this role from performing privilege escalation. The
-  intent is a serviceable role for app devs to troubleshoot their Production
-  clusters safely (safely, that is, from the perspective of DevOps.)
+* **AppDev:** This role has read access to most of the cluster and namespace admin
+  for namespaces the chart installer specifies in Helm values. Permissions are
+  limited to prevent this role from performing privilege escalation. The intent is
+  a serviceable role for app devs to troubleshoot their Production clusters safely
+  (safely, that is, from the perspective of DevOps.)
 * **DevOps:** The DevOps role is cluster admin: has full access to the cluster.
-* **External:** The chart grants this role nothing. You bind your own RBAC to
-  the role's group after install, for cases the other two roles don't fit
-  (see [Roles and RBAC](rbac.md#external)).
+* **External:** The chart grants this role nothing. You bind your own RBAC to the
+  role's group after install, for cases the other two roles don't fit (see
+  [Roles and RBAC]).
 
 Kube-term is exposed to external users using an `HTTPRoute` that the chart
 creates - and can support HTTP and HTTPS with 1-way TLS and mTLS since these
@@ -33,8 +33,8 @@ Kube-term can run in two modes:
 * **Per-Session:** In per-session mode (the default), each user/role gets their
   own pod.
 * **Single Pod:** In single pod mode, there is one shared terminal and one role
-for all users. This is a good way to quickly evaluate the functionality of
-kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
+  for all users. This is a good way to quickly evaluate the functionality of
+  kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
 
 ## Goals of the project
 
@@ -44,21 +44,23 @@ having to worry about tool installs and configuration / authentication details.
 
 1. Gives app teams cluster access for supporting their applications without
    kubeconfigs, credentials or tools on their machines.
-2. Enables least privilege by default: The AppDev role has read everywhere
-   except Secrets, write only in their team's own namespaces, enforced by RBAC
-   and admission policies.
+2. Enables least privilege by default: The AppDev role has read everywhere except
+   Secrets, write only in their team's own namespaces, enforced by RBAC and
+   admission policies.
 3. When Kubernetes auditing is enabled, kube-term attributes every action to a
    person in per-session mode while RBAC stays group-based.
 4. In per-session mode, there are no standing credentials in terminals: session
    pods get a token valid only through kube-term and scoped to the configurable
    login session (8 hours, by default.)
-5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API,
-   TLS at the gateway, private CAs, and mirrored images installed from corp
-   OCI mirror.
+5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API, TLS
+   at the gateway, private CAs, and mirrored images installed from corp OCI
+   mirror.
 6. Is simple to install and manage: one image, one chart, no state to back up,
-   e.g. installable with Argo CD or OpenTofu/Terraform, customizable through
-   Helm values.
+   e.g. installable with Argo CD or OpenTofu/Terraform, customizable through Helm
+   values.
 
 [kubectl]: https://kubernetes.io/docs/reference/kubectl/kubectl/
 [helm]: https://github.com/helm/helm
 [k9s]: https://k9scli.io/
+[logo]: assets/kube-term-logo.svg
+[Roles and RBAC]: rbac.md#external

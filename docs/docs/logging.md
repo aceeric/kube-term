@@ -29,8 +29,8 @@ kubectl -n kube-term logs deploy/kube-term -c front
 ## Debug logging
 
 The log level is determined by `logLevel` in values (`debug`, `info`, `warn`,
-`error`; default `info`) which flows to environment variable
-`KUBE_TERM_LOG_LEVEL` in the Front container.
+`error`; default `info`) which flows to environment variable `KUBE_TERM_LOG_LEVEL`
+in the Front container.
 
 Patching without re-install:
 
@@ -40,8 +40,8 @@ kubectl -n kube-term logs deploy/kube-term -c front -f
 ```
 
 Changing the environment restarts the pod, which ends everyone's sessions (the
-cookie key is per process), and the next `helm upgrade` sets the level back to
-the chart's `logLevel`. To keep it, set `logLevel: debug` in the values instead.
+cookie key is per process), and the next `helm upgrade` sets the level back to the
+chart's `logLevel`. To keep it, set `logLevel: debug` in the values instead.
 
 At `debug` the front adds:
 

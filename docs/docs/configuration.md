@@ -1,9 +1,8 @@
 # Configuration reference
 
 For a configuration guide, you can refer to the [chart] README or the annotated
-[values] (which are included in the generated chart README.) You can get plenty
-of detail there but the core decisions to make at install time are documented
-here.
+[values] (which are included in the generated chart README.) You can get plenty of
+detail there but the core decisions to make at install time are documented here.
 
 ### OIDC - Per-Session mode
 
@@ -55,8 +54,8 @@ auth:
 
 ### Basic Auth - Per-Session mode
 
-Per-session mode is the default. So all that's needed are users, passwords,
-role, and optionally namespaces:
+Per-session mode is the default. So all that's needed are users, passwords, role,
+and optionally namespaces:
 
 ```yaml
 auth:
@@ -98,13 +97,13 @@ auth:
 
 ### Files
 
-For OIDC, if the IdP implements TLS then it may be necessary for Kube-Term to
-have the CA that issues the IdP cert (if not already trusted by the system CA.)
-The values key for that is `auth.oidc.tls.ca`: one or more PEM certificates
-(`-----BEGIN CERTIFICATE-----`), not base64-encoded. Set it inline in values as
-a YAML block scalar (`ca: |`), or with `--set-file
-auth.oidc.tls.ca=/path/to/ca.crt`. The chart refuses anything that isn't PEM.
-These CAs are trusted in addition to the image's system CAs.
+For OIDC, if the IdP implements TLS then it may be necessary for Kube-Term to have
+the CA that issues the IdP cert (if not already trusted by the system CA.) The
+values key for that is `auth.oidc.tls.ca`: one or more PEM certificates
+(`-----BEGIN CERTIFICATE-----`), not base64-encoded. Set it inline in values as a
+YAML block scalar (`ca: |`), or with
+`--set-file auth.oidc.tls.ca=/path/to/ca.crt`. The chart refuses anything that
+isn't PEM. These CAs are trusted in addition to the image's system CAs.
 
 ### Endpoints
 

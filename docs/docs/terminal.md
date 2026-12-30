@@ -6,7 +6,8 @@ Kube-term uses [ttyd] to create a terminal in the browser.
 
 The chart's `clientOptions` set the browser terminal's fonts and colors: [ttyd]
 client options, which ttyd passes to [xterm.js]. The default is black text on a
-white background, with ttyd's other defaults kept. The keys are listed below and documented in `values.yaml`:
+white background, with ttyd's other defaults kept. The keys are listed below and
+documented in `values.yaml`:
 
  - `fontSize`
  - `fontFamily`
@@ -58,31 +59,31 @@ window.
 
 k9s (`k9s` in any terminal) is installed from its GitHub release, with the skins
 (color schemes) from the same tag in `/usr/local/share/k9s/skins`. It uses the
-same kubeconfig as kubectl, so it can see and do exactly what the terminal's
-role allows.
+same kubeconfig as kubectl, so it can see and do exactly what the terminal's role
+allows.
 
 - **Config.** At the first login after the pod starts, the profile copies
   `k9s-config.yaml` from `/usr/local/share/kube-term` to
   `~/.config/k9s/config.yaml` and the skins to `~/.config/k9s/skins/` (k9s reads
   skins only from there). The config picks the chart's `clientOptions.k9sSkin`
-  (default `one-light`, to match the white terminal; an unknown name falls back
-  to it, with a message at login), and turns off k9s's check for a newer version
-  (a call to api.github.com). Like everything in `$HOME`, it's shared by all
-  sessions and lost when the pod restarts.
-- **Another skin** for one run: `K9S_SKIN=snazzy k9s`
-  (any file name in `~/.config/k9s/skins`, without `.yaml`). The profile sets
-  `COLORTERM=truecolor` so skins show their exact colors.
+  (default `one-light`, to match the white terminal; an unknown name falls back to
+  it, with a message at login), and turns off k9s's check for a newer version (a
+  call to api.github.com). Like everything in `$HOME`, it's shared by all sessions
+  and lost when the pod restarts.
+- **Another skin** for one run: `K9S_SKIN=snazzy k9s` (any file name in
+  `~/.config/k9s/skins`, without `.yaml`). The profile sets `COLORTERM=truecolor`
+  so skins show their exact colors.
 - **Browser shortcuts.** Some k9s keys are also browser shortcuts. **Ctrl+W**
-  toggles wide columns in k9s but closes the browser tab; the "leave site?"
-  prompt (`disableLeaveAlert=false`, the default) catches it, so keep that
-  setting if users run k9s.
+  toggles wide columns in k9s but closes the browser tab; the "leave site?" prompt
+  (`disableLeaveAlert=false`, the default) catches it, so keep that setting if
+  users run k9s.
 - **Features the role blocks.** k9s's node shell (a privileged pod on a node) is
   off by default in k9s, and RBAC and Pod Security would refuse the pod anyway.
   Port-forwards listen inside the kube-term pod, so browsers can't reach them.
-- **Memory.** Each running k9s keeps watches and caches, typically 100-300Mi on
-  a busy cluster. In single-pod mode all sessions share the terminal container
-  (`terminal.resources`, limit 2Gi): if it's exceeded the container is killed
-  and every session ends. In per-session mode each pod has its own limit
+- **Memory.** Each running k9s keeps watches and caches, typically 100-300Mi on a
+  busy cluster. In single-pod mode all sessions share the terminal container
+  (`terminal.resources`, limit 2Gi): if it's exceeded the container is killed and
+  every session ends. In per-session mode each pod has its own limit
   (`sessionPod.resources`, 1Gi).
 - **Image size.** The k9s binary is about 140MB, more than kubectl and helm
   together; the image roughly doubles.
@@ -99,10 +100,10 @@ Some other things to be aware of regarding k9s:
 - k9s's default skin assumes a dark terminal; kube-term starts k9s with
   `one-light`. If the chart's terminal theme is changed to dark, set
   `clientOptions.k9sSkin` to a dark skin too (e.g. `dracula`).
-- The values file has `disableLeaveAlert=false` so Ctrl+W in k9s doesn't
-  silently close the tab.
-- k9s's update check is disabled, so air-gapped sites see no delays or errors
-  from it.
+- The values file has `disableLeaveAlert=false` so Ctrl+W in k9s doesn't silently
+  close the tab.
+- k9s's update check is disabled, so air-gapped sites see no delays or errors from
+  it.
 - k9s's privileged features (node shell) stay blocked by appDev RBAC and Pod
   Security; port-forwards stay inside the pod.
 - License: Apache 2.0 (the binary and the skins; `LICENSE` is installed next to

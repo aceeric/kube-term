@@ -20,32 +20,30 @@ Kube-term is installed with Helm.
 - `mode`, `externalUrl` (required for OIDC: it makes the redirect URL and the
   cookie's Secure flag), `basePath`, `httpRoute.*`.
 - `auth.oidc` or `auth.basic`, only one enabled (the chart fails otherwise).
-- `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL
-  path segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored).
-  Per-session, each needs a `role`; appDev also `namespaces`.
-- `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain
-  text in values; generate it in the tooling that runs the install), per-session
-  `role` and `namespaces`. Each user is their own role, group
+- `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL path
+  segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored). Per-session,
+  each needs a `role`; appDev also `namespaces`.
+- `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain text
+  in values; generate it in the tooling that runs the install), per-session `role`
+  and `namespaces`. Each user is their own role, group
   `kube-term:user-<username>`.
 - `auth.*.singlePod`: required for `mode: singlePod`; then only group names /
   usernames and passwords are used from the lists.
-- The chart refuses inconsistent values with a message (both auth methods,
-  appDev without namespaces, duplicate groups, a theme that isn't JSON, a quota
-  below the pod cap, ...); `values.schema.json` refuses unknown keys and wrong
-  types.
+- The chart refuses inconsistent values with a message (both auth methods, appDev
+  without namespaces, duplicate groups, a theme that isn't JSON, a quota below the
+  pod cap, ...); `values.schema.json` refuses unknown keys and wrong types.
 
 ## Quick Start (Basic Auth)
 
 1. Determine the features of your existing cluster Gateway. (Kube-term doesn't
    create a Gateway.) This example assumes that your gateway terminates TLS, the
    browser has your certs, and the Gateway is `default` in the `istio-ingress`
-   namespace and serves over fictional hostname `devcluster.myco.org`. (Of
-   course you can always skip all that and port-forward to the kube-term
-   service.)
+   namespace and serves over fictional hostname `devcluster.myco.org`. (Of course
+   you can always skip all that and port-forward to the kube-term service.)
 2. Create a minimal `values.yaml` file that enables basic auth, and maps one
    allowed user to the `appDev` role with namespace owner for `appdev-1` &
-   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in
-   the cluster - tune as needed:
+   `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in the
+   cluster - tune as needed:
    ```sh
    cat <<EOF > kube-term-values.yaml
    httpRoute:

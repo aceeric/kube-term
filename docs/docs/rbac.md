@@ -1,8 +1,8 @@
 # Roles and RBAC
 
-Kube-term implements cluster entitlement via _roles_. For basic auth the roles
-are linked to users. For OIDC the roles are mapped to groups received in the id
-token from the IdP.
+Kube-term implements cluster entitlement via _roles_. For basic auth the roles are
+linked to users. For OIDC the roles are mapped to groups received in the id token
+from the IdP.
 
 ## Roles
 
@@ -11,40 +11,40 @@ There are three roles.
 ### `appDev` - (Application Developers)
 
 The appDev role has read access to most cluster resources via a built-in
-Kubernetes `cluster-read` ClusterRole listing kinds by name. Wildcards are
-avoided because reading Secrets could reveal protected credentials. The role
-also gets a list of namespaces in values for which it is _owner_.
+Kubernetes `cluster-read` ClusterRole listing kinds by name. Wildcards are avoided
+because reading Secrets could reveal protected credentials. The role also gets a
+list of namespaces in values for which it is _owner_.
 
 It has full control of its namespaces: RoleBinding to `cluster-admin` inside the
 namespace. The role can create and delete its namespaces.
 
 An admission policy enforces a Pod Security label for the owned namespaces to
-prevent the role from accessing the underlying host which in turn provides
-access to storage mounted into other pods (which might have credentials, etc.)
+prevent the role from accessing the underlying host which in turn provides access
+to storage mounted into other pods (which might have credentials, etc.)
 
 How it's built
 
 See `charts/kube-term/templates/rbac-roles.yaml`:
 
-- **Read** is the built-in Kubernetes `view` ClusterRole (`kubectl get
-  clusterrole view`), bound cluster-wide, plus `kube-term-appdev-cluster-read`,
-  which lists cluster-scoped kinds **by name**. Neither uses `*` because a
-  wildcard read would also grant `get` on `pods/exec` (exec over WebSockets
-  needs only `get`), `nodes/proxy` (runs commands through the kubelet) and
-  Secrets everywhere. Each of those would allow privilege escalation.
-- **Full control** of a namespace is a RoleBinding to `cluster-admin` _inside
-  that namespace_.
-- **Creating the namespaces.** RBAC can't say "may create only these names", and
-  a namespace's RoleBindings disappear when it's deleted. So appDev may create
+- **Read** is the built-in Kubernetes `view` ClusterRole
+  (`kubectl get clusterrole view`), bound cluster-wide, plus
+  `kube-term-appdev-cluster-read`, which lists cluster-scoped kinds **by name**.
+  Neither uses `*` because a wildcard read would also grant `get` on `pods/exec`
+  (exec over WebSockets needs only `get`), `nodes/proxy` (runs commands through
+  the kubelet) and Secrets everywhere. Each of those would allow privilege
+  escalation.
+- **Full control** of a namespace is a RoleBinding to `cluster-admin` _inside that
+  namespace_.
+- **Creating the namespaces.** RBAC can't say "may create only these names", and a
+  namespace's RoleBindings disappear when it's deleted. So appDev may create
   namespaces and RoleBindings, and may bind `cluster-admin`. A set of
-  ValidatingAdmissionPolicies (`templates/admission-policies.yaml`, one per
-  kind) limits those entitlements to each role's own namespaces, through a map
-  from the role's identity to its namespaces. Namespaces must also carry
+  ValidatingAdmissionPolicies (`templates/admission-policies.yaml`, one per kind)
+  limits those entitlements to each role's own namespaces, through a map from the
+  role's identity to its namespaces. Namespaces must also carry
   `pod-security.kubernetes.io/enforce: baseline` (or `restricted`), which blocks
-  privileged and host-mounting pods. The chart installs a helper script `appns`
-  to assist devs here. E.g.: `appns create` does all of it in one step.
-- **Deleting** is a per-role ClusterRole naming exactly that role's
-  namespaces.
+  privileged and host-mounting pods. The chart installs a helper script `appns` to
+  assist devs here. E.g.: `appns create` does all of it in one step.
+- **Deleting** is a per-role ClusterRole naming exactly that role's namespaces.
 
 The admission policies apply **only** to requests from appDev identities (the
 appDev roles' groups, or the ServiceAccount in single-pod mode). No controller,
@@ -53,8 +53,8 @@ add-on or DevOps request is ever evaluated by them. They also deny
 
 ### `devops`
 
-The devops role has cluster-admin. In single-pod mode, there's only one role
-which everyone shares. So - consider that when installing with devops role.
+The devops role has cluster-admin. In single-pod mode, there's only one role which
+everyone shares. So - consider that when installing with devops role.
 
 ### `external`
 
@@ -63,8 +63,8 @@ composition doesn't meet requirements. In this case you deploy your own RBAC and
 bind it to the role. For an external role, kube-term handles the login, the
 session pod and the impersonation, but the chart binds no rights at all. You
 decide what the role can do, with ordinary RBAC bound to the role's group. The
-admission policies only cover appDev roles, so the binding you create is the
-whole definition of the role.
+admission policies only cover appDev roles, so the binding you create is the whole
+definition of the role.
 
 For example, say you want an `auditors` group who can see everything and change
 nothing. In values:
@@ -79,10 +79,10 @@ auth:
         role: external
 ```
 
-In Kubernetes they act as user `kube-term:session` in group `kube-term:auditors`
-- the group name with the leading / dropped, plus the kube-term: prefix. After
-install, the chart's NOTES remind you: auditors: external (bind group
-kube-term:auditors yourself).
+In Kubernetes they act as user `kube-term:session` in group `kube-term:auditors`:
+the group name with the leading `/` dropped, plus the `kube-term:` prefix. After
+install, the chart's NOTES remind you:
+`auditors: external (bind group kube-term:auditors yourself)`.
 
 With basic auth, the group is per user, `kube-term:user-<username>`:
 
@@ -96,9 +96,9 @@ auth:
         role: external     # group kube-term:user-carol
 ```
 
-Having established a group identity, bind the group to what the role is allowed
-to do. You'll deploy these resources yourself - _externally_ to the chart. Hence
-the role name _external_:
+Having established a group identity, bind the group to what the role is allowed to
+do. You'll deploy these resources yourself - _externally_ to the chart. Hence the
+role name _external_:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -147,9 +147,9 @@ auth:
       username: admin
 ```
 
-This runs kube-term in per-session mode, basic auth, with one user `admin`, in
-the `devops` kube-term role. Then we would expect `kubectl auth whoami` to show
-these outputs:
+This runs kube-term in per-session mode, basic auth, with one user `admin`, in the
+`devops` kube-term role. Then we would expect `kubectl auth whoami` to show these
+outputs:
 
 |Attribute|Value|Meaning|
 |-|-|-|
@@ -161,16 +161,16 @@ How the `kube-term:user-admin` group is built:
 
 - The chart builds a group name `kube-term:user-` + `<username>` for each listed
   user. (For OIDC, this is the user's mapped IdP group.)
-- The chart writes this to the `kube-term` ConfigMap which is mounted by the
-  front container. You can inspect with `kubectl -n kube-term get cm kube-term
-  -ojsonpath='{.data.roles\.json}' | jq`.
+- The chart writes this to the `kube-term` ConfigMap which is mounted by the front
+  container. You can inspect with
+  `kubectl -n kube-term get cm kube-term -ojsonpath='{.data.roles\.json}' | jq`.
 - The chart deploys ClusterRoleBinding `kube-term-front-impersonate` which is
   bound to subject ServiceAccount `kube-term:kube-term-front`, and ClusterRole
   `kube-term-front-impersonate`. The ClusterRole allows the front pod to
   impersonate every role's group (including this role.)
 - The chart builds ClusterRole and ClusterRoleBinding resources to entitle the
-  group. In the case of the devops role: `kubectl get clusterrolebinding
-  kube-term-devops -oyaml`
+  group. In the case of the devops role:
+  `kubectl get clusterrolebinding kube-term-devops -oyaml`
 - The group is included in all proxied API requests from the front container via
   the `Impersonate-Group` header.
 
@@ -188,37 +188,37 @@ and Secrets in its namespace, and impersonation of the defined kube-term groups:
 
 In Kubernetes there is no definitive way to say "allow this user to do _these
 kinds_ of things." Kubernetes RBAC is an explicit "deny all by default" with
-"allow explicit" added. This creates a number of challenges for limiting App
-Devs in a production environment.
+"allow explicit" added. This creates a number of challenges for limiting App Devs
+in a production environment.
 
 API Groups differ from cluster to cluster and change over time. So even after
-kube-term is initially installed, if other api groups are created by another
-helm install kube-term has no easy way to discover these.
+kube-term is initially installed, if other api groups are created by another helm
+install kube-term has no easy way to discover these.
 
 Kube-term solves the problem by creating a "catalog" of resources (see
 `templates/rbac-appdev-read-catalog.yaml`) that App Devs can view across the
-cluster. Since this is implemented via Helm templating it can be tuned over
-time. It lists common api groups. If those aren't installed then the RBAC is
-ignored by Kubernetes for that api group or resources.
+cluster. Since this is implemented via Helm templating it can be tuned over time.
+It lists common api groups. If those aren't installed then the RBAC is ignored by
+Kubernetes for that api group or resources.
 
-ArgoCD and Flux are listed but commented out. It's the choice of each site
-whether App Devs should have access to those resources since they will certainly
-have secrets and credentials.
+ArgoCD and Flux are listed but commented out. It's the choice of each site whether
+App Devs should have access to those resources since they will certainly have
+secrets and credentials.
 
 This is customizable via Helm values:
 
 - `appDev.readCatalog: false` disables deployment of the catalog. Copy what you
   want into `extraReadRules`.
-- `appDev.extraReadRules` (`<release>-appdev-read-extra`) allows chart
-  installers to define per-site exceptions and evaluate catalog changes as a
-  pre-cursor to updating and re-releasing the Kube-Term chart.
+- `appDev.extraReadRules` (`<release>-appdev-read-extra`) allows chart installers
+  to define per-site exceptions and evaluate catalog changes as a pre-cursor to
+  updating and re-releasing the Kube-Term chart.
 
 ## More Detail
 
 This section traces the defined kube-term roles to RBAC resources and Helm
-templates. Object names assume release name `kube-term` (the
-`kube-term.fullname` prefix), and per-session mode, where each subject is the
-role's group `kube-term:<role>`.
+templates. Object names assume release name `kube-term` (the `kube-term.fullname`
+prefix), and per-session mode, where each subject is the role's group
+`kube-term:<role>`.
 
 **appDev**
 
@@ -238,7 +238,8 @@ role's group `kube-term:<role>`.
 |---|---|---|---|
 | ClusterRoleBinding `kube-term-devops` → ClusterRole `cluster-admin` (built in) | Everything | `rbac-roles.yaml` | always |
 
-**The front, which serves both roles.** These aren't the roles' own rights; they let the front act for them:
+**The front, which serves both roles.** These aren't the roles' own rights; they
+let the front act for them:
 
 | Object(s) | Grants | Template | Bound to |
 |---|---|---|---|
@@ -247,7 +248,16 @@ role's group `kube-term:<role>`.
 
 **Related files that aren't RBAC:**
 
-- **`admission-policies.yaml`** holds the ValidatingAdmissionPolicies and their bindings. They narrow appDev's broad rights: namespaces and RoleBindings only in the role's own namespace list, the Pod Security label, and no `externalIPs`. Without them (`admissionPolicies.enabled: false`), the chart doesn't create the `-appdev-namespaces` pair, so appDev can read but can't run `appns create`.
-- **`_helpers.tpl`** builds the role and group names and each binding's subjects (`kube-term.roles`, `kube-term.subjects`, `kube-term.rbacSubjects`, `kube-term.subjectSlug`).
+- **`admission-policies.yaml`** holds the ValidatingAdmissionPolicies and their
+  bindings. They narrow appDev's broad rights: namespaces and RoleBindings only in
+  the role's own namespace list, the Pod Security label, and no `externalIPs`.
+  Without them (`admissionPolicies.enabled: false`), the chart doesn't create the
+  `-appdev-namespaces` pair, so appDev can read but can't run `appns create`.
+- **`_helpers.tpl`** builds the role and group names and each binding's subjects
+  (`kube-term.roles`, `kube-term.subjects`, `kube-term.rbacSubjects`,
+  `kube-term.subjectSlug`).
 
-**Single-pod mode:** `rbac-front.yaml` creates nothing. The role's bindings in `rbac-roles.yaml` and the two read files name kube-term's ServiceAccount (`kube-term`) instead of a group, and `appns` binds that ServiceAccount in its namespaces.
+**Single-pod mode:** `rbac-front.yaml` creates nothing. The role's bindings in
+`rbac-roles.yaml` and the two read files name kube-term's ServiceAccount
+(`kube-term`) instead of a group, and `appns` binds that ServiceAccount in its
+namespaces.

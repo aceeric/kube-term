@@ -21,9 +21,9 @@ user to the terminal pod on port 7681.
 ## From Terminal to API Server
 
 In single-pod mode there is no proxy - the terminal container's kubeconfig
-directly addresses the API Server. In per-session mode, each terminal pod
-proxies to the API server via the front's `kube-term-api` Service.  E.g. in a
-per-session terminal pod:
+directly addresses the API Server. In per-session mode, each terminal pod proxies
+to the API server via the front's `kube-term-api` Service. E.g. in a per-session
+terminal pod:
 
 ```sh
 echo $KUBECONFIG
@@ -53,13 +53,13 @@ In per-session mode, one terminal pod is created for every combination of person
 and role. It's therefore possible to open one tab as user-a/appdev, and another
 tab as user-b/devops (assuming authentication supports that.)
 
-A NetworkPolicy is installed by the chart that secures network traffic between
-the front and the session pods.
+A NetworkPolicy is installed by the chart that secures network traffic between the
+front and the session pods.
 
 In per-session mode, the API Proxy adds a header to each call to the Kube API
 Server `kube-term.io/user`. This enables audit logging - if enabled in
-Kubernetes - at the individual user level. Without this, logging is only
-available at the group level.
+Kubernetes - at the individual user level. Without this, logging is only available
+at the group level.
 
 ## Single-pod mode
 
@@ -71,13 +71,13 @@ image (see chart's `deployment.yaml`):
 | `front` | `kube-term-front`: login, cookie, and the WebSocket proxy to ttyd on `127.0.0.1:7681` |
 | `terminal` | `tini` → `entrypoint.sh` → `ttyd`, which starts a `bash --login` for each browser connection |
 
-So each terminal session is a `bash` process started by `ttyd`, all inside the
-one `terminal` container. Everyone who logs in shares it, along with its `$HOME`
-(the `home` volume at `/home/terminal`). Because both containers are in the same
-pod, they share its network: ttyd listens on loopback only, and only the front
-can reach it. That's also why the terminal container's probes are `exec` checks
-of `127.0.0.1:7681` rather than kubelet HTTP probes, since kubelet can't reach
-the pod's loopback.
+So each terminal session is a `bash` process started by `ttyd`, all inside the one
+`terminal` container. Everyone who logs in shares it, along with its `$HOME` (the
+`home` volume at `/home/terminal`). Because both containers are in the same pod,
+they share its network: ttyd listens on loopback only, and only the front can
+reach it. That's also why the terminal container's probes are `exec` checks of
+`127.0.0.1:7681` rather than kubelet HTTP probes, since kubelet can't reach the
+pod's loopback.
 
 ## Process flow
 
@@ -90,11 +90,11 @@ These diagrams show the interaction between the main actors in the architecture:
 5. kubectl
 6. Kubernetes API Server
 
-The diagrams omit `Service` and `Gateway` actors as they over-complicate. The
-API proxy is drawn as its own participant, but it runs in the same process as
-the front: `kube-term-front` serves both `:8080` and `:6443`. Login itself (the
-OIDC redirect or basic auth) is shown as one step, since the identity provider
-isn't one of the actors.
+The diagrams omit `Service` and `Gateway` actors as they over-complicate. The API
+proxy is drawn as its own participant, but it runs in the same process as the
+front: `kube-term-front` serves both `:8080` and `:6443`. Login itself (the OIDC
+redirect or basic auth) is shown as one step, since the identity provider isn't
+one of the actors.
 
 ### Per-Session Mode
 
@@ -159,20 +159,19 @@ sequenceDiagram
 Notes on per-session mode:
 
 1. **The front polls the API server, in the background** (`watchStart` in
-   `image/cmd/sessions.go`). Right after `Ensure` creates the Secret and then
-   the Pod, it starts a goroutine (`go m.watchStart(sp)`). The goroutine does
+   `image/cmd/sessions.go`). Right after `Ensure` creates the Secret and then the
+   Pod, it starts a goroutine (`go m.watchStart(sp)`). The goroutine does
    `GET pods/<name>` once a second (`m.poll`, 1s) until the pod is Ready, fails,
    or `perSession.startTimeout` runs out. When the pod is ready it records the
    pod's IP. On failure or timeout it deletes the pod and Secret, and the next
    page load shows "Terminal failed to start".
-2. **The browser reloads the page every second, with no API call**
-   (`startingPage` in `image/cmd/session_proxy.go`, around line 174). The
-   starting page sets `Refresh: 1` and `<meta http-equiv="refresh"
-   content="1">`, so the browser re-requests the same `GET /terminal/<role>/`.
-   The front answers from its in-memory session state (`Ensure` →
-   `podStarting`); there's no separate status endpoint. Once the state is
-   `podReady`, that same reload is proxied straight to ttyd, so there's no
-   separate request for the ttyd page.
+2. **The browser reloads the page every second, with no API call** (`startingPage`
+   in `image/cmd/session_proxy.go`, around line 174). The starting page sets
+   `Refresh: 1` and `<meta http-equiv="refresh" content="1">`, so the browser
+   re-requests the same `GET /terminal/<role>/`. The front answers from its
+   in-memory session state (`Ensure` → `podStarting`); there's no separate status
+   endpoint. Once the state is `podReady`, that same reload is proxied straight to
+   ttyd, so there's no separate request for the ttyd page.
 
 ### Single-Pod Mode
 
@@ -211,13 +210,12 @@ sequenceDiagram
 
 The two diagrams differ in three places:
 
-- **Session pods:** in per-session mode the front talks to the API server
-  itself, to create and delete each session pod and its Secret. In single-pod
-  mode it never does.
+- **Session pods:** in per-session mode the front talks to the API server itself,
+  to create and delete each session pod and its Secret. In single-pod mode it
+  never does.
 - **How the front reaches ttyd:** in per-session mode it crosses the pod network
-  to the session pod's IP and authenticates with the pod's own ttyd credential.
-  In single-pod mode it goes over the pod's loopback and passes only the user
-  header.
+  to the session pod's IP and authenticates with the pod's own ttyd credential. In
+  single-pod mode it goes over the pod's loopback and passes only the user header.
 - **How kubectl reaches the API server:** in per-session mode every call goes
   through the proxy, which adds the impersonation headers. In single-pod mode
   kubectl calls the API server directly with the pod's ServiceAccount token.
@@ -226,24 +224,24 @@ The two diagrams differ in three places:
 
 Opening `/terminal/<role>/` creates the user's session pod for that role if
 there's none, and shows "Starting your <role> terminal…" (reloading itself every
-second) until it's ready. This takes a few seconds - more on the first pull of
-the image. Note that this URL form is only supported in per-session mode since
-in single-pod mode all users share the same role.
+second) until it's ready. This takes a few seconds - more on the first pull of the
+image. Note that this URL form is only supported in per-session mode since in
+single-pod mode all users share the same role.
 
-Every tab in the same role is a terminal in the same pod: it has its own shell
-and shared files (`$HOME`). Tabs in different roles are in different pods and
-share nothing.
+Every tab in the same role is a terminal in the same pod: it has its own shell and
+shared files (`$HOME`). Tabs in different roles are in different pods and share
+nothing.
 
 A role's pod is deleted when its last terminal has been closed for
-`perSession.grace` (default 15s): long enough that reloading the page
-reconnects to the same pod. Files in `$HOME` go with it.
+`perSession.grace` (default 15s): long enough that reloading the page reconnects
+to the same pod. Files in `$HOME` go with it.
 
 Any pod that is created but no terminal connects to it (i.e. the tab was closed
 while it started) is deleted after `perSession.startTimeout` (default 90s) plus
 the grace period.
 
-When the login session ends (`sessionMax`, default 8h) kube-term
-closes the user's terminals, so their pod goes too.
+When the login session ends (`sessionMax`, default 8h) kube-term closes the user's
+terminals, so their pod goes too.
 
 If a terminal pod can't start (e.g. the image can't be pulled) then the pod is
 deleted, and the page says why; reloading tries again.
@@ -253,26 +251,25 @@ counts open terminals per pod in memory, so it runs as **one replica**; the
 chart's rollout strategy stops the old front before the new one starts.
 
 Session pods and their Secrets are owned by the front's pod (Kubernetes cascade
-deletes them with the front). Each session pod has `activeDeadlineSeconds` at
-its login session's end plus a minute; and the front deletes leftover session
-objects (label `app.kubernetes.io/name=kube-term-session`) when it starts and
-stops. Session cookies don't survive a front restart - the signing key is per
-process.
+deletes them with the front). Each session pod has `activeDeadlineSeconds` at its
+login session's end plus a minute; and the front deletes leftover session objects
+(label `app.kubernetes.io/name=kube-term-session`) when it starts and stops.
+Session cookies don't survive a front restart - the signing key is per process.
 
 Each Session pod ttyd process listens on the pod network:
 
 - It requires a **per-pod credential** (random, HTTP basic auth) that the front
-  creates and passes to the pod in a Secret, never in the pod spec (which
-  everyone with read access can see). The browser of the pod's own user gets it
-  from ttyd's token endpoint, as ttyd's login works; that gives them nothing
-  they don't already have.
+  creates and passes to the pod in a Secret, never in the pod spec (which everyone
+  with read access can see). The browser of the pod's own user gets it from ttyd's
+  token endpoint, as ttyd's login works; that gives them nothing they don't
+  already have.
 - A **NetworkPolicy** admits only the front's pods to port 7681, and another
   admits only session pods to the front's API proxy port (6443); the front's
-  browser port (8080) is open to every source, not just the Gateway. The
-  policies restrict incoming traffic only (see [Security]).
-- Session pods are labeled `kube-term-session` rather than `kube-term`: the
-  front Deployment's ReplicaSet would otherwise adopt and delete them, and the
-  Service would route to them.
+  browser port (8080) is open to every source, not just the Gateway. The policies
+  restrict incoming traffic only (see [Security]).
+- Session pods are labeled `kube-term-session` rather than `kube-term`: the front
+  Deployment's ReplicaSet would otherwise adopt and delete them, and the Service
+  would route to them.
 
 [kube-term architecture]: assets/kube-term-architecture.svg
 [ttyd]: https://github.com/tsl0922/ttyd
