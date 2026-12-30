@@ -1,11 +1,13 @@
 # Using kube-term
 
-Users access Kube-term on a configurable path that defaults to `/terminal`. E.g.:
+Users access Kube-term on a configurable path that defaults to `/terminal`.
+E.g.:
 
 [https://my.cluster.org/terminal](https://my.cluster.org/terminal)
 
-If IdP is configured then users will be redirected to the IdP to complete the
-login process. For basic auth users get a username / password browser popup.
+If OIDC integration is configured then users will be redirected to the IdP to
+complete the login process. For basic auth users get a username / password
+browser popup.
 
 If only a single Kube-term role is assigned to the user then they go straight
 into their terminal session. If the user has >1 role they get a chooser page.
@@ -22,6 +24,9 @@ namespaces. The shell prompt also has your role and namespace; red when the role
 is cluster-admin. The tab title shows the role.
 
 ## Tools
+
+The terminal container is configured with these tools, intended to support the
+main use case of cluster and app administration:
 
 - `kubectl` (aliased to `k`)
 - `helm`

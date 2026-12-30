@@ -2,9 +2,9 @@
 
 Kube-term's raison d'être is to give Kubernetes cluster maintainers a `kubectl`,
 `helm`, and `k9s` terminal in the cluster to troubleshoot and maintain the
-cluster.
+cluster, and the applications that dev teams have deployed to the cluster.
 
-There are three topline considerations that frame the security approach:
+There are three topline considerations framing the security approach:
 
 1. Environments: Production & Non-production
 2. Roles: DevOps & AppDev
@@ -20,20 +20,21 @@ policy decision.
 ## Roles: DevOps & AppDev
 
 Kube-term has three built-in roles: DevOps, AppDev, and External. Kube-term
-designates DevOps as _cluster_ admin and AppDev as _namespace_ admin (for their
+designates DevOps as _cluster admin_ and AppDev as _namespace admin_ (for their
 project namespaces.) The External role is a special case intended as a temporary
 override if the other two roles don't meet requirements.
 
 Kube-term expects to be installed by DevOps. DevOps therefore is the gatekeeper
-for who - and what groups - will be granted a terminal and with what
-entitlements. If DevOps installs the chart with an AppDev group (e.g. from the
-IdP) mapped to the DevOps role then those app devs will be cluster admin.
+of the authenticated principals that will be granted a terminal and with what
+entitlements. For example, if DevOps installs the chart with an AppDev group
+(e.g. from the IdP) mapped to the DevOps role then those app devs will be
+cluster admin.
 
 A fair bit of complexity is associated with ensuring that the AppDev role cannot
 perform privilege escalation from within Terminal pods. That is the primary
 design goal of the security constraints for AppDev. At a high level, AppDev has:
 
-|What|Where|
+|What|Of|
 |-|-|
 | Full control | Everything inside the role's own `namespaces` as configured in Helm values, including creating and deleting those namespaces. |
 | Read | Everything in every namespace, **except Secrets**, plus cluster-scoped objects (nodes, CRDs, storage classes, …). No exec, attach, port-forward or proxy outside its namespaces. |

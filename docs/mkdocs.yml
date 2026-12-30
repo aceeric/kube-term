@@ -16,8 +16,6 @@ nav:
   - Limitations: limitations.md
   - Development: development.md
   - Testing: testing.md
-  - Upgrading: UPGRADING.md
-  - What Was Tested: TESTED.md
 
 theme:
   logo: assets/kube-term-logo-symbol-only-white.svg

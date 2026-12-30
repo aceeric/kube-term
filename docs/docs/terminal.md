@@ -1,5 +1,7 @@
 # Terminal appearance and k9s
 
+Kube-term uses [ttyd] to create a terminal in the browser.
+
 ## Terminal
 
 The chart's `clientOptions` set the browser terminal's fonts and colors: [ttyd]
@@ -85,7 +87,7 @@ role allows.
 - **Image size.** The k9s binary is about 140MB, more than kubectl and helm
   together; the image roughly doubles.
 
-### Other considerations
+### K9s considerations
 
 Some other things to be aware of regarding k9s:
 

@@ -2,35 +2,17 @@
 
 Kube-term is installed with Helm.
 
-## Operational Environment
+## Tested Environment
 
-**Kubernetes 1.30+** - Kube-term deploys a `ValidatingAdmissionPolicy` to guard
-against privilege escalation
-
-**Gateway API CRDs** - and a Gateway that terminates TLS; `httpRoute.parentRef` in
-values. The route has no hostname unless `httpRoute.hostname` is set
-
-**A CNI** - that enforces `NetworkPolicy`, (if netpols are enabled in values)
-
-**Cluster Admin** - The installer needs cluster-admin: the chart creates
-`ClusterRoles` and bindings, binds `cluster-admin` (devops roles; appDev's
-`bind` right), and grants impersonation
-
-**If OIDC is enabled:**
-
-  - The redirect URI `<externalUrl><basePath>/oauth2/callback`
-  - The groups claim (`groupsClaim`, default `groups`) in the ID token
-  - Client ID & secret
-  - Egress to the IdP
-  - A CA in `auth.oidc.tls.ca` for 1-way TLS from kube-term to the IdP
-
-**A dedicated namespace** - holds session credentials (Secrets) and session
-pods. Only cluster admin should read its Secrets. Pod Security `restricted`
-admits everything the chart and the front create (check your own
-`front.initContainers`/`extraContainers`).
-
-**One install per cluster** -  the group prefix `kube-term:` and the session
-user `kube-term:session` are fixed.
+|Capability|Remark|
+|-|-|
+|**Kubernetes 1.30+** | Kube-term deploys a `ValidatingAdmissionPolicy` to guard against privilege escalation|
+|**Gateway API CRDs** | And an existing Gateway (kube-term does not create one) that terminates TLS; `httpRoute.parentRef` in values. The route has no hostname unless `httpRoute.hostname` is set|
+|**A CNI** | ...that enforces `NetworkPolicy` (if netpols are enabled in values)|
+|**Cluster Admin** | The installer needs cluster-admin: the chart creates `ClusterRoles` and bindings, binds `cluster-admin` (devops roles; appDev's `bind` right), and grants impersonation|
+|**If OIDC is enabled** | You'll need: 1) The redirect URI `<externalUrl><basePath>/oauth2/callback`, 2) The groups claim (`groupsClaim`, default `groups`) in the ID token, 3) Client ID & secret, 4) Egress to the IdP, and 5) A CA in `auth.oidc.tls.ca` for 1-way TLS from kube-term to the IdP|
+|**A dedicated namespace** | Holds session credentials (Secrets) and session pods. Only cluster admin should read its Secrets. Pod Security `restricted` admits everything the chart and the front create (check your own `front.initContainers`/`extraContainers`)|
+|**One install per cluster** | The group prefix `kube-term:` and the session user `kube-term:session` are fixed.|
 
 
 ## Important Values (for the chart installer)

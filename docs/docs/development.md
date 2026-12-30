@@ -28,6 +28,7 @@ The main directories and files that make up Kube-Term are shown below:
 |-|-|-|
 |charts/kube-term    | Dir  | The Helm chart |
 |docs                | Dir  | [MkDocs] Documentation |
+|image               | Dir  | Builds the single image that runs both the _front_, and _terminal_ pods / container |
 |image/bin           | Dir  | Script(s) to copy to terminal pods |
 |image/cmd           | Dir  | The _Front_ container go code |
 |image/Dockerfile    | File | Builds the image |
@@ -43,7 +44,8 @@ The main directories and files that make up Kube-Term are shown below:
 ## Taskfile
 
 The project standardizes on [Taskfile] rather than the venerable Make. So to use
-the project automation on your dev environment will require you install Task:
+the project automation on your dev environment will require you to install
+**Taskfile**:
 
 [https://taskfile.dev/docs/installation]
 
