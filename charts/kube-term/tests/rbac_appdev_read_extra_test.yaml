@@ -1,7 +1,7 @@
-# appDev.extraReadRules: rendered with the read verbs, bound to appDev.
+# appdev.extraReadRules: rendered with the read verbs, bound to appdev.
 # Expected values are the chart's own output for these values: when a
 # template changes on purpose, update them here.
-suite: appDev extra read rules
+suite: appdev extra read rules
 templates:
 - templates/rbac-appdev-read-extra.yaml
 release:
@@ -11,7 +11,7 @@ chart:
   version: 9.9.9
   appVersion: 9.9.9
 tests:
-- it: extra rules bound to appDev groups
+- it: extra rules bound to appdev groups
   values:
   - values/oidc-session.yaml
   asserts:

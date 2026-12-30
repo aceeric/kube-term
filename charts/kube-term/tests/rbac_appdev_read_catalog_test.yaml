@@ -2,7 +2,7 @@
 # catalog itself: change them here when changing the catalog.
 # Expected values are the chart's own output for these values: when a
 # template changes on purpose, update them here.
-suite: appDev read catalog
+suite: appdev read catalog
 templates:
 - templates/rbac-appdev-read-catalog.yaml
 release:
@@ -12,7 +12,7 @@ chart:
   version: 9.9.9
   appVersion: 9.9.9
 tests:
-- it: read rules bound to appDev groups
+- it: read rules bound to appdev groups
   values:
   - values/oidc-session.yaml
   asserts:
@@ -175,11 +175,11 @@ tests:
         apiGroup: rbac.authorization.k8s.io
         name: kube-term:team-a
     documentIndex: 1
-- it: none when appDev.readCatalog is false
+- it: none when appdev.readCatalog is false
   values:
   - values/oidc-session.yaml
   set:
-    appDev.readCatalog: false
+    appdev.readCatalog: false
   asserts:
   - hasDocuments:
       count: 0

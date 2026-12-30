@@ -84,7 +84,7 @@ integration and PKI if available:
    namespace and serves over fictional hostname `devcluster.myco.org`. (Of course
    you can always skip all that and port-forward to the kube-term service.)
 2. Create a minimal `values.yaml` file that enables basic auth, and maps one
-   allowed user to the `appDev` role with namespace owner for `appdev-1` &
+   allowed user to the `appdev` role with namespace owner for `appdev-1` &
    `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in the
    cluster - tune as needed:
    ```sh
@@ -102,7 +102,7 @@ integration and PKI if available:
        users:
          - username: sally
            password: Gw&6Zw#4Mi(7Aq@-
-           role: appDev
+           role: appdev
            namespaces:
              - appdev-1
              - project-x

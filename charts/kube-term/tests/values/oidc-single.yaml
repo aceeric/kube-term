@@ -1,4 +1,4 @@
-# Single-pod mode with OIDC and an appDev role.
+# Single-pod mode with OIDC and an appdev role.
 mode: singlePod
 externalUrl: https://kube-term.example.com
 httpRoute:
@@ -16,5 +16,5 @@ auth:
       - name: /team-a
       - name: team-b
     singlePod:
-      role: appDev
+      role: appdev
       namespaces: [appdev1, project-x]

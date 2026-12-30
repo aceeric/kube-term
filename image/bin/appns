@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# appns: create or delete one of the namespaces the app-dev role may own.
+# appns: create or delete one of the namespaces the appdev role may own.
 #
 #   appns create appdev1   namespace (with Pod Security labels) + a RoleBinding
 #                          that gives full control inside it to kube-term's
@@ -8,7 +8,7 @@
 #   appns delete appdev1   deletes the namespace and everything in it
 #   appns list             shows the app namespaces and whether they exist
 #
-# Without the RoleBinding, a new namespace is read-only to app-dev, so always
+# Without the RoleBinding, a new namespace is read-only to appdev, so always
 # create namespaces with this helper (or apply the same two objects yourself).
 set -euo pipefail
 

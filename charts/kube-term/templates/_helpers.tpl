@@ -66,37 +66,37 @@ devops and external roles have no namespaces.
 {{- range .Values.auth.oidc.groups -}}
 {{- $role := trimPrefix "/" .name -}}
 {{- $ns := list -}}
-{{- if eq (.role | default "") "appDev" }}{{ $ns = .namespaces | default list }}{{ end -}}
+{{- if eq (.role | default "") "appdev" }}{{ $ns = .namespaces | default list }}{{ end -}}
 {{- $roles = append $roles (dict "role" $role "group" (printf "%s%s" $prefix $role) "type" (.role | default "") "namespaces" $ns) -}}
 {{- end -}}
 {{- else -}}
 {{- range .Values.auth.basic.users -}}
 {{- $role := printf "user-%s" .username -}}
 {{- $ns := list -}}
-{{- if eq (.role | default "") "appDev" }}{{ $ns = .namespaces | default list }}{{ end -}}
+{{- if eq (.role | default "") "appdev" }}{{ $ns = .namespaces | default list }}{{ end -}}
 {{- $roles = append $roles (dict "role" $role "group" (printf "%s%s" $prefix $role) "type" (.role | default "") "namespaces" $ns) -}}
 {{- end -}}
 {{- end -}}
 {{- toJson (dict "roles" $roles) -}}
 {{- end }}
 
-{{/* The single-pod role: auth.<type>.singlePod (namespaces only for appDev). */}}
+{{/* The single-pod role: auth.<type>.singlePod (namespaces only for appdev). */}}
 {{- define "kube-term.singlePod" -}}
 {{- $sp := .Values.auth.basic.singlePod -}}
 {{- if .Values.auth.oidc.enabled }}{{ $sp = .Values.auth.oidc.singlePod }}{{ end -}}
 {{- $ns := list -}}
-{{- if eq ($sp.role | default "") "appDev" }}{{ $ns = ($sp.namespaces | default list) | uniq }}{{ end -}}
+{{- if eq ($sp.role | default "") "appdev" }}{{ $ns = ($sp.namespaces | default list) | uniq }}{{ end -}}
 {{- toJson (dict "role" ($sp.role | default "") "namespaces" $ns) -}}
 {{- end }}
 
 {{/*
 kube-term.subjects: who holds each kind of role, as JSON
-{"appDev": [{kind, name, identity, namespaces}], "devops": [...]}, where
+{"appdev": [{kind, name, identity, namespaces}], "devops": [...]}, where
 identity is the name admission policies see (a group, or the ServiceAccount's
 username in single-pod mode).
 */}}
 {{- define "kube-term.subjects" -}}
-{{- $out := dict "appDev" list "devops" list -}}
+{{- $out := dict "appdev" list "devops" list -}}
 {{- if include "kube-term.perSession" . -}}
 {{- range (include "kube-term.roles" . | fromJson).roles -}}
 {{- if hasKey $out .type -}}
@@ -109,7 +109,7 @@ username in single-pod mode).
 {{- if hasKey $out $sp.role -}}
 {{- $sa := include "kube-term.terminalSA" . -}}
 {{- $ns := list -}}
-{{- if eq $sp.role "appDev" }}{{ $ns = $sp.namespaces }}{{ end -}}
+{{- if eq $sp.role "appdev" }}{{ $ns = $sp.namespaces }}{{ end -}}
 {{- $s := dict "kind" "ServiceAccount" "name" $sa "namespace" .Release.Namespace "identity" (printf "system:serviceaccount:%s:%s" .Release.Namespace $sa) "namespaces" $ns -}}
 {{- $_ := set $out $sp.role (list $s) -}}
 {{- end -}}
@@ -167,7 +167,7 @@ theme={{ $o.theme | fromJson | toJson }}
 
 {{/*
 kube-term.checkReadRules: fails unless every rule in .rules is read-only and
-safe (see appDev.extraReadRules in values.yaml). .where names the rules in
+safe (see appdev.extraReadRules in values.yaml). .where names the rules in
 messages.
 */}}
 {{- define "kube-term.checkReadRules" -}}

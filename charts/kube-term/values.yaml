@@ -54,7 +54,7 @@ logLevel: info
 # enabled; the chart fails otherwise.
 #
 # Roles (`role:`):
-# - `appDev`: read-only across the cluster (no Secrets), full control of its
+# - `appdev`: read-only across the cluster (no Secrets), full control of its
 #   `namespaces`, which it creates at run time with `appns create <name>`.
 #   Admission policies keep it from creating or binding anything else.
 # - `devops`: cluster-admin. `namespaces` is ignored.
@@ -115,7 +115,7 @@ auth:
     groups: []
     # Example:
     #  - name: /team-a
-    #    role: appDev
+    #    role: appdev
     #    namespaces:
     #      - appdev1
     #      - project-x
@@ -130,10 +130,10 @@ auth:
     # log in.
     # @default -- See sub-keys
     singlePod:
-      # -- `appDev`, `devops` (every allowed user is cluster-admin) or
+      # -- `appdev`, `devops` (every allowed user is cluster-admin) or
       # `external`.
-      role: appDev
-      # -- The appDev role's namespaces.
+      role: appdev
+      # -- The appdev role's namespaces.
       namespaces: []
 
   # -- Basic auth, where OIDC isn't available. One login per person, each with
@@ -152,7 +152,7 @@ auth:
     # Example:
     #  - username: sally
     #    password: Gw&6Zw#4Mi(7Aq@-
-    #    role: appDev
+    #    role: appdev
     #    namespaces:
     #      - appdev1
     #      - project-x
@@ -164,28 +164,28 @@ auth:
     # each user are used.
     # @default -- See sub-keys
     singlePod:
-      # -- `appDev`, `devops` or `external`.
-      role: appDev
-      # -- The appDev role's namespaces.
+      # -- `appdev`, `devops` or `external`.
+      role: appdev
+      # -- The appdev role's namespaces.
       namespaces: []
 
 # -- Admission policies (ValidatingAdmissionPolicy, Kubernetes 1.30+) that keep
-# appDev roles to their own namespaces.
+# appdev roles to their own namespaces.
 # @default -- See sub-keys
 admissionPolicies:
-  # -- Creates the policies. Without them, appDev roles can't create
+  # -- Creates the policies. Without them, appdev roles can't create
   # namespaces or RoleBindings at all (those rights would reach every
   # namespace): they get read access only, and DevOps creates their
   # namespaces and binds `kube-term:<name>` in them.
   enabled: true
 
-# -- What appDev roles may read beyond the built-in `view` ClusterRole and
+# -- What appdev roles may read beyond the built-in `view` ClusterRole and
 # the cluster-scoped kinds kube-term lists itself: custom resources. `view`
 # includes an operator's resources only if the operator ships a ClusterRole
 # labeled `rbac.authorization.k8s.io/aggregate-to-view`; many don't.
 # @default -- See sub-keys
-appDev:
-  # -- Binds appDev roles to `<release>-appdev-read-catalog`, the chart's
+appdev:
+  # -- Binds appdev roles to `<release>-appdev-read-catalog`, the chart's
   # static read rules for common operators
   # (templates/rbac-appdev-read-catalog.yaml). Rules for an operator that
   # isn't installed are inert, and take effect when it is. `false` drops the

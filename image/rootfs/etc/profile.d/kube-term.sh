@@ -175,9 +175,9 @@ fi
 # Is this terminal cluster-admin (every verb on every resource)? Asked once,
 # for the prompt's color and the banner. In a session the role decides; in
 # single-pod mode, KUBE_TERM_SHARED_ROLE (the Helm chart's singlePod role;
-# unset means appDev).
+# unset means appdev).
 _kt_admin=
-if [ -s "$_kt_shared" ] && { [ -n "${KUBE_TERM_SESSION:-}" ] || [ "${KUBE_TERM_SHARED_ROLE:-appDev}" != appDev ]; } &&
+if [ -s "$_kt_shared" ] && { [ -n "${KUBE_TERM_SESSION:-}" ] || [ "${KUBE_TERM_SHARED_ROLE:-appdev}" != appdev ]; } &&
    [ "$(kubectl auth can-i '*' '*' --all-namespaces 2>/dev/null)" = yes ]; then
   _kt_admin=1
 fi
@@ -211,9 +211,9 @@ elif [ -n "${KUBE_TERM_SESSION:-}" ]; then
   Files: this role's own pod, kept until its last terminal closes
   Tools: kubectl (k), helm, k9s, curl, openssl   (kubectl auth whoami: who Kubernetes sees)
 BANNER
-elif [ "${KUBE_TERM_SHARED_ROLE:-appDev}" = appDev ]; then
+elif [ "${KUBE_TERM_SHARED_ROLE:-appdev}" = appdev ]; then
   cat <<BANNER
-kube-term: logged in as ${TTYD_USER:-?} (role: app-dev, shared by all kube-term users)
+kube-term: logged in as ${TTYD_USER:-?} (role: appdev, shared by all kube-term users)
   Full control:  ${KUBE_TERM_NAMESPACES:-?}   (create with: appns create <name>)
   Read-only:     everything else (no Secrets; no exec outside your namespaces)
   Namespace: $(_kt_ns), this terminal only   (change with: kns <name>)

@@ -1,4 +1,4 @@
-# appDev (read, namespaces, per-role delete) and devops (cluster-admin)
+# appdev (read, namespaces, per-role delete) and devops (cluster-admin)
 # bindings; nothing for the external role.
 # Expected values are the chart's own output for these values: when a
 # template changes on purpose, update them here.
@@ -12,7 +12,7 @@ chart:
   version: 9.9.9
   appVersion: 9.9.9
 tests:
-- it: binds appDev and devops groups
+- it: binds appdev and devops groups
   values:
   - values/oidc-session.yaml
   asserts:

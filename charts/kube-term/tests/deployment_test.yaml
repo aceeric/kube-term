@@ -174,7 +174,7 @@ tests:
       - name: TTYD_BASE_PATH
         value: /terminal
       - name: KUBE_TERM_SHARED_ROLE
-        value: appDev
+        value: appdev
       - name: KUBE_TERM_K9S_SKIN
         value: one-light
       - name: KUBE_TERM_NAMESPACES

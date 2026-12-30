@@ -15,7 +15,7 @@ auth:
     users:
       - username: sally
         password: sally-test-password
-        role: appDev
+        role: appdev
         namespaces: [appdev1, project-x]
       - username: bob
         password: bob-test-password

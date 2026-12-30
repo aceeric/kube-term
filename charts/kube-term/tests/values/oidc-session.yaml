@@ -23,13 +23,13 @@ auth:
         -----END CERTIFICATE-----
     groups:
       - name: /team-a
-        role: appDev
+        role: appdev
         namespaces: [appdev1, appdev2]
       - name: devops
         role: devops
       - name: auditors
         role: external
-appDev:
+appdev:
   extraReadRules:
     - apiGroups: [example.com]
       resources: [widgets]

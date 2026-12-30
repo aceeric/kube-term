@@ -27,11 +27,11 @@ the install with a message instead.
 {{- /* The single-pod role */ -}}
 {{- if not $perSession -}}
 {{- $sp := include "kube-term.singlePod" . | fromJson -}}
-{{- if not (has $sp.role (list "appDev" "devops" "external")) -}}
-{{- fail (printf "mode singlePod needs auth.%s.singlePod.role: appDev, devops or external" (include "kube-term.authType" .)) -}}
+{{- if not (has $sp.role (list "appdev" "devops" "external")) -}}
+{{- fail (printf "mode singlePod needs auth.%s.singlePod.role: appdev, devops or external" (include "kube-term.authType" .)) -}}
 {{- end -}}
-{{- if and (eq $sp.role "appDev") (empty $sp.namespaces) -}}
-{{- fail (printf "auth.%s.singlePod.role appDev needs auth.%s.singlePod.namespaces" (include "kube-term.authType" .) (include "kube-term.authType" .)) -}}
+{{- if and (eq $sp.role "appdev") (empty $sp.namespaces) -}}
+{{- fail (printf "auth.%s.singlePod.role appdev needs auth.%s.singlePod.namespaces" (include "kube-term.authType" .) (include "kube-term.authType" .)) -}}
 {{- end -}}
 {{- end -}}
 
@@ -61,11 +61,11 @@ the install with a message instead.
 {{- end -}}
 {{- $_ := set $seen $name true -}}
 {{- if $perSession -}}
-{{- if not (has .role (list "appDev" "devops" "external")) -}}
-{{- fail (printf "auth.oidc.groups: %q needs role: appDev, devops or external" .name) -}}
+{{- if not (has .role (list "appdev" "devops" "external")) -}}
+{{- fail (printf "auth.oidc.groups: %q needs role: appdev, devops or external" .name) -}}
 {{- end -}}
-{{- if and (eq .role "appDev") (empty .namespaces) -}}
-{{- fail (printf "auth.oidc.groups: %q has role appDev but no namespaces" .name) -}}
+{{- if and (eq .role "appdev") (empty .namespaces) -}}
+{{- fail (printf "auth.oidc.groups: %q has role appdev but no namespaces" .name) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -90,11 +90,11 @@ the install with a message instead.
 {{- fail (printf "auth.basic.users: %q has no password" $u) -}}
 {{- end -}}
 {{- if $perSession -}}
-{{- if not (has .role (list "appDev" "devops" "external")) -}}
-{{- fail (printf "auth.basic.users: %q needs role: appDev, devops or external" $u) -}}
+{{- if not (has .role (list "appdev" "devops" "external")) -}}
+{{- fail (printf "auth.basic.users: %q needs role: appdev, devops or external" $u) -}}
 {{- end -}}
-{{- if and (eq .role "appDev") (empty .namespaces) -}}
-{{- fail (printf "auth.basic.users: %q has role appDev but no namespaces" $u) -}}
+{{- if and (eq .role "appdev") (empty .namespaces) -}}
+{{- fail (printf "auth.basic.users: %q has role appdev but no namespaces" $u) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -118,5 +118,5 @@ the install with a message instead.
 {{- end -}}
 {{- end -}}
 
-{{- /* appDev read rules: read-only and safe */ -}}
-{{- include "kube-term.checkReadRules" (dict "where" "appDev.extraReadRules" "rules" ($v.appDev.extraReadRules | default list)) -}}
+{{- /* appdev read rules: read-only and safe */ -}}
+{{- include "kube-term.checkReadRules" (dict "where" "appdev.extraReadRules" "rules" ($v.appdev.extraReadRules | default list)) -}}

@@ -19,13 +19,13 @@
                 <mxCell id="c7" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;front&lt;/b&gt;&lt;br&gt;login, roles,&lt;br&gt;starts session pods,&lt;br&gt;API proxy" vertex="1">
                     <mxGeometry height="100" width="170" x="20" y="100" as="geometry"/>
                 </mxCell>
-                <mxCell id="c8" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;session pod&lt;/b&gt;&lt;br&gt;alice · appDev" vertex="1">
+                <mxCell id="c8" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;session pod&lt;/b&gt;&lt;br&gt;alice · appdev" vertex="1">
                     <mxGeometry height="60" width="160" x="230" y="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="c9" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;session pod&lt;/b&gt;&lt;br&gt;alice · devops" vertex="1">
                     <mxGeometry height="60" width="160" x="230" y="130" as="geometry"/>
                 </mxCell>
-                <mxCell id="c10" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;session pod&lt;/b&gt;&lt;br&gt;bob · appDev" vertex="1">
+                <mxCell id="c10" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=12;align=center;verticalAlign=middle;spacingLeft=6;spacingRight=6;spacingTop=4;" value="&lt;b&gt;session pod&lt;/b&gt;&lt;br&gt;bob · appdev" vertex="1">
                     <mxGeometry height="60" width="160" x="230" y="210" as="geometry"/>
                 </mxCell>
                 <mxCell id="c11" parent="c6" style="rounded=1;whiteSpace=wrap;html=1;arcSize=6;fillColor=none;strokeColor=none;fontSize=10;align=left;verticalAlign=top;spacingLeft=6;spacingRight=6;spacingTop=4;" value="one per user and role:&lt;br&gt;ttyd, bash, kubectl, helm, k9s" vertex="1">

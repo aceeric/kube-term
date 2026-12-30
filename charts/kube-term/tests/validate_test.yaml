@@ -100,16 +100,16 @@ tests:
   asserts:
   - failedTemplate:
       errorPattern: 'needs role|at ''/auth/oidc/groups/0''|at ''/auth/oidc/groups'': missing propert(y|ies) ''0'''
-- it: refuses appDev without namespaces
+- it: refuses appdev without namespaces
   values:
   - values/minimal-oidc.yaml
   set:
     auth.oidc.groups:
     - name: g
-      role: appDev
+      role: appdev
   asserts:
   - failedTemplate:
-      errorPattern: has role appDev but no namespaces
+      errorPattern: has role appdev but no namespaces
 - it: refuses a CA that is not PEM
   values:
   - values/minimal-oidc.yaml
@@ -168,7 +168,7 @@ tests:
   asserts:
   - failedTemplate:
       errorPattern: 'needs auth\.oidc\.singlePod\.role|at ''/auth/oidc/singlePod/role''|at ''/auth/oidc/singlePod'': missing propert(y|ies) ''role'''
-- it: refuses single pod appDev without namespaces
+- it: refuses single pod appdev without namespaces
   values:
   - values/minimal-oidc.yaml
   set:
@@ -232,7 +232,7 @@ tests:
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - x.io
       resources:
@@ -241,24 +241,24 @@ tests:
       - create
   asserts:
   - failedTemplate:
-      errorPattern: 'the chart adds the read verbs|at ''/appDev/extraReadRules/0''|at ''/appDev/extraReadRules'': missing propert(y|ies) ''0'''
+      errorPattern: 'the chart adds the read verbs|at ''/appdev/extraReadRules/0''|at ''/appdev/extraReadRules'': missing propert(y|ies) ''0'''
 - it: refuses read rule for every group
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - '*'
       resources:
       - a
   asserts:
   - failedTemplate:
-      errorPattern: 'would include the core group|at ''/appDev/extraReadRules/0/apiGroups/0''|at ''/appDev/extraReadRules/0/apiGroups'': missing propert(y|ies) ''0'''
+      errorPattern: 'would include the core group|at ''/appdev/extraReadRules/0/apiGroups/0''|at ''/appdev/extraReadRules/0/apiGroups'': missing propert(y|ies) ''0'''
 - it: refuses read rule for every core resource
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - ''
       resources:
@@ -270,7 +270,7 @@ tests:
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - ''
       - x.io
@@ -283,7 +283,7 @@ tests:
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - ''
       resources:
@@ -295,13 +295,13 @@ tests:
   values:
   - values/minimal-oidc.yaml
   set:
-    appDev.extraReadRules:
+    appdev.extraReadRules:
     - apiGroups:
       - x.io
       resources: []
   asserts:
   - failedTemplate:
-      errorPattern: 'must both be non-empty|at ''/appDev/extraReadRules/0/resources''|at ''/appDev/extraReadRules/0'': missing propert(y|ies) ''resources'''
+      errorPattern: 'must both be non-empty|at ''/appdev/extraReadRules/0/resources''|at ''/appdev/extraReadRules/0'': missing propert(y|ies) ''resources'''
 - it: refuses a k9s skin that isn't a skin name
   values:
   - values/minimal-oidc.yaml

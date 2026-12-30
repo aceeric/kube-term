@@ -43,7 +43,7 @@ Kube-term can run in two modes:
    namespace and serves over fictional hostname `devcluster.myco.org`. (Of course
    you can always skip all that and port-forward to the kube-term service.)
 2. Create a minimal `values.yaml` file that enables basic auth, and maps one
-   allowed user to the `appDev` role with namespace owner for `appdev-1` &
+   allowed user to the `appdev` role with namespace owner for `appdev-1` &
    `project-x` namespaces. Same assumptions on pre-existing GWAPI resources in the
    cluster - tune as needed:
    ```sh
@@ -61,7 +61,7 @@ Kube-term can run in two modes:
        users:
          - username: sally
            password: Gw&6Zw#4Mi(7Aq@-
-           role: appDev
+           role: appdev
            namespaces:
              - appdev-1
              - project-x
@@ -99,7 +99,7 @@ user in the browser.
   values. The route has no hostname unless `httpRoute.hostname` is set
 - A CNI that enforces `NetworkPolicy`, (if netpols are enabled in values)
 - The installer needs cluster-admin: the chart creates `ClusterRoles` and
-  bindings, binds `cluster-admin` (devops roles; appDev's `bind` right), and
+  bindings, binds `cluster-admin` (devops roles; appdev's `bind` right), and
   grants impersonation
 - If OIDC is enabled:
   - The redirect URI `<externalUrl><basePath>/oauth2/callback`
@@ -122,14 +122,14 @@ user in the browser.
 - `auth.oidc` or `auth.basic`, exactly one enabled (the chart fails otherwise).
 - `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL path
   segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored). Per-session,
-  each needs a `role`; appDev also `namespaces`.
+  each needs a `role`; appdev also `namespaces`.
 - `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain text
   in values; generate it in the tooling that runs the install), per-session `role`
   and `namespaces`. Each user is their own role, group
   `kube-term:user-<username>`.
 - `auth.*.singlePod`: required for `mode: singlePod`; then only group names /
   usernames and passwords are used from the lists.
-- The chart refuses inconsistent values with a message (both auth methods, appDev
+- The chart refuses inconsistent values with a message (both auth methods, appdev
   without namespaces, duplicate groups, a theme that isn't JSON, a quota below the
   pod cap, ...); `values.schema.json` refuses unknown keys and wrong types.
 
@@ -149,24 +149,24 @@ user in the browser.
   `impersonatedUser.extra["kube-term.io/user"]` and the role's group; the front
   logs logins, refusals, terminals and session pods as JSON (`kubectl logs`,
   container `front`).
-- The appDev role has namespace owner rights (create namespaces, create
+- The appdev role has namespace owner rights (create namespaces, create
   RoleBindings.) The admission policies narrow these to the role's own namespaces
   and require a Pod Security label. With `admissionPolicies.enabled: false`,
-  appDev gets read access only and DevOps creates and binds its namespaces.
-- The appDev role has read access to custom resources: `view` covers an operator's
+  appdev gets read access only and DevOps creates and binds its namespaces.
+- The appdev role has read access to custom resources: `view` covers an operator's
   kinds only if the operator ships an `aggregate-to-view` role. The chart adds a
   static ClusterRole of read rules for common operators
   (`<release>-appdev-read-catalog`: Gateway API, cert-manager, Istio, Argo
   Rollouts, Prometheus Operator, External Secrets, KEDA, VPA, volume snapshots,
-  Cilium, Kyverno, Karpenter, AWS Load Balancer Controller), bound to appDev
+  Cilium, Kyverno, Karpenter, AWS Load Balancer Controller), bound to appdev
   roles. Rules for operators that aren't installed are inert, and take effect when
   the operator arrives. The catalog changes with chart releases.
 - Argo CD and Flux are in the catalog but commented out: `Applications` and
   `HelmReleases` can carry inline Helm values. Installers may elect to add those
-  per site with `appDev.extraReadRules` if yours don't hold secrets.
-- `appDev.extraReadRules`: per-site read rules between chart releases
+  per site with `appdev.extraReadRules` if yours don't hold secrets.
+- `appdev.extraReadRules`: per-site read rules between chart releases
   (`<release>-appdev-read-extra`), with or without the catalog. With
-  `appDev.readCatalog: false`, copy the catalog entries you want here.
+  `appdev.readCatalog: false`, copy the catalog entries you want here.
 - Read rules from values are read-only by construction: the chart adds `get` /
   `list` / `watch` and refuses verbs, a `*` API group, and core-group `*`, Secrets
   and subresources (`pods/exec` and `nodes/proxy` are reachable with read verbs).

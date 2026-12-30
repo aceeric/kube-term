@@ -23,7 +23,7 @@ auth:
       ca: # helm install ... --set-file auth.oidc.tls.ca=/path/to/ca.crt
     groups:
       - name: /team-a
-        role: appDev
+        role: appdev
         namespaces:
           - appdev1
           - project-x
@@ -46,7 +46,7 @@ auth:
       - name: /team-a
       - name: /devops
     singlePod:
-      role: appDev
+      role: appdev
       namespaces:
         - foobar
         - frobozz
@@ -64,7 +64,7 @@ auth:
     users:
       - username: sally
         password: Gw&6Zw#4Mi(7Aq@-
-        role: appDev
+        role: appdev
         # sally is namespace owner for appdev-1 and project-x
         namespaces:
           - appdev-1
@@ -84,7 +84,7 @@ auth:
   basic:
     enabled: true
     singlePod:
-      role: appDev
+      role: appdev
       namespaces:
         - foobar
         - frobozz

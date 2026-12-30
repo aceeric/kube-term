@@ -18,7 +18,7 @@ then browse to http://localhost:8080{{ .Values.basePath }}/
 
 Roles ({{ if .Values.auth.oidc.enabled }}users open /terminal/<group>/{{ else }}one per basic-auth user{{ end }}):
 {{- range (include "kube-term.roles" . | fromJson).roles }}
-  {{ .role }}: {{ .type }}{{ if eq .type "appDev" }} ({{ join ", " .namespaces }}){{ end }}{{ if eq .type "external" }} (bind group {{ .group }} yourself){{ end }}
+  {{ .role }}: {{ .type }}{{ if eq .type "appdev" }} ({{ join ", " .namespaces }}){{ end }}{{ if eq .type "external" }} (bind group {{ .group }} yourself){{ end }}
 {{- end }}
 
 Check the front's startup log for `impersonation_check` with nothing missing:
@@ -28,7 +28,7 @@ impersonatedUser.extra["kube-term.io/user"].
 {{- else }}
 {{- $sp := include "kube-term.singlePod" . | fromJson }}
 
-Everyone acts as ServiceAccount {{ include "kube-term.terminalSA" . }}: role {{ $sp.role }}{{ if eq $sp.role "appDev" }} ({{ join ", " $sp.namespaces }}){{ end }}.
+Everyone acts as ServiceAccount {{ include "kube-term.terminalSA" . }}: role {{ $sp.role }}{{ if eq $sp.role "appdev" }} ({{ join ", " $sp.namespaces }}){{ end }}.
 {{- if eq $sp.role "devops" }}
 
 WARNING: every user who can log in is cluster-admin, and shares one pod and
@@ -39,9 +39,9 @@ Bind ServiceAccount {{ .Release.Namespace }}/{{ include "kube-term.terminalSA" .
 {{- end }}
 {{- end }}
 
-{{- if and $subjects.appDev (not .Values.admissionPolicies.enabled) }}
+{{- if and $subjects.appdev (not .Values.admissionPolicies.enabled) }}
 
-admissionPolicies.enabled is false: appDev roles can read, but can't create
+admissionPolicies.enabled is false: appdev roles can read, but can't create
 namespaces or RoleBindings. Create their namespaces and bind them yourself.
 {{- end }}
 {{- if $subjects.devops }}

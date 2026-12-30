@@ -59,7 +59,7 @@ things in all namespaces.
 In per-session mode no terminal can impersonate, whatever its role: kube-term
 refuses `kubectl --as` and `--as-group`. To act in another role, open a terminal
 in that role. In single-pod mode it's up to the shared role's RBAC: a devops
-(cluster-admin) role can impersonate, an appDev role can't.
+(cluster-admin) role can impersonate, an appdev role can't.
 
 `$HOME` is lost when the pod goes. In per-session mode it's shared between the
 tabs of the same user and role. In single-pod mode every user shares one `$HOME`.

@@ -33,7 +33,7 @@ tested by hand:
 - The admission policies' CEL, Pod Security, the front reading the chart's
   configuration, NOTES.txt
 - Login and rejections with the mock IdP
-- Various appDev role checks (namespaces, read, refusals, policies, Pod Security,
+- Various appdev role checks (namespaces, read, refusals, policies, Pod Security,
   metadata)
 - Per-session checks (lifecycle, roles, identity, impersonation refusal,
   streaming/exec, tokens ending, shell, network policy, idle timeout, caps, quota,
@@ -63,7 +63,7 @@ integrate successfully with `test/chart/dtk-oidc-session.yaml`:
 | Claims | `{"preferred_username": "alice", "groups": ["kube-term-app-dev"]}` |
 
 After the OIDC handshake and re-direct, you land in the terminal (role
-kube-term-app-dev, an appDev role with `appdev1` and `appdev2` namespace
+kube-term-app-dev, an appdev role with `appdev1` and `appdev2` namespace
 ownership); the banner names alice and the role. Groups may also be written with a
 leading slash like Keycloak: `/kube-term-app-dev`). Repeat various scenarios by
 logging out first via `https://dtk.io/terminal/oauth2/logout`).
@@ -80,7 +80,7 @@ Some test cases for the Mock OAuth2 Server:
 ## Terminal commands
 
 As stated elsewhere in the docs, the `appns` script is a helper utility to assist
-logged in appDev users manage their owned namespaces:
+logged in appdev users manage their owned namespaces:
 
 ```sh
 appns list                            # appdev1/appdev2 don't exist yet
@@ -182,7 +182,7 @@ were performed:
 
 1. In the kube-term-app-dev tab: `kubectl auth whoami` shows `kube-term:session`,
    groups `kube-term:kube-term-app-dev` and `system:authenticated`, extra
-   `kube-term.io/user: alice`. The appDev checks from "Test" behave as before
+   `kube-term.io/user: alice`. The appdev checks from "Test" behave as before
    (`appns create appdev1`, read everywhere, no Secrets in kube-system,
    `kubectl create namespace jailbreak` denied by the policy).
    `ls /var/run/secrets/kubernetes.io` finds nothing.

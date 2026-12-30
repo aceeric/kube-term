@@ -166,7 +166,7 @@
                   "role": {
                     "type": "string",
                     "enum": [
-                      "appDev",
+                      "appdev",
                       "devops",
                       "external"
                     ]
@@ -192,7 +192,7 @@
                 "role": {
                   "type": "string",
                   "enum": [
-                    "appDev",
+                    "appdev",
                     "devops",
                     "external"
                   ]
@@ -236,7 +236,7 @@
                   "role": {
                     "type": "string",
                     "enum": [
-                      "appDev",
+                      "appdev",
                       "devops",
                       "external"
                     ]
@@ -263,7 +263,7 @@
                 "role": {
                   "type": "string",
                   "enum": [
-                    "appDev",
+                    "appdev",
                     "devops",
                     "external"
                   ]
@@ -651,7 +651,7 @@
         }
       }
     },
-    "appDev": {
+    "appdev": {
       "type": "object",
       "additionalProperties": false,
       "properties": {

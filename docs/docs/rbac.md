@@ -8,9 +8,9 @@ from the IdP.
 
 There are three roles.
 
-### `appDev` - (Application Developers)
+### `appdev` - (Application Developers)
 
-The appDev role has read access to most cluster resources: the built-in Kubernetes
+The appdev role has read access to most cluster resources: the built-in Kubernetes
 `view` ClusterRole for namespaced resources, plus kube-term's own
 `kube-term-appdev-cluster-read`, which lists cluster-scoped kinds by name.
 Wildcards are avoided because reading Secrets could reveal protected credentials.
@@ -19,7 +19,7 @@ The role also gets a list of namespaces in values for which it is _owner_.
 It has full control of its namespaces: RoleBinding to `cluster-admin` inside the
 namespace. The role can delete its namespaces, and create them when
 `admissionPolicies.enabled` is true (the default). Without the admission policies
-appDev gets read access only, and DevOps creates and binds its namespaces.
+appdev gets read access only, and DevOps creates and binds its namespaces.
 
 An admission policy enforces a Pod Security label for the owned namespaces to
 prevent the role from accessing the underlying host which in turn provides access
@@ -39,7 +39,7 @@ See `charts/kube-term/templates/rbac-roles.yaml`:
 - **Full control** of a namespace is a RoleBinding to `cluster-admin` _inside that
   namespace_.
 - **Creating the namespaces.** RBAC can't say "may create only these names", and a
-  namespace's RoleBindings disappear when it's deleted. So appDev may create
+  namespace's RoleBindings disappear when it's deleted. So appdev may create
   namespaces and RoleBindings, and may bind `cluster-admin`. A set of
   ValidatingAdmissionPolicies (`templates/admission-policies.yaml`, one per kind)
   limits those entitlements to each role's own namespaces, through a map from the
@@ -49,8 +49,8 @@ See `charts/kube-term/templates/rbac-roles.yaml`:
   assist devs here. E.g.: `appns create` does all of it in one step.
 - **Deleting** is a per-role ClusterRole naming exactly that role's namespaces.
 
-The admission policies apply **only** to requests from appDev identities (the
-appDev roles' groups, or the ServiceAccount in single-pod mode). No controller,
+The admission policies apply **only** to requests from appdev identities (the
+appdev roles' groups, or the ServiceAccount in single-pod mode). No controller,
 add-on or DevOps request is ever evaluated by them. They also deny
 `spec.externalIPs` on Services.
 
@@ -66,7 +66,7 @@ composition doesn't meet requirements. In this case you deploy your own RBAC and
 bind it to the role. For an external role, kube-term handles the login, the
 session pod and the impersonation, but the chart binds no rights at all. You
 decide what the role can do, with ordinary RBAC bound to the role's group. The
-admission policies only cover appDev roles, so the binding you create is the whole
+admission policies only cover appdev roles, so the binding you create is the whole
 definition of the role.
 
 For example, say you want an `auditors` group who can read the namespaced
@@ -225,9 +225,9 @@ secrets and credentials.
 
 This is customizable via Helm values:
 
-- `appDev.readCatalog: false` disables deployment of the catalog. Copy what you
+- `appdev.readCatalog: false` disables deployment of the catalog. Copy what you
   want into `extraReadRules`.
-- `appDev.extraReadRules` (`<release>-appdev-read-extra`) allows chart installers
+- `appdev.extraReadRules` (`<release>-appdev-read-extra`) allows chart installers
   to define per-site exceptions and evaluate catalog changes as a pre-cursor to
   updating and re-releasing the Kube-Term chart.
 
@@ -238,16 +238,16 @@ templates. Object names assume release name `kube-term` (the `kube-term.fullname
 prefix), and per-session mode, where each subject is the role's group
 `kube-term:<role>`.
 
-**appDev**
+**appdev**
 
 | Object(s) | Grants | Template | Created when |
 |---|---|---|---|
 | ClusterRoleBinding `kube-term-appdev-view` → ClusterRole `view` (built in) | Read the namespaced resources in every namespace, except Secrets | `rbac-roles.yaml` | always |
 | ClusterRole + ClusterRoleBinding `kube-term-appdev-cluster-read` | Read the cluster-scoped resources `view` leaves out (nodes, CRDs, …) | `rbac-roles.yaml` | always |
-| ClusterRole + ClusterRoleBinding `kube-term-appdev-read-catalog` | Read the custom resources in the chart's static catalog (Gateway API, cert-manager, Istio, …) | `rbac-appdev-read-catalog.yaml` | `appDev.readCatalog: true` |
-| ClusterRole + ClusterRoleBinding `kube-term-appdev-read-extra` | Read whatever `appDev.extraReadRules` lists (the chart adds get/list/watch) | `rbac-appdev-read-extra.yaml` | `extraReadRules` isn't empty |
+| ClusterRole + ClusterRoleBinding `kube-term-appdev-read-catalog` | Read the custom resources in the chart's static catalog (Gateway API, cert-manager, Istio, …) | `rbac-appdev-read-catalog.yaml` | `appdev.readCatalog: true` |
+| ClusterRole + ClusterRoleBinding `kube-term-appdev-read-extra` | Read whatever `appdev.extraReadRules` lists (the chart adds get/list/watch) | `rbac-appdev-read-extra.yaml` | `extraReadRules` isn't empty |
 | ClusterRole + ClusterRoleBinding `kube-term-appdev-namespaces` | Create namespaces, create RoleBindings, and bind `cluster-admin`, for `appns create`. On their own these rights would reach every namespace; the admission policies limit them to the role's own namespaces. | `rbac-roles.yaml` | `admissionPolicies.enabled` |
-| ClusterRole + ClusterRoleBinding `kube-term-appdev-<slug>`, one pair per appDev role (annotation `kube-term.io/subject`) | Delete that role's own namespaces (`resourceNames`) | `rbac-roles.yaml` | always, one per role |
+| ClusterRole + ClusterRoleBinding `kube-term-appdev-<slug>`, one pair per appdev role (annotation `kube-term.io/subject`) | Delete that role's own namespaces (`resourceNames`) | `rbac-roles.yaml` | always, one per role |
 | RoleBinding `kube-term-full-control-<role>` (role lower-cased, `_` → `-`) → ClusterRole `cluster-admin`, in each of the role's namespaces | Full control of that one namespace | Not a chart template. `appns create` creates it at run time (`image/bin/appns`), as the user, using the rights in the `-appdev-namespaces` row. | when the user runs `appns create <ns>` |
 
 **devops**
@@ -267,10 +267,10 @@ let the front act for them:
 **Related files that aren't RBAC:**
 
 - **`admission-policies.yaml`** holds the ValidatingAdmissionPolicies and their
-  bindings. They narrow appDev's broad rights: namespaces and RoleBindings only in
+  bindings. They narrow appdev's broad rights: namespaces and RoleBindings only in
   the role's own namespace list, the Pod Security label, and no `externalIPs`.
   Without them (`admissionPolicies.enabled: false`), the chart doesn't create the
-  `-appdev-namespaces` pair, so appDev can read but can't run `appns create`.
+  `-appdev-namespaces` pair, so appdev can read but can't run `appns create`.
 - **`_helpers.tpl`** builds the role and group names and each binding's subjects
   (`kube-term.roles`, `kube-term.subjects`, `kube-term.rbacSubjects`,
   `kube-term.subjectSlug`).

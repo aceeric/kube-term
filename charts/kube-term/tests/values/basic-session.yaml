@@ -1,4 +1,4 @@
-# Per-session mode with basic auth: an appDev user and a devops user.
+# Per-session mode with basic auth: an appdev user and a devops user.
 httpRoute:
   enabled: false
 auth:
@@ -7,7 +7,7 @@ auth:
     users:
       - username: sally
         password: "sally-password"
-        role: appDev
+        role: appdev
         namespaces: [appdev1]
       - username: bob
         password: "bob-password"

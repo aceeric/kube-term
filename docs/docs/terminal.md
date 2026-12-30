@@ -106,7 +106,7 @@ Some other things to be aware of regarding k9s:
   close the tab.
 - k9s's update check is disabled, so air-gapped sites see no delays or errors from
   it.
-- k9s's privileged features (node shell) stay blocked by appDev RBAC and Pod
+- k9s's privileged features (node shell) stay blocked by appdev RBAC and Pod
   Security; port-forwards stay inside the pod.
 - License: Apache 2.0 (the binary and the skins; `LICENSE` is installed next to
   the skins).

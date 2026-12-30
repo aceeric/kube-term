@@ -1,13 +1,13 @@
 {{- /*
-The rights of the roles: appDev and devops. external roles get nothing here.
+The rights of the roles: appdev and devops. external roles get nothing here.
 Subjects are the roles' groups (per-session) or the terminal's ServiceAccount
 (single pod).
 */ -}}
 {{- $fullname := include "kube-term.fullname" . -}}
 {{- $subjects := include "kube-term.subjects" . | fromJson -}}
 {{- $vap := .Values.admissionPolicies.enabled -}}
-{{- if $subjects.appDev }}
-# appDev: read everything except Secrets...
+{{- if $subjects.appdev }}
+# appdev: read everything except Secrets...
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -19,7 +19,7 @@ roleRef:
   kind: ClusterRole
   name: view
 subjects:
-  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+  {{- include "kube-term.rbacSubjects" $subjects.appdev | indent 2 }}
 ---
 # ...including the cluster-scoped resources `view` leaves out.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -81,7 +81,7 @@ roleRef:
   kind: ClusterRole
   name: {{ $fullname }}-appdev-cluster-read
 subjects:
-  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+  {{- include "kube-term.rbacSubjects" $subjects.appdev | indent 2 }}
 {{- if $vap }}
 ---
 # Creating its namespaces and binding itself in them (`appns create`). These
@@ -116,9 +116,9 @@ roleRef:
   kind: ClusterRole
   name: {{ $fullname }}-appdev-namespaces
 subjects:
-  {{- include "kube-term.rbacSubjects" $subjects.appDev | indent 2 }}
+  {{- include "kube-term.rbacSubjects" $subjects.appdev | indent 2 }}
 {{- end }}
-{{- range $subjects.appDev }}
+{{- range $subjects.appdev }}
 {{- $slug := include "kube-term.subjectSlug" . }}
 ---
 # Deleting its own namespaces ({{ .identity }}).
