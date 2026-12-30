@@ -50,8 +50,8 @@ Dockerfile.
 ## Per-Session mode
 
 In per-session mode, one terminal pod is created for every combination of person
-and role. It's therefore possible for one person to open one tab as appdev and
-another as devops (with OIDC, when they're in both groups).
+and role. It's therefore possible for one person to open one tab as AppDev and
+another as DevOps (with OIDC, when they're in both groups).
 
 A NetworkPolicy is installed by the chart that secures network traffic between the
 front and the session pods.

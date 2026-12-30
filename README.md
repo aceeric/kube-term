@@ -61,17 +61,17 @@ having to worry about tool installs and configuration / authentication details.
 5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API, TLS
    at the gateway, private CAs, and mirrored images installed from corp OCI
    mirrors.
-6. Simple to install and manage: one image, one chart, no state to back up, e.g.
-   installable with Argo CD or OpenTofu/Terraform, customizable through Helm
+6. Is simple to install and manage: one image, one chart, no state to back up,
+   e.g. installable with Argo CD or OpenTofu/Terraform, customizable through Helm
    values.
 
 ## Quick start
 
 Kube-term has been tested in the following environment:
 
-  - Kubernetes 1.30+
-  - Gateway API and a pre-existing cluster `Gateway`
-  - An optional OIDC IdP (basic auth otherwise)
+- Kubernetes 1.30+
+- Gateway API and a pre-existing cluster `Gateway`
+- An optional OIDC IdP (basic auth otherwise)
 
 Install Steps:
 
@@ -122,6 +122,7 @@ integration and PKI if available:
    - `k auth can-i --list`
    - `k get po -A -owide`
    - `k9s`
+   - `appns create appdev-1` (then `kns appdev-1`)
    - etc.
 
 The full documentation is at [aceeric.github.io/kube-term].

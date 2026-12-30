@@ -1,4 +1,4 @@
-# Kube-Term
+# Kube-term
 
 ![logo]
 

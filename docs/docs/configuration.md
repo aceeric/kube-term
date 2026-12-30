@@ -59,8 +59,8 @@ auth:
 
 ## Basic Auth - Per-Session mode
 
-Per-session mode is the default. So all that's needed are users, passwords, role,
-and optionally namespaces:
+Per-session mode is the default. So all that's needed are users, passwords, roles,
+and namespaces for AppDev users:
 
 ```yaml
 auth:
@@ -100,9 +100,9 @@ auth:
         password: Jse^$%Bpr734Zpq!
 ```
 
-## Files
+## IdP CA
 
-For OIDC, if the IdP implements TLS then it may be necessary for Kube-Term to have
+For OIDC, if the IdP implements TLS then it may be necessary for Kube-term to have
 the CA that issues the IdP cert (if not already trusted by the system CA.) The
 values key for that is `auth.oidc.tls.ca`: one or more PEM certificates
 (`-----BEGIN CERTIFICATE-----`), not base64-encoded. Set it inline in values as a
@@ -121,8 +121,8 @@ isn't PEM. These CAs are trusted in addition to the image's system CAs.
 | `sessionMax` | `8h` | How long an OIDC login lasts; with basic auth, the longest a session pod lives |
 | `idleTimeout` | `30m` | Close a terminal after this long without typing (`0s`: never) |
 | `logLevel` | `info` | The front's log level |
-| `admissionPolicies.enabled` | `true` | The appdev admission policies; without them appdev can't create namespaces |
-| `appdev.readCatalog`, `appdev.extraReadRules` | `true`, `[]` | appdev's read access to custom resources |
+| `admissionPolicies.enabled` | `true` | The AppDev admission policies; without them AppDev can't create namespaces |
+| `appdev.readCatalog`, `appdev.extraReadRules` | `true`, `[]` | AppDev's read access to custom resources |
 | `networkPolicy.enabled`, `.blockInstanceMetadata` | `true`, `false` | The NetworkPolicies; blocking the instance metadata endpoint (EKS) |
 | `perSession.grace`, `.startTimeout` | `15s`, `90s` | How long a pod outlives its last tab; how long a pod may take to start |
 | `perSession.maxPods`, `.maxPodsPerUser`, `.quota.*` | `50`, `3`, enabled with `60` | The caps on session pods, and the ResourceQuota behind them |

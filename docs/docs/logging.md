@@ -73,5 +73,5 @@ Common issues and possible causes:
 | Session pod doesn't start | Image pull error, quota, scheduling, available nodes, taints |
 | kubectl "forbidden" in a session | Role bindings, attempt to impersonate |
 | kubectl just hangs | NetworkPolicy, DNS resolution |
-| Terminal closes | Idle timeout, session end |
+| Terminal closes | Idle timeout; OIDC login session end (`sessionMax`); with basic auth in per-session mode, the session pod's `activeDeadlineSeconds` (`sessionMax` plus a minute after it started) |
 | Front not ready | Network policy with a mesh |

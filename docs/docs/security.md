@@ -36,7 +36,7 @@ goal of the security constraints for AppDev. At a high level, AppDev has:
 |What|Of|
 |-|-|
 | Full control | Everything inside the role's own `namespaces` as configured in Helm values, including creating and deleting those namespaces. |
-| Read | Everything in every namespace, **except Secrets**, plus cluster-scoped objects (nodes, CRDs, storage classes, …). No exec, attach, port-forward or proxy outside its namespaces. |
+| Read | Everything the built-in `view` role covers in every namespace (**not Secrets**), plus cluster-scoped objects (nodes, CRDs, storage classes, …) and RBAC objects. Custom resources only if they're in the chart's catalog, in `appdev.extraReadRules`, or aggregated into `view` by their operator. No exec, attach, port-forward or proxy outside its namespaces. |
 | Nothing else | No cluster-scoped writes: no CRDs, ClusterRoles, webhooks, other namespaces. DevOps installs and runs anything cluster-level (cert-manager, metrics-server, …), with its own kubectl or with Argo CD/Flux (installed by DevOps). |
 
 ## Processes: Front & Terminals
@@ -45,7 +45,7 @@ At runtime, kube-term consists of the _front_ and the terminal(s): in single-pod
 mode two containers in one pod, in per-session mode the front's pod plus a session
 pod per person and role. Each has different entitlements. The front's entitlement
 is least privilege - only what it needs to do to spin up and proxy terminals. The
-terminal container is least privilege for appdev (cluster admin for DevOps.)
+terminal container is least privilege for AppDev (cluster admin for DevOps.)
 
 Via `templates/rbac-front.yaml`, the front has create, get, list and delete pods,
 and create, list and delete Secrets in its namespace; and impersonating the
@@ -75,7 +75,7 @@ listed in the table below:
 
 Kube-term does not create a `Gateway` resource. The `HTTPRoute` is expected to be
 linked to a pre-existing parent Gateway. If the cluster gateway's listeners accept
-routes from every namespace, including appdev namespaces, then appdev could attach
+routes from every namespace, including AppDev namespaces, then AppDev could attach
 its own HTTPRoute with a more specific path (e.g. `/terminal/ws`) or an exact host
 name, which would take precedence and receive kube-term's traffic: the OIDC
 callback (with its one-time code) and session cookies.
@@ -119,7 +119,7 @@ All other outgoing traffic stays allowed. Recommended for EKS.
 get what the pod has:
 
 - **The pod's ServiceAccount token**, mounted into every container. In per-session
-  mode that's `kube-term-front`: it can impersonate every role (devops included)
+  mode that's `kube-term-front`: it can impersonate every role (DevOps included)
   and read every Secret in the namespace. In single-pod mode it's the shared
   terminal's ServiceAccount, with the `singlePod` role.
 - **The pod's loopback** (single-pod mode). ttyd listens on `127.0.0.1:7681` and
@@ -132,7 +132,7 @@ Only add containers you'd trust with those rights.
 
 ### In-cluster HTTPS
 
-Network traffic from the cluster Gateway to Kube-Term pods is plain HTTP. Consider
+Network traffic from the cluster Gateway to kube-term pods is plain HTTP. Consider
 deploying a mesh (e.g. istio-cni with ztunnel) to implement in-flight encryption.
 
 ### Security model
@@ -144,7 +144,7 @@ convention.
 | Concern | Single pod | Per-session |
 |---|---|---|
 | Who may open a terminal | OIDC login in an allowed group (or basic auth); after login the front checks its own signed session cookie | Same; with OIDC, the URL's role must also be one of the person's groups, as recorded at login |
-| What a terminal may do in the cluster | The `singlePod` role, for everyone: RBAC, plus (appdev) the admission policies (no namespaces or RoleBindings beyond its namespaces) | The role's group's RBAC (`kube-term:<role>`), plus the same policies for appdev roles. Sessions can't impersonate anything else |
+| What a terminal may do in the cluster | The `singlePod` role, for everyone: RBAC, plus (AppDev) the admission policies (no namespaces or RoleBindings beyond its namespaces) | The role's group's RBAC (`kube-term:<role>`), plus the same policies for AppDev roles. Sessions can't impersonate anything else |
 | Kubernetes credentials in the terminal | The ServiceAccount token, mounted in the shared pod | None of their own: a random per-pod token valid only at the front's API proxy, only while the session lasts |
 | Attribution | Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal | Kubernetes audit events carry the person (`impersonatedUser.extra["kube-term.io/user"]`) and role (group) |
 | Isolation between users | None: one pod, one `$HOME`, one process space | A pod per person and role; NetworkPolicy lets only the front reach a session pod's ttyd, which also needs the front's per-pod credential |
@@ -168,8 +168,8 @@ the cluster as:
 
 Thus, RBAC binds groups, not people: whatever `kube-term:<role>` is bound to is
 what everyone in that role may do. The person's name is for the audit log only.
-The chart binds each appdev role's group to the appdev rights (and puts it in the
-admission policies' map), each devops role's group to `cluster-admin`, and nothing
+The chart binds each AppDev role's group to the AppDev rights (and puts it in the
+admission policies' map), each DevOps role's group to `cluster-admin`, and nothing
 for external roles.
 
 ## Enforcement

@@ -2,7 +2,7 @@
 
 ## Automation
 
-Kube-Term has the following test automation:
+Kube-term has the following test automation:
 
 - The front's Go unit tests are run using Taskfile: `task test`
 - The chart's [helm-unittest] suites in `charts/kube-term/tests` are run with
@@ -34,7 +34,7 @@ tested by hand:
 - The admission policies' CEL, Pod Security, the front reading the chart's
   configuration, NOTES.txt
 - Login and rejections with the mock IdP
-- Various appdev role checks (namespaces, read, refusals, policies, Pod Security,
+- Various AppDev role checks (namespaces, read, refusals, policies, Pod Security,
   metadata)
 - Per-session checks (lifecycle, roles, identity, impersonation refusal,
   streaming/exec, tokens ending, shell, network policy, idle timeout, caps, quota,
@@ -42,20 +42,20 @@ tested by hand:
 
 ## `test/chart`
 
-All development and testing of Kube-Term was performed in my own Kubernetes distro
+All development and testing of Kube-term was performed in my own Kubernetes distro
 [desktop-kubernetes]. The `test/chart` directory has values files that support
 that environment named `dtk-...` (dtk=desktop-kubernetes.)
 
 ## OIDC
 
-All development and testing of Kube-Term's OIDC integration was performed using
-[mock-oauth2-server] in Desktop Kubernetes. With Kube-Term installed supporting
+All development and testing of Kube-term's OIDC integration was performed using
+[mock-oauth2-server] in Desktop Kubernetes. With Kube-term installed supporting
 OIDC via `test/chart/dtk-oidc-session.yaml`, browse to `https://dtk.io/terminal/`
 assuming the cluster Gateway terminates TLS. You're sent to mock-oauth2-server's
 login page, on port 8443.
 
 On the login page, you simply hand-enter your user name and claims to be returned
-to Kube-Term supporting whatever test scenario you're running. The claims below
+to Kube-term supporting whatever test scenario you're running. The claims below
 integrate successfully with `test/chart/dtk-oidc-session.yaml`:
 
 | Field | Value |
@@ -64,7 +64,7 @@ integrate successfully with `test/chart/dtk-oidc-session.yaml`:
 | Claims | `{"preferred_username": "alice", "groups": ["kube-term-app-dev"]}` |
 
 After the OIDC handshake and re-direct, you land in the terminal (role
-kube-term-app-dev, an appdev role with `appdev1` and `appdev2` namespace
+kube-term-app-dev, an AppDev role with `appdev1` and `appdev2` namespace
 ownership); the banner names alice and the role. Groups may also be written with a
 leading slash like Keycloak: `/kube-term-app-dev`). Repeat various scenarios by
 logging out first via `https://dtk.io/terminal/oauth2/logout`).
@@ -81,7 +81,7 @@ Some test cases for the Mock OAuth2 Server:
 ## Terminal commands
 
 As stated elsewhere in the docs, the `appns` script is a helper utility to assist
-logged in appdev users manage their owned namespaces:
+logged in AppDev users manage their owned namespaces:
 
 ```sh
 appns list                            # appdev1/appdev2 don't exist yet
@@ -182,7 +182,7 @@ were performed:
 
 1. In the kube-term-app-dev tab: `kubectl auth whoami` shows `kube-term:session`,
    groups `kube-term:kube-term-app-dev` and `system:authenticated`, extra
-   `kube-term.io/user: alice`. The appdev checks from [Terminal commands] behave
+   `kube-term.io/user: alice`. The AppDev checks from [Terminal commands] behave
    as before (`appns create appdev1`, read everywhere, no Secrets in kube-system,
    `kubectl create namespace jailbreak` denied by the policy).
    `ls /var/run/secrets/kubernetes.io` finds nothing.

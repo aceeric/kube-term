@@ -2,7 +2,7 @@
 
 ## Project structure
 
-The main directories and files that make up Kube-Term are shown below:
+The main directories and files that make up Kube-term are shown below:
 
 ```text
 .
@@ -89,7 +89,7 @@ RHEL-family base, swap both `FROM` lines for `ubi9/ubi-minimal` or
 
 ### Development loop
 
-This is the dev loop that I followed when developing Kube-Term. Some background:
+This is the dev loop that I followed when developing Kube-term. Some background:
 
 When developing for Kubernetes you have an OCI image that you are iteratively
 updating that you need your test cluster to use. The way I accomplish this is
@@ -106,7 +106,7 @@ tailored to my dev environment:
 6. I configure the Front deployment image pull policy `image.pullPolicy` in the
    `values.yaml` file as `Always`.
 7. So re-building and exporting the image only requires to `rollout restart` the
-   Kube-Term deployment to test new changes incrementally.
+   Kube-term deployment to test new changes incrementally.
 
 Since this is my dev workflow, the specific tasks supported by the `Taskfile.yml`
 are optimized to implement that workflow.

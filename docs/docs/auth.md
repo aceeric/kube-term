@@ -61,8 +61,8 @@ TLS (1-way or mTLS) is implemented at the Gateway and is invisible to kube-term.
 
 The login (OIDC or basic auth) decides who may open a terminal, not what they can
 do. Everyone acts as kube-term's ServiceAccount, with the one role in
-`auth.oidc.singlePod` (or `auth.basic.singlePod`). The front logs who logged in
-and who opened which terminal, which gives partial attribution.
+`auth.oidc.singlePod` (or `auth.basic.singlePod`). The front logs who opened which
+terminal (and, with OIDC, who logged in), which gives partial attribution.
 
 ## Per-Session Mode
 

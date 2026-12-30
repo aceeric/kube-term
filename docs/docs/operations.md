@@ -24,10 +24,12 @@ The front runs one replica (sessions are in its memory), requests are defaulted 
 10m and 32Mi, limit 128Mi. The front proxies bytes and holds no terminal state, so
 50 sessions don't need more. A restart ends every session.
 
-Every kubectl call from a session goes through the front to the API server, as the
-front's ServiceAccount (API Priority and Fairness counts it as one client). k9s
-polls: many open k9s windows are a steady load; watch the API server's metrics for
-`kube-term-front` if sessions grow.
+Every kubectl call from a session goes through the front to the API server. The
+API server applies impersonation before API Priority and Fairness, so every
+session's requests share one flow, user `kube-term:session`. k9s polls: many open
+k9s windows are a steady load. If sessions grow, a FlowSchema matching user
+`kube-term:session` can give them their own priority level, so they can't crowd
+out other clients.
 
 ## Both modes
 

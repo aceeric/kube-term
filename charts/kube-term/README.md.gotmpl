@@ -81,13 +81,14 @@ Kube-term can run in two modes:
    - `k auth can-i --list`
    - `k get po -A -owide`
    - `k9s`
+   - `appns create appdev-1` (then `kns appdev-1`)
    - etc.
    - Change role to `devops` and reinstall to have cluster-admin
 
 ## Architecture
 
-Kube-term runs one pod called _the front_ that creates a [ttyd] to hand to the
-user in the browser.
+Kube-term runs one pod called _the front_ that creates and then proxies a [ttyd]
+to hand to the user in the browser.
 
 ![kube-term-overview]
 
@@ -95,11 +96,12 @@ user in the browser.
 
 - Kubernetes 1.30+: Kube-term deploys a `ValidatingAdmissionPolicy` to guard
   against privilege escalation
-- Gateway API CRDs and a Gateway that terminates TLS; `httpRoute.parentRef` in
-  values. The route has no hostname unless `httpRoute.hostname` is set
+- Gateway API CRDs and an existing Gateway (TLS there is recommended, plain HTTP
+  works); `httpRoute.parentRef` in values. The route has no hostname unless
+  `httpRoute.hostname` is set
 - A CNI that enforces `NetworkPolicy`, (if netpols are enabled in values)
 - The installer needs cluster-admin: the chart creates `ClusterRoles` and
-  bindings, binds `cluster-admin` (devops roles; appdev's `bind` right), and
+  bindings, binds `cluster-admin` (DevOps roles; AppDev's `bind` right), and
   grants impersonation
 - If OIDC is enabled:
   - The redirect URI `<externalUrl><basePath>/oauth2/callback`
@@ -107,7 +109,7 @@ user in the browser.
   - Client ID & secret
   - Egress to the IdP
   - An optional CA in `auth.oidc.tls.ca` for 1-way TLS from kube-term to the IdP
-    only if the IdP cert is not trusted at the OS level.
+    only if the IdP's certificate isn't trusted by the image's system CAs.
 - A dedicated namespace: holds session credentials (Secrets) and session pods.
   Only cluster admin should read its Secrets. Pod Security `restricted` admits
   everything the chart and the front create (check your own
@@ -122,14 +124,14 @@ user in the browser.
 - `auth.oidc` or `auth.basic`, exactly one enabled (the chart fails otherwise).
 - `auth.oidc.groups`: the groups allowed to log in. Names must work as a URL path
   segment (letters, digits, `.`, `_`, `-`; a leading `/` is ignored). Per-session,
-  each needs a `role`; appdev also `namespaces`.
+  each needs a `role`; AppDev also `namespaces`.
 - `auth.basic.users`: `username` (lower case, digits, `-`), `password` (plain text
   in values; generate it in the tooling that runs the install), per-session `role`
   and `namespaces`. Each user is their own role, group
   `kube-term:user-<username>`.
 - `auth.*.singlePod`: required for `mode: singlePod`; then only group names /
   usernames and passwords are used from the lists.
-- The chart refuses inconsistent values with a message (both auth methods, appdev
+- The chart refuses inconsistent values with a message (both auth methods, AppDev
   without namespaces, duplicate groups, a theme that isn't JSON, a quota below the
   pod cap, ...); `values.schema.json` refuses unknown keys and wrong types.
 
@@ -149,16 +151,16 @@ user in the browser.
   `impersonatedUser.extra["kube-term.io/user"]` and the role's group; the front
   logs logins, refusals, terminals and session pods as JSON (`kubectl logs`,
   container `front`).
-- The appdev role has namespace owner rights (create namespaces, create
+- The AppDev role has namespace owner rights (create namespaces, create
   RoleBindings.) The admission policies narrow these to the role's own namespaces
   and require a Pod Security label. With `admissionPolicies.enabled: false`,
-  appdev gets read access only and DevOps creates and binds its namespaces.
-- The appdev role has read access to custom resources: `view` covers an operator's
+  AppDev gets read access only and DevOps creates and binds its namespaces.
+- The AppDev role has read access to custom resources: `view` covers an operator's
   kinds only if the operator ships an `aggregate-to-view` role. The chart adds a
   static ClusterRole of read rules for common operators
   (`<release>-appdev-read-catalog`: Gateway API, cert-manager, Istio, Argo
   Rollouts, Prometheus Operator, External Secrets, KEDA, VPA, volume snapshots,
-  Cilium, Kyverno, Karpenter, AWS Load Balancer Controller), bound to appdev
+  Cilium, Kyverno, Karpenter, AWS Load Balancer Controller), bound to AppDev
   roles. Rules for operators that aren't installed are inert, and take effect when
   the operator arrives. The catalog changes with chart releases.
 - Argo CD and Flux are in the catalog but commented out: `Applications` and
@@ -208,8 +210,10 @@ user in the browser.
   session pods.
 - The first session pod on a node waits for the image pull (k9s alone is ~140MB);
   consider pre-pulling on large clusters.
-- All kubectl traffic from sessions goes through the front, as one client to the
-  API server (API Priority and Fairness); many k9s windows are a steady load.
+- All kubectl traffic from sessions goes through the front. API Priority and
+  Fairness sees it as one user, `kube-term:session` (impersonation comes first);
+  many k9s windows are a steady load. A FlowSchema for that user can give sessions
+  their own priority level.
 - At startup the front checks it may impersonate every role's group and logs
   `impersonation_check`; `missing` there means an RBAC problem.
 - Works with `helm template` renderers (e.g. Argo CD): no `lookup`, no hooks, no
@@ -225,6 +229,8 @@ user in the browser.
 - One install per cluster; one front replica.
 - Logout ends the kube-term login, not the IdP session, and doesn't close open
   terminals (they end at the login's end).
+- Basic auth has no login session and no logout: `sessionMax` doesn't close its
+  terminals, and users close the browser to log out.
 - Only typing counts as activity for the idle timeout: a terminal following
   `kubectl logs -f` closes too.
 - Session pods take the chart's image and their own `sessionPod.*` settings only:

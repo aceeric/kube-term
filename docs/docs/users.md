@@ -22,8 +22,8 @@ users will see "Not authorized". In this case, contact the chart installer.
 ## The terminal
 
 The terminal login banner says who you are, your role, your rights, & your
-namespaces. The shell prompt also has your role and namespace; red when the role
-is cluster-admin. The tab title shows the role.
+namespaces. The shell prompt also has your role (`k8s` in single-pod mode) and
+namespace; red when the role is cluster-admin. The tab title shows the role.
 
 ## Tools
 
@@ -41,25 +41,25 @@ main use case of cluster and app administration:
 ## Namespaces
 
 The terminal ships with a utility script `kns` to set the namespace context.
-(`kns <Tab>` completion.) For users in the appdev role, the included `appns` CLI
+(`kns <Tab>` completion.) For users in the AppDev role, the included `appns` CLI
 can create namespaces for which the user is namespace owner. E.g.:
-`appns create | delete | list`. (Meaningless for cluster admins.) Appdev users
+`appns create | delete | list`. (Meaningless for cluster admins.) AppDev users
 could create their namespaces by hand but the utility creates the namespace with
-mandatory pod security labels that prevent privilege escalation for the appdev
+mandatory pod security labels that prevent privilege escalation for the AppDev
 role. (An admission policy enforces the labels.)
 
 ## Your RBAC
 
-Cluster admin (_devops_ role) can do everything. Users mapped to the _appdev_ role
+Cluster admin (DevOps role) can do everything. Users mapped to the AppDev role
 have limits. All users can check their identity and rights with
 `kubectl auth whoami`, `kubectl auth can-i --list -n <ns>`. Note that `-A`
-(`--all-namespaces`) will likely error for appdev because the role can't read all
+(`--all-namespaces`) will likely error for AppDev because the role can't read all
 things in all namespaces.
 
 In per-session mode no terminal can impersonate, whatever its role: kube-term
 refuses `kubectl --as` and `--as-group`. To act in another role, open a terminal
-in that role. In single-pod mode it's up to the shared role's RBAC: a devops
-(cluster-admin) role can impersonate, an appdev role can't.
+in that role. In single-pod mode it's up to the shared role's RBAC: a DevOps
+(cluster-admin) role can impersonate, an AppDev role can't.
 
 `$HOME` is lost when the pod goes. In per-session mode it's shared between the
 tabs of the same user and role. In single-pod mode every user shares one `$HOME`.
