@@ -219,9 +219,9 @@ cluster. Since this is implemented via Helm templating it can be tuned over time
 It lists common api groups. If those aren't installed then the RBAC is ignored by
 Kubernetes for that api group or resources.
 
-ArgoCD and Flux are listed but commented out. It's the choice of each site whether
-App Devs should have access to those resources since they will certainly have
-secrets and credentials.
+Argo CD and Flux are listed but commented out. It's the choice of each site
+whether App Devs should have access to those resources since they will certainly
+have secrets and credentials.
 
 This is customizable via Helm values:
 
@@ -256,7 +256,7 @@ prefix), and per-session mode, where each subject is the role's group
 |---|---|---|---|
 | ClusterRoleBinding `kube-term-devops` → ClusterRole `cluster-admin` (built in) | Everything | `rbac-roles.yaml` | always |
 
-**The front, which serves both roles.** These aren't the roles' own rights; they
+**The front, which serves every role.** These aren't the roles' own rights; they
 let the front act for them:
 
 | Object(s) | Grants | Template | Bound to |

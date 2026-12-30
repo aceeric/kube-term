@@ -7,7 +7,7 @@ cluster, and the applications that dev teams have deployed to the cluster.
 There are three topline considerations framing the security approach:
 
 1. Environments: Production & Non-production
-2. Roles: DevOps & AppDev
+2. Roles: DevOps, AppDev & External
 3. Processes: Front & Terminal(s)
 
 ## Environments: Production & Non-production
@@ -17,12 +17,12 @@ environments. Whether application devs do (or should) have cluster admin rights 
 a production cluster is a matter of policy. Kube-term needs to support either
 policy decision.
 
-## Roles: DevOps & AppDev
+## Roles: DevOps, AppDev & External
 
 Kube-term has three built-in roles: DevOps, AppDev, and External. Kube-term
 designates DevOps as _cluster admin_ and AppDev as _namespace admin_ (for their
-project namespaces.) The External role is a special case intended as a temporary
-override if the other two roles don't meet requirements.
+project namespaces.) The chart grants the External role nothing: you bind your own
+RBAC to its group, for cases the other two roles don't fit (see [External role]).
 
 Kube-term expects to be installed by DevOps. DevOps therefore is the gatekeeper of
 the authenticated principals that will be granted a terminal and with what
@@ -138,7 +138,8 @@ deploying a mesh (e.g. istio-cni with ztunnel) to implement in-flight encryption
 ### Security model
 
 This table describes for each mode (single-pod vs per-session) what each mode
-protects, and how. "Enforced" means by Kubernetes or the front, not by convention.
+protects, and how. Everything in it is enforced by Kubernetes or the front, not by
+convention.
 
 | Concern | Single pod | Per-session |
 |---|---|---|
@@ -201,3 +202,4 @@ for external roles.
   can, and could do anything anyway.
 
 [Enforcement]: #enforcement
+[External role]: rbac.md#external

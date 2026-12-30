@@ -6,9 +6,10 @@ Kube-Term has the following test automation:
 
 - The front's Go unit tests are run using Taskfile: `task test`
 - The chart's [helm-unittest] suites in `charts/kube-term/tests` are run with
-  `task chart-test`. There is one suite per template, with values in
-  `tests/values`, refused values in `validate_test.yaml`. Expected values are the
-  chart's own output.
+  `task chart-test`. There is one suite per template except
+  `admission-policies.yaml` and `NOTES.txt` (tested by hand, below), with values
+  in `tests/values`, refused values in `validate_test.yaml`. Expected values are
+  the chart's own output.
 - Rendered manifests are validated against the schema using
   `task chart-kubeconform` via [kubeconform].
 
@@ -141,8 +142,7 @@ appns delete appdev1
 
 `kns appdev2` switches the default namespace for kubectl, helm and k9s in **this
 terminal only** (each tab has its own); the prompt shows it, and `kns` alone
-prints it. The earlier jailbreak script now fails at its first line
-(`create ns jailbreak`).
+prints it.
 
 ## Test per-session mode
 
@@ -182,8 +182,8 @@ were performed:
 
 1. In the kube-term-app-dev tab: `kubectl auth whoami` shows `kube-term:session`,
    groups `kube-term:kube-term-app-dev` and `system:authenticated`, extra
-   `kube-term.io/user: alice`. The appdev checks from "Test" behave as before
-   (`appns create appdev1`, read everywhere, no Secrets in kube-system,
+   `kube-term.io/user: alice`. The appdev checks from [Terminal commands] behave
+   as before (`appns create appdev1`, read everywhere, no Secrets in kube-system,
    `kubectl create namespace jailbreak` denied by the policy).
    `ls /var/run/secrets/kubernetes.io` finds nothing.
 2. In the devops tab: `kubectl auth whoami` shows group `kube-term:devops`;
@@ -243,3 +243,4 @@ were performed:
 [desktop-kubernetes]: https://github.com/aceeric/desktop-kubernetes
 [mock-oauth2-server]: https://github.com/navikt/mock-oauth2-server
 [kubeconform]: https://github.com/yannh/kubeconform
+[Terminal commands]: #terminal-commands

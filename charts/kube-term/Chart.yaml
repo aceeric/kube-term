@@ -25,6 +25,6 @@ annotations:
       image: ghcr.io/aceeric/kube-term:1.3.2
   artifacthub.io/links: |
     - name: Chart Source
-      url: https://github.com/aceeric/kube-term/charts/kube-term
+      url: https://github.com/aceeric/kube-term/tree/main/charts/kube-term
     - name: Upstream Project
-      url: https://github.com/aceeric/kube-term/tree
+      url: https://github.com/aceeric/kube-term

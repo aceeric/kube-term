@@ -114,20 +114,24 @@ are optimized to implement that workflow.
 Example for testing with a Mock OAuth2 IdP:
 
 ```sh
-task image                                    # build the image (needs docker)
-task image-export                             # to .tar file for Ociregistry
-task chart-install\                           # (re)install the chart
-  VALUES=test/chart/dtk-oidc-session.yaml\
+# build the image (needs docker), and export it to a .tar file for Ociregistry
+task image
+task image-export
+# (re)install the chart
+task chart-install VALUES=test/chart/dtk-oidc-session.yaml\
   CA_FILE=$DTKROOT/generated/dtk-ca/ca.crt
-task admin-creds                              # basic auth only: print the users and passwords
-kubectl -n kube-term rollout\                 # pick up a rebuilt :latest image
-  restart deploy/kube-term
+# pick up a rebuilt :latest image
+kubectl -n kube-term rollout restart deploy/kube-term
+# tests and checks
 task test-front                               # front's tests (needs Go; the image build runs them too)
 task chart-test                               # helm-unittest suites (needs docker)
 task chart-kubeconform                        # rendered manifests against the schemas (needs helm, docker)
 task chart-lint                               # Lint chart changes
 task image-scan                               # Trivy on the image (needs docker)
 ```
+
+With basic auth instead (`VALUES=test/chart/dtk-basic-session.yaml`),
+`task admin-creds` prints the users and passwords from the chart's Secret.
 
 ## Releasing
 

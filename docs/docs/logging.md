@@ -15,6 +15,7 @@ kubectl -n kube-term logs deploy/kube-term -c front
 | `terminal_session` | A terminal closed: `user`, `started`, `duration`, `ended` (`closed` by the browser, `idle`, or `session_expired`); per-session mode: also `role`, `pod` |
 | `terminal_refused` | A WebSocket refused: `cross_origin` or upstream error |
 | `logout` | `user` |
+| `idp_error` | OIDC: the IdP's discovery document couldn't be fetched when a login started (`error`); the user sees "Identity provider unavailable" |
 | `session_pod_created`, `session_pod_ready`, `session_pod_deleted` | Per-session mode: `user`, `role`, `pod`; ready adds `startup`, deleted adds `lifetime` |
 | `role_denied` | Per-session OIDC mode: a URL named a role that isn't one of the user's (`user`, `role`, `roles`, `path`, `client`) |
 | `role_unusable` | Per-session OIDC mode: an allowed group of the user's can't be a URL path segment (e.g. contains a space), so it's not offered |
@@ -53,6 +54,7 @@ At `debug` the front adds:
 | `oidc_discovery` | The issuer's endpoints, when the discovery document is fetched |
 | `oidc_jwks` | Signing keys fetched: count, and whether it was a refresh for an unknown key |
 | `oidc_token` | The code was exchanged; token endpoint and client authentication method |
+| `no_session_pod` | Per-session mode: a request other than the page itself (ttyd's assets, the WebSocket) came with no ready session pod; answered 503 (`user`, `role`, `path`) |
 | `oidc_claims` | Before any checks: the ID token's claim names, `iss`, `sub`, `aud`, `azp`, `exp`, and the username and groups claims as received. Shows at once a missing `groups` claim or a wrong audience. |
 
 At any level, logging always excludes: the authorization code, `state`, `nonce`,
@@ -64,6 +66,7 @@ Common issues and possible causes:
 
 | Issue | Possible cause(s) |
 |-|-|
+| 404 from the Gateway (nothing in the front's log, even at `debug`) | The HTTPRoute isn't attached: `httpRoute.parentRef` names the wrong Gateway, namespace or listener (`sectionName`), the listener's `allowedRoutes` doesn't admit the kube-term namespace, or `httpRoute.hostname` doesn't match. Check `kubectl -n kube-term get httproute kube-term -o yaml`: `status.parents[].conditions` says whether the Gateway accepted it |
 | OIDC Login fails | IdP issuer mismatch, audience, groups claim missing, CA didn't validate IdP certs |
 | Not authorized | Groups incorrectly mapped from the IdP; a URL naming a role that isn't one of the user's (`role_denied`) |
 | Too many terminals | A session-pod cap: `perSession.maxPodsPerUser` or `perSession.maxPods` (`session_refused`) |

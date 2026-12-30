@@ -35,8 +35,41 @@ polls: many open k9s windows are a steady load; watch the API server's metrics f
 (emptyDir). A pod starts in a few seconds once the image is on the node; the first
 pull of the image on a node (k9s alone is about 140MB of it) takes longer.
 
+## Placement and footprint
+
+- **Session pods** are placed with `sessionPod.nodeSelector`, `tolerations`,
+  `affinity` and `priorityClassName`, and carry `sessionPod.podLabels`,
+  `podAnnotations` and `imagePullSecrets`. The `front.*` settings (including
+  `front.extra*`) apply to the front's pod only.
+- **Cluster-scoped objects.** Besides the namespaced Deployment, Services,
+  ConfigMap, Secret, ServiceAccounts, NetworkPolicies, ResourceQuota, Role and
+  HTTPRoute, the chart creates ClusterRoles and ClusterRoleBindings (the roles'
+  rights, and in per-session mode the front's impersonation) and, with
+  `admissionPolicies.enabled`, ValidatingAdmissionPolicies and their bindings. See
+  [Roles and RBAC].
+- **Pre-pulling.** The first session pod on a node waits for the image pull;
+  consider pre-pulling the image on large clusters.
+
+## Upgrades and changes
+
+- The front restarts when its pod template changes, which includes changes to the
+  chart's ConfigMap or Secret (checksum annotations on its pod). The old front
+  stops before the new one starts, so there's a short outage and every session
+  ends. Users reload and get new pods.
+- Changing an `auth.oidc.existingSecret` or an extra volume does **not** restart
+  the front. Restart it yourself:
+  `kubectl -n kube-term rollout restart deploy/kube-term`.
+
+## Uninstall
+
+`helm uninstall` removes the chart's objects; session pods and their Secrets go
+with the front's pod (owner reference). Namespaces created with `appns`, and the
+RoleBindings in them, stay: delete them yourself if they're no longer wanted.
+
 ## Stateless
 
 The front is stateless aside from its management of ephemeral session pods. So
 nothing needs to be backed up. Session pods use ephemeral node storage which is
 lost when the pod is destroyed.
+
+[Roles and RBAC]: rbac.md#more-detail
