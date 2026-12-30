@@ -4,22 +4,23 @@
 
 Kube-term is a kubernetes app that provides users with a browser-based terminal
 **_running inside a Pod_** with [kubectl], [helm], and [k9s]. It also includes
-other useful tools like `curl`. `yq`, `jq`, and `openssl`. Other tools can be
+other useful tools like `curl`, `yq`, `jq`, and `openssl`. Other tools can be
 added either by apk add, or adding an install script into `image/tools.d` and
 re-generating the image.
 
 Kube-term supports both OIDC auth, and basic auth. Helm values map each user to
-one of two kube-term roles: AppDev, or DevOps. A _role_ is a set of RBAC
-assigned to the user when they access the terminal:
+one of three kube-term roles: AppDev, DevOps, or External. A _role_ is a set of
+RBAC assigned to the user when they access the terminal:
 
 * **AppDev:** This role has read access to most of the cluster and namespace
   admin for namespaces the chart installer specifies in Helm values. Permissions
   are limited to prevent this role from performing privilege escalation. The
   intent is a serviceable role for app devs to troubleshoot their Production
   clusters safely (safely, that is, from the perspective of DevOps.)
-* **DevOps:** The DevOps role is cluster admin: has full acccess to the cluster.
-
-There's also an **external** role for manual configuration post-install.
+* **DevOps:** The DevOps role is cluster admin: has full access to the cluster.
+* **External:** The chart grants this role nothing. You bind your own RBAC to
+  the role's group after install, for cases the other two roles don't fit
+  (see [Roles and RBAC](rbac.md#external)).
 
 Kube-term is exposed to external users using an `HTTPRoute` that the chart
 creates - and can support HTTP and HTTPS with 1-way TLS and mTLS since these
@@ -29,11 +30,11 @@ concerns are all delegated to the Gateway API in Kubernetes.
 
 Kube-term can run in two modes:
 
-* **Per-Session:** In per-session mode (the default), each user/role gets their own pod.
+* **Per-Session:** In per-session mode (the default), each user/role gets their
+  own pod.
 * **Single Pod:** In single pod mode, there is one shared terminal and one role
 for all users. This is a good way to quickly evaluate the functionality of
-kube-term. But - changes by one user will affect other users (e.g. changing the
-kube config context.)
+kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
 
 ## Goals of the project
 
@@ -48,10 +49,12 @@ having to worry about tool installs and configuration / authentication details.
    and admission policies.
 3. When Kubernetes auditing is enabled, kube-term attributes every action to a
    person in per-session mode while RBAC stays group-based.
-4. There are no standing credentials in terminals: session pods get a
-   short-lived token valid only through kube-term.
+4. In per-session mode, there are no standing credentials in terminals: session
+   pods get a token valid only through kube-term and scoped to the configurable
+   login session (8 hours, by default.)
 5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API,
-   TLS at the gateway, private CAs, air-gapped image builds.
+   TLS at the gateway, private CAs, and mirrored images installed from corp
+   OCI mirror.
 6. Is simple to install and manage: one image, one chart, no state to back up,
    e.g. installable with Argo CD or OpenTofu/Terraform, customizable through
    Helm values.

@@ -82,4 +82,4 @@ Kube-term is installed with Helm.
     * `k get po -A -owide`
     * `k9s`
     * etc.
-6. Change role to `devOps` and reinstall to test cluster-admin
+6. Change role to `devops` and reinstall to test cluster-admin

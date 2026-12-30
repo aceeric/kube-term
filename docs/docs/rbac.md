@@ -27,7 +27,7 @@ How it's built
 See `charts/kube-term/templates/rbac-roles.yaml`:
 
 - **Read** is the built-in Kubernetes `view` ClusterRole (`kubectl get
-  colusterrole view`), bound cluster-wide, plus `kube-term-appdev-cluster-read`,
+  clusterrole view`), bound cluster-wide, plus `kube-term-appdev-cluster-read`,
   which lists cluster-scoped kinds **by name**. Neither uses `*` because a
   wildcard read would also grant `get` on `pods/exec` (exec over WebSockets
   needs only `get`), `nodes/proxy` (runs commands through the kubelet) and
@@ -36,7 +36,7 @@ See `charts/kube-term/templates/rbac-roles.yaml`:
   that namespace_.
 - **Creating the namespaces.** RBAC can't say "may create only these names", and
   a namespace's RoleBindings disappear when it's deleted. So appDev may create
-  namespaces and RoleBindings, and may bind `cluster-admin`. A a set of
+  namespaces and RoleBindings, and may bind `cluster-admin`. A set of
   ValidatingAdmissionPolicies (`templates/admission-policies.yaml`, one per
   kind) limits those entitlements to each role's own namespaces, through a map
   from the role's identity to its namespaces. Namespaces must also carry
@@ -46,10 +46,10 @@ See `charts/kube-term/templates/rbac-roles.yaml`:
 - **Deleting** is a per-role ClusterRole naming exactly that role's
   namespaces.
 
-The admission policies apply **only** to requests from appDev identities. This
-includes the kube-term roles' groups, or the single-pod ServiceAccount in
-single-pod mode). No controller, add-on or DevOps request is ever evaluated by
-them. They also deny `spec.externalIPs` on Services.
+The admission policies apply **only** to requests from appDev identities (the
+appDev roles' groups, or the ServiceAccount in single-pod mode). No controller,
+add-on or DevOps request is ever evaluated by them. They also deny
+`spec.externalIPs` on Services.
 
 ### `devops`
 
@@ -96,7 +96,7 @@ auth:
         role: external     # group kube-term:user-carol
 ```
 
-Having esablished a group identity, bind the group to what the role is allowed
+Having established a group identity, bind the group to what the role is allowed
 to do. You'll deploy these resources yourself - _externally_ to the chart. Hence
 the role name _external_:
 
@@ -159,11 +159,20 @@ these outputs:
 
 How the `kube-term:user-admin` group is built:
 
-- The chart builds a group name `kube-term:user-` + `<username>` for each listed user. (For OIDC, this is the the user's mapped IdP group.)
-- The chart writes this to the `kube-term` ConfigMap which is mounted by the front container. You can inspect with `kubectl -n kube-term get cm kube-term -ojsonpath='{.data.roles\.json}' | jq`.
-- The chart deploys ClusterRoleBinding `kube-term-front-impersonate` which is bound to subject ServiceAccount `kube-term:kube-term-front`, and ClusterRole `kube-term-front-impersonate`. The ClusterRole allows the front pod to impersonate every role's group (including this role.)
-- The chart builds ClusterRole and ClusterRoleBinding resources to entitle the group. In the case of the devops role: `kubectl get clusterrolebinding kube-term-devops -oyaml`
-- The group is included in all proxied API requests from the front container via the `Impersonate-Group` header.
+- The chart builds a group name `kube-term:user-` + `<username>` for each listed
+  user. (For OIDC, this is the user's mapped IdP group.)
+- The chart writes this to the `kube-term` ConfigMap which is mounted by the
+  front container. You can inspect with `kubectl -n kube-term get cm kube-term
+  -ojsonpath='{.data.roles\.json}' | jq`.
+- The chart deploys ClusterRoleBinding `kube-term-front-impersonate` which is
+  bound to subject ServiceAccount `kube-term:kube-term-front`, and ClusterRole
+  `kube-term-front-impersonate`. The ClusterRole allows the front pod to
+  impersonate every role's group (including this role.)
+- The chart builds ClusterRole and ClusterRoleBinding resources to entitle the
+  group. In the case of the devops role: `kubectl get clusterrolebinding
+  kube-term-devops -oyaml`
+- The group is included in all proxied API requests from the front container via
+  the `Impersonate-Group` header.
 
 ### Single-Pod
 

@@ -15,8 +15,8 @@ This is the kube-term architecture:
 ## From User to Terminal
 
 In single-pod mode, the front proxies from the user (via the browser) to the
-terminal terminal container via loopback. In per-session mode, the front proxies
-from the user to the terminal pod via 7861.
+terminal container via loopback. In per-session mode, the front proxies from the
+user to the terminal pod on port 7681.
 
 ## From Terminal to API Server
 
@@ -162,9 +162,9 @@ Notes on per-session mode:
    `image/cmd/sessions.go`). Right after `Ensure` creates the Secret and then
    the Pod, it starts a goroutine (`go m.watchStart(sp)`). The goroutine does
    `GET pods/<name>` once a second (`m.poll`, 1s) until the pod is Ready, fails,
-   or `startTimeout` runs out. When the pod is ready it records the pod's IP. On
-   failure or timeout it deletes the pod and Secret, and the next page load
-   shows "Terminal failed to start".
+   or `perSession.startTimeout` runs out. When the pod is ready it records the
+   pod's IP. On failure or timeout it deletes the pod and Secret, and the next
+   page load shows "Terminal failed to start".
 2. **The browser reloads the page every second, with no API call**
    (`startingPage` in `image/cmd/session_proxy.go`, around line 174). The
    starting page sets `Refresh: 1` and `<meta http-equiv="refresh"
@@ -224,24 +224,25 @@ The two diagrams differ in three places:
 
 ## Terminal Lifecycle
 
-Opening `/terminal/<role>/` creates the user's session pod for that role  if
+Opening `/terminal/<role>/` creates the user's session pod for that role if
 there's none, and shows "Starting your <role> terminal…" (reloading itself every
 second) until it's ready. This takes a few seconds - more on the first pull of
-the image.
+the image. Note that this URL form is only supported in per-session mode since
+in single-pod mode all users share the same role.
 
 Every tab in the same role is a terminal in the same pod: it has its own shell
 and shared files (`$HOME`). Tabs in different roles are in different pods and
 share nothing.
 
 A role's pod is deleted when its last terminal has been closed for
-`KUBE_TERM_SESSION_GRACE` (defaults to 15s): long enough that reloading the page
+`perSession.grace` (default 15s): long enough that reloading the page
 reconnects to the same pod. Files in `$HOME` go with it.
 
 Any pod that is created but no terminal connects to it (i.e. the tab was closed
-while it started) is deleted after `KUBE_TERM_SESSION_START_TIMEOUT` plus the
-grace period.
+while it started) is deleted after `perSession.startTimeout` (default 90s) plus
+the grace period.
 
-When the login session ends (defined by `KUBE_TERM_SESSION_MAX`) kube-terma
+When the login session ends (`sessionMax`, default 8h) kube-term
 closes the user's terminals, so their pod goes too.
 
 If a terminal pod can't start (e.g. the image can't be pulled) then the pod is
@@ -267,10 +268,12 @@ Each Session pod ttyd process listens on the pod network:
   they don't already have.
 - A **NetworkPolicy** admits only the front's pods to port 7681, and another
   admits only session pods to the front's API proxy port (6443); the front's
-  browser port (8080) stays open to the Gateway.
+  browser port (8080) is open to every source, not just the Gateway. The
+  policies restrict incoming traffic only (see [Security]).
 - Session pods are labeled `kube-term-session` rather than `kube-term`: the
   front Deployment's ReplicaSet would otherwise adopt and delete them, and the
   Service would route to them.
 
 [kube-term architecture]: assets/kube-term-architecture.svg
 [ttyd]: https://github.com/tsl0922/ttyd
+[Security]: security.md#network-policy

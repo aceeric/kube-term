@@ -10,10 +10,12 @@ complete the login process. For basic auth users get a username / password
 browser popup.
 
 If only a single Kube-term role is assigned to the user then they go straight
-into their terminal session. If the user has >1 role they get a chooser page.
-Once into the terminal the URL is like `/terminal/<role>/` per tab. Tabs are
-bookmarkable; several roles can be side-by-side in different tabs. In the case
-where the IdP returns groups that the chart installer has not mapped to
+into their terminal session. This is always the case in single-pod mode.
+
+If the mode is per-session and if the user has >1 role they get a role chooser
+page. Then, once into the terminal the URL is like `/terminal/<role>/` per tab.
+Tabs are bookmarkable; several roles can be side-by-side in different tabs. In
+the case where the IdP returns groups that the chart installer has not mapped to
 Kube-term roles, users will see "Not authorized". In this case, contact the
 chart installer.
 
@@ -42,7 +44,7 @@ The terminal ships with a utility script `kns` to set the namespace context.
 (`kns <Tab>` completion.) For users in the appdev role, the included `appns` CLI
 can create namespaces for which the user is namespace owner. E.g.: `appns create
 | delete | list`. (Meaningless for cluster admins.) Appdev users could create
-their namespaces by hand but the utlity creates the namespace with mandatory pod
+their namespaces by hand but the utility creates the namespace with mandatory pod
 security labels that prevent privilege escalation for the appdev role. (An
 admission policy enforces the labels.)
 

@@ -6,7 +6,7 @@ Sizing is configurable via Helm values.
 
 In single-pod mode there is one pod with two containers - the front and the
 terminal. The terminal container limit 2Gi is shared by everyone
-(`terminal.resources`. You may need to raise that for many concurrent k9s users.
+(`terminal.resources`). You may need to raise that for many concurrent k9s users.
 Exceeding it will result in an OOMKill and end every session.
 
 ## Per-Session mode

@@ -69,7 +69,7 @@ role allows.
   to it, with a message at login), and turns off k9s's check for a newer version
   (a call to api.github.com). Like everything in `$HOME`, it's shared by all
   sessions and lost when the pod restarts.
-- **Another skin** for one run you can override the skin: `K9S_SKIN=snazzy k9s`
+- **Another skin** for one run: `K9S_SKIN=snazzy k9s`
   (any file name in `~/.config/k9s/skins`, without `.yaml`). The profile sets
   `COLORTERM=truecolor` so skins show their exact colors.
 - **Browser shortcuts.** Some k9s keys are also browser shortcuts. **Ctrl+W**
@@ -91,7 +91,8 @@ role allows.
 
 Some other things to be aware of regarding k9s:
 
-- k9s adds about 140MB to the image (over and above kubectl, helm, and alpine itself.
+- k9s adds about 140MB to the image (over and above kubectl, helm, and alpine
+  itself).
 - Configure `terminal.resources` (single pod) for the number of concurrent k9s
   users (100-300Mi **each** on a busy cluster, plus the shells), or
   `sessionPod.resources` in per-session mode.
@@ -104,8 +105,8 @@ Some other things to be aware of regarding k9s:
   from it.
 - k9s's privileged features (node shell) stay blocked by appDev RBAC and Pod
   Security; port-forwards stay inside the pod.
-- License: Apache 2.0 (the binary and the skins; `LICENSE` is installed next
-  to the skins).
+- License: Apache 2.0 (the binary and the skins; `LICENSE` is installed next to
+  the skins).
 
 [ttyd]: https://tsl0922.github.io/ttyd/
 [xterm.js]: https://xtermjs.org/

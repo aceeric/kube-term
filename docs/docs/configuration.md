@@ -37,6 +37,7 @@ auth:
 In single-pod mode, all users are the same role:
 
 ```yaml
+mode: singlePod
 auth:
   oidc:
     # everything the same up to and including tls.ca then only the
@@ -79,6 +80,7 @@ auth:
 In single-pod mode, all users are the same role:
 
 ```yaml
+mode: singlePod
 auth:
   basic:
     enabled: true
@@ -97,9 +99,12 @@ auth:
 ### Files
 
 For OIDC, if the IdP implements TLS then it may be necessary for Kube-Term to
-have the CA that issues the IdP cert. The values key for that is
-`auth.oidc.tls.ca`. That can be set using a base-64 encoded inline CA bundle, or
-using `--set-file auth.oidc.tls.ca=/path/to/ca.crt`
+have the CA that issues the IdP cert (if not already trusted by the system CA.)
+The values key for that is `auth.oidc.tls.ca`: one or more PEM certificates
+(`-----BEGIN CERTIFICATE-----`), not base64-encoded. Set it inline in values as
+a YAML block scalar (`ca: |`), or with `--set-file
+auth.oidc.tls.ca=/path/to/ca.crt`. The chart refuses anything that isn't PEM.
+These CAs are trusted in addition to the image's system CAs.
 
 ### Endpoints
 

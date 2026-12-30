@@ -38,7 +38,7 @@ design goal of the security constraints for AppDev. At a high level, AppDev has:
 |-|-|
 | Full control | Everything inside the role's own `namespaces` as configured in Helm values, including creating and deleting those namespaces. |
 | Read | Everything in every namespace, **except Secrets**, plus cluster-scoped objects (nodes, CRDs, storage classes, …). No exec, attach, port-forward or proxy outside its namespaces. |
-| Nothing else | No cluster-scoped writes: no CRDs, ClusterRoles, webhooks, other namespaces. DevOps installs and runs anything cluster-level (cert-manager, metrics-server, …) with its own kubectl or Argo/Flux (installed by DevOps) deploy these. |
+| Nothing else | No cluster-scoped writes: no CRDs, ClusterRoles, webhooks, other namespaces. DevOps installs and runs anything cluster-level (cert-manager, metrics-server, …), with its own kubectl or with Argo CD/Flux (installed by DevOps). |
 
 ## Processes: Front & Terminals
 
@@ -51,6 +51,12 @@ Via `templates/rbac-front.yaml`, the front has create, get, list and delete
 pods, and create, list and delete Secrets in its namespace; and impersonating
 the session identity. The same template file also constrains the front's
 impersonation rights.
+
+The front's code never reads a Secret, but `list` returns the Secrets'
+contents. So the front's ServiceAccount (`kube-term-front`) can read every
+Secret in the kube-term namespace, including each session's API token and the
+login secrets. Treat that ServiceAccount's token as sensitive as the Secrets
+themselves.
 
 ## Secrets
 
@@ -78,19 +84,33 @@ DevOps).
 
 ### Network Policy
 
-The chart deploys NetworkPolicy resources `networkPolicy.enabled` to secure
-communication between the Front pod and terminal pods in per-session mode.
+In per-session mode, the chart deploys NetworkPolicy resources
+(`networkPolicy.enabled`) that restrict incoming traffic:
+
+- Session pods' ttyd port (7681) admits only the front's pod.
+- The front's API proxy port (6443) admits only session pods.
+- The front's browser port (8080) is open to every source, not just the
+  Gateway. Every request on it is authenticated by the front.
+
+The policies restrict incoming traffic only. Session pods' outgoing traffic
+is not restricted: they can connect to other in-cluster Services and to the API
+server directly, but they hold no Kubernetes credentials of their own (see
+[Enforcement](#enforcement)). Add your own egress policies if that matters at
+your site. Single-pod mode gets no NetworkPolicy except the optional
+`networkPolicy.blockInstanceMetadata` below.
 
 ### Admission Policy
 
-The chart deploys admission policies (`auth.admissionPolicies.enabled`) that
+The chart deploys admission policies (`admissionPolicies.enabled`) that
 enforce the AppDev role's namespace isolation.
 
 ### EC2 Instance Metadata
 
-The chart can be configured to deploy NetworkPolicy resources
-`networkPolicy.blockInstanceMetadata` to secure communication between Terminal
-pods and the EC2 instance metadata endpoints. Recommended for EKS.
+With `networkPolicy.blockInstanceMetadata: true`, the chart deploys a
+NetworkPolicy that blocks kube-term's pods (the front, the single-pod terminal
+and session pods) from reaching the EC2 instance metadata endpoint
+(169.254.169.254). All other outgoing traffic stays allowed. Recommended for
+EKS.
 
 ### In-cluster HTTPS
 
@@ -112,7 +132,7 @@ convention.
 | Attribution | Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal | Kubernetes audit events carry the person (`impersonatedUser.extra["kube-term.io/user"]`) and role (group) |
 | Isolation between users | None: one pod, one `$HOME`, one process space | A pod per person and role; NetworkPolicy lets only the front reach a session pod's ttyd, which also needs the front's per-pod credential |
 | The privileged component | n/a | The front: it creates pods and Secrets in its namespace, and impersonates only `kube-term:session`, the listed role groups and the user extra. It holds no other rights |
-| Session end | Login session length (`KUBE_TERM_SESSION_MAX`), idle timeout, pod restart; logout stops new terminals (open ones last until the session's end) | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` and an owner reference to the front's pod |
+| Session end | Login session length (`sessionMax`), idle timeout, pod restart; logout stops new terminals (open ones last until the session's end) | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` and an owner reference to the front's pod |
 | Resource exhaustion | One pod's memory limit, shared | Caps on session pods (all, per person) and a ResourceQuota; per-pod CPU and memory limits |
 | Container | restricted Pod Security; non-root; no privilege escalation; read-only root filesystem | The same, for every session pod |
 | Instance metadata (EKS) | `networkPolicy.blockInstanceMetadata` (optional) | The same, covering session pods and the front |
@@ -124,8 +144,8 @@ on the cluster as:
 
 | Identifier | Value | In the API server's audit events |
 |---|---|---|
-| User | `kube-term:session` (`KUBE_TERM_SESSION_USER`) | `impersonatedUser.username` |
-| Group | `kube-term:<role>` (`KUBE_TERM_GROUP_PREFIX` + role), plus `system:authenticated` | `impersonatedUser.groups` |
+| User | `kube-term:session` (fixed) | `impersonatedUser.username` |
+| Group | `kube-term:<role>` (fixed prefix `kube-term:` + role), plus `system:authenticated` | `impersonatedUser.groups` |
 | User extra | `kube-term.io/user` = the person's login name | `impersonatedUser.extra["kube-term.io/user"]`: filter on this to find a person's actions |
 | Real caller | ServiceAccount `kube-term-front` | `user` (`system:serviceaccount:kube-term:kube-term-front`) |
 
@@ -139,7 +159,7 @@ nothing for external roles.
 
 - **Session pods have no Kubernetes credentials.** ServiceAccount
   `kube-term-session`, no token mounted, no bindings. Their kubeconfig
-  (`$HOME/.kube/config` which is copied from the session Secret points at the
+  (`$HOME/.kube/config`, which is copied from the session Secret) points at the
   front's **API proxy** with a random token for that pod.
 - **The front decides the identity.** For a token of a live session it forwards
   the request with its own ServiceAccount token and the impersonation headers of
@@ -151,15 +171,16 @@ nothing for external roles.
 - **The front can impersonate what is templated.** Per
   `templates/rbac-front.yaml`, ClusterRole `kube-term-front-impersonate`
   specifies: user `kube-term:session`, the roles' groups, the user extra
-  `kube-term.io/user`. Excluded, are: `system:` groups. The chart generates the
+  `kube-term.io/user`. Excluded are `system:` groups. The chart generates the
   group list from values. At startup the front checks each one
   (SelfSubjectAccessReview) and logs `impersonation_check` with anything
   missing; a role missing there opens a terminal whose kubectl gets "forbidden".
 - **TLS:** the proxy's certificate is made by the front at startup, for the host
-  of `KUBE_TERM_API_URL`; each session's kubeconfig trusts exactly that
-  certificate. A restarted front makes a new one (and all sessions end anyway).
+  of the front's API Service (`<release>-api.<namespace>.svc`); each session's
+  kubeconfig trusts exactly that certificate. A restarted front makes a new one
+  (and all sessions end anyway).
 - **Who can read the session Secrets can act as those sessions.** Session
   secrets have the kubeconfig token: anyone with `get` on Secrets in the
-  kube-term namespace can obtain that token. The AppDev role cannott, DevOps
-  can, and could do anything anyway.
+  kube-term namespace can obtain that token. The AppDev role cannot; DevOps can,
+  and could do anything anyway.
 

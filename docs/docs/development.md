@@ -66,7 +66,7 @@ Things to note:
 Everything happens in the first build stage, so `git`, `curl` and the downloads
 never reach the final image.
 
-The Taskfile acceps version build args. Empty means newest stable:
+The Taskfile accepts version build args. Empty means newest stable:
 
 | Arg | Example | Meaning |
 |---|---|---|
@@ -91,8 +91,9 @@ or `almalinux:10-minimal` and use `microdnf install`.
 
 This is the dev loop that I followed when developing Kube-Term. Some background:
 
-When developing for Kubernetes you have an OCI image that you are iteratively updating that you need your test cluster to use.
-The way I accomplish this is tailored to my dev environment:
+When developing for Kubernetes you have an OCI image that you are iteratively
+updating that you need your test cluster to use. The way I accomplish this is
+tailored to my dev environment:
 
 1. I run small Kubernetes clusters in VMs on my desktop.
 2. I run my own caching pull-through registry [Ociregistry] as a systemd service
