@@ -65,7 +65,8 @@ Common issues and possible causes:
 | Issue | Possible cause(s) |
 |-|-|
 | OIDC Login fails | IdP issuer mismatch, audience, groups claim missing, CA didn't validate IdP certs |
-| Not authorized | Groups incorrectly mapped from the IdP, Too many terminals |
+| Not authorized | Groups incorrectly mapped from the IdP; a URL naming a role that isn't one of the user's (`role_denied`) |
+| Too many terminals | A session-pod cap: `perSession.maxPodsPerUser` or `perSession.maxPods` (`session_refused`) |
 | Session pod doesn't start | Image pull error, quota, scheduling, available nodes, taints |
 | kubectl "forbidden" in a session | Role bindings, attempt to impersonate |
 | kubectl just hangs | NetworkPolicy, DNS resolution |

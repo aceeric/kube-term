@@ -1,12 +1,19 @@
 # Authentication
 
-All requests come in through the _front_ pod and are authenticated. Authenticated
-requests are proxied to ttyd in the same pod. ttyd listens on the pod's loopback
-interface only, so nothing outside the pod can reach it, and it accepts a request
-only if it carries the `X-Kube-Term-User` header (ttyd `--auth-header`). The front
-sets that header after authenticating the user and removes any copy a client
-sends. Login secrets are given to the front container only; terminal users can't
-read them.
+All requests come in through the _front_ pod and are authenticated there.
+Authenticated requests are proxied to ttyd:
+
+- **Single-pod mode:** ttyd runs in the same pod and listens on the pod's loopback
+  interface only, so nothing outside the pod can reach it. It accepts a request
+  only if it carries the `X-Kube-Term-User` header (ttyd `--auth-header`). The
+  front sets that header after authenticating the user and removes any copy a
+  client sends.
+- **Per-session mode:** ttyd runs in the user's session pod and listens on the pod
+  network. It requires a random per-pod credential (HTTP basic auth) that only the
+  front holds, and a NetworkPolicy admits only the front's pod to its port.
+
+Login secrets are given to the front container only; terminal users can't read
+them.
 
 Kube-term supports two authentication methods:
 
@@ -52,12 +59,14 @@ TLS (1-way or mTLS) is implemented at the Gateway and is invisible to kube-term.
 
 ## Single Pod Mode
 
-OIDC decides who may open a terminal, not what they can do. Everyone acts as
-kube-term's ServiceAccount, with the one role in `auth.oidc.singlePod`. The front
-logs who logged in and who opened which terminal, which gives partial attribution.
+The login (OIDC or basic auth) decides who may open a terminal, not what they can
+do. Everyone acts as kube-term's ServiceAccount, with the one role in
+`auth.oidc.singlePod` (or `auth.basic.singlePod`). The front logs who logged in
+and who opened which terminal, which gives partial attribution.
 
 ## Per-Session Mode
 
 In per-session mode, each session acts as its role's group, impersonated by the
-front, with the person's name in the Kubernetes audit log (see "Per-session
-mode").
+front, with the person's name in the Kubernetes audit log (see [Impersonation]).
+
+[Impersonation]: security.md#impersonation

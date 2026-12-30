@@ -10,13 +10,16 @@ There are three roles.
 
 ### `appDev` - (Application Developers)
 
-The appDev role has read access to most cluster resources via a built-in
-Kubernetes `cluster-read` ClusterRole listing kinds by name. Wildcards are avoided
-because reading Secrets could reveal protected credentials. The role also gets a
-list of namespaces in values for which it is _owner_.
+The appDev role has read access to most cluster resources: the built-in Kubernetes
+`view` ClusterRole for namespaced resources, plus kube-term's own
+`kube-term-appdev-cluster-read`, which lists cluster-scoped kinds by name.
+Wildcards are avoided because reading Secrets could reveal protected credentials.
+The role also gets a list of namespaces in values for which it is _owner_.
 
 It has full control of its namespaces: RoleBinding to `cluster-admin` inside the
-namespace. The role can create and delete its namespaces.
+namespace. The role can delete its namespaces, and create them when
+`admissionPolicies.enabled` is true (the default). Without the admission policies
+appDev gets read access only, and DevOps creates and binds its namespaces.
 
 An admission policy enforces a Pod Security label for the owned namespaces to
 prevent the role from accessing the underlying host which in turn provides access
@@ -66,8 +69,9 @@ decide what the role can do, with ordinary RBAC bound to the role's group. The
 admission policies only cover appDev roles, so the binding you create is the whole
 definition of the role.
 
-For example, say you want an `auditors` group who can see everything and change
-nothing. In values:
+For example, say you want an `auditors` group who can read the namespaced
+resources that the built-in `view` role covers (not Secrets, not cluster-scoped
+kinds, not RBAC objects) and change nothing. In values:
 
 ```yaml
 auth:
@@ -155,7 +159,7 @@ outputs:
 |-|-|-|
 |Username                |`kube-term:session`|All API requests proxied by the front are sent with HTTP Header `Impersonate-User` with this fixed username.|
 |Groups                  |`[kube-term:user-admin system:authenticated]`|`system:authenticated` is built-in Kubernetes. See immediately below for detail on `kube-term:user-admin`.|
-|Extra: kube-term.io/user|`[admin]`|Flows directly from `auth.basic.users[0].username`. (For OIDC would come from `preferred_user` in the ID token.) |
+|Extra: kube-term.io/user|`[admin]`|Flows directly from `auth.basic.users[0].username`. (For OIDC it comes from the ID token claim named by `auth.oidc.usernameClaim`, default `preferred_username`, falling back to `sub`.) |
 
 How the `kube-term:user-admin` group is built:
 
@@ -165,7 +169,8 @@ How the `kube-term:user-admin` group is built:
   container. You can inspect with
   `kubectl -n kube-term get cm kube-term -ojsonpath='{.data.roles\.json}' | jq`.
 - The chart deploys ClusterRoleBinding `kube-term-front-impersonate` which is
-  bound to subject ServiceAccount `kube-term:kube-term-front`, and ClusterRole
+  bound to ServiceAccount `kube-term-front` in namespace `kube-term`
+  (`system:serviceaccount:kube-term:kube-term-front`), and ClusterRole
   `kube-term-front-impersonate`. The ClusterRole allows the front pod to
   impersonate every role's group (including this role.)
 - The chart builds ClusterRole and ClusterRoleBinding resources to entitle the
@@ -176,13 +181,26 @@ How the `kube-term:user-admin` group is built:
 
 ### Single-Pod
 
-In single-pod mode, there is one ServiceAccount for everyone.
+In single-pod mode, there is one ServiceAccount for everyone: `kube-term` (the
+release's full name) in the release namespace. There's no API proxy and no
+impersonation, so `kubectl auth whoami` shows the same for every user:
+
+|Attribute|Value|
+|-|-|
+|Username|`system:serviceaccount:kube-term:kube-term`|
+|Groups|`[system:serviceaccounts system:serviceaccounts:kube-term system:authenticated]`|
+
+There's no `kube-term.io/user` extra, so the Kubernetes audit log can't tell users
+apart; the front's log records who logged in and opened which terminal. The chart
+binds the `singlePod` role's rights to this ServiceAccount.
 
 ## The Front
 
-The front pod has its own RBAC entitlement - which provides full control of Pods
-and Secrets in its namespace, and impersonation of the defined kube-term groups:
-`appdev`, `devops`, and `external`.
+In per-session mode the front pod has its own RBAC entitlement: create, get, list
+and delete on Pods and create, list and delete on Secrets in its namespace, and
+impersonation of user `kube-term:session`, each configured role's group
+(`kube-term:<role>`) and the user extra `kube-term.io/user`. See [More Detail]
+below and [Security].
 
 ## RBAC Considerations
 
@@ -230,7 +248,7 @@ prefix), and per-session mode, where each subject is the role's group
 | ClusterRole + ClusterRoleBinding `kube-term-appdev-read-extra` | Read whatever `appDev.extraReadRules` lists (the chart adds get/list/watch) | `rbac-appdev-read-extra.yaml` | `extraReadRules` isn't empty |
 | ClusterRole + ClusterRoleBinding `kube-term-appdev-namespaces` | Create namespaces, create RoleBindings, and bind `cluster-admin`, for `appns create`. On their own these rights would reach every namespace; the admission policies limit them to the role's own namespaces. | `rbac-roles.yaml` | `admissionPolicies.enabled` |
 | ClusterRole + ClusterRoleBinding `kube-term-appdev-<slug>`, one pair per appDev role (annotation `kube-term.io/subject`) | Delete that role's own namespaces (`resourceNames`) | `rbac-roles.yaml` | always, one per role |
-| RoleBinding `kube-term-full-control-<role>` → ClusterRole `cluster-admin`, in each of the role's namespaces | Full control of that one namespace | Not a chart template. `appns create` creates it at run time (`image/bin/appns`), as the user, using the rights in the `-appdev-namespaces` row. | when the user runs `appns create <ns>` |
+| RoleBinding `kube-term-full-control-<role>` (role lower-cased, `_` → `-`) → ClusterRole `cluster-admin`, in each of the role's namespaces | Full control of that one namespace | Not a chart template. `appns create` creates it at run time (`image/bin/appns`), as the user, using the rights in the `-appdev-namespaces` row. | when the user runs `appns create <ns>` |
 
 **devops**
 
@@ -260,4 +278,7 @@ let the front act for them:
 **Single-pod mode:** `rbac-front.yaml` creates nothing. The role's bindings in
 `rbac-roles.yaml` and the two read files name kube-term's ServiceAccount
 (`kube-term`) instead of a group, and `appns` binds that ServiceAccount in its
-namespaces.
+namespaces with RoleBinding `kube-term-full-control` (no role suffix).
+
+[Security]: security.md#processes-front-terminals
+[More Detail]: #more-detail

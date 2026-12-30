@@ -41,10 +41,11 @@ goal of the security constraints for AppDev. At a high level, AppDev has:
 
 ## Processes: Front & Terminals
 
-At runtime, kube-term consists of two containers: the _front_, and terminal(s).
-Each have different entitlements. The front's entitlement is least privilege -
-only what it needs to do to spin up and proxy terminals. The terminal container is
-least privilege for appDev (cluster admin for DevOps.)
+At runtime, kube-term consists of the _front_ and the terminal(s): in single-pod
+mode two containers in one pod, in per-session mode the front's pod plus a session
+pod per person and role. Each has different entitlements. The front's entitlement
+is least privilege - only what it needs to do to spin up and proxy terminals. The
+terminal container is least privilege for appDev (cluster admin for DevOps.)
 
 Via `templates/rbac-front.yaml`, the front has create, get, list and delete pods,
 and create, list and delete Secrets in its namespace; and impersonating the
@@ -58,12 +59,15 @@ Treat that ServiceAccount's token as sensitive as the Secrets themselves.
 
 ## Secrets
 
-Kube-term maintains secrets in its namespace:
+Kube-term's secrets, all in its namespace (names assume release `kube-term`) are
+listed in the table below:
 
 |Secret|Purpose|
 |-|-|
-|kube-term-auth          | Basic auth credentials (unused for OIDC) |
-|kube-term-session-nnn...| One for each per-session pod - has credentials and kubeconfig managed by the front container |
+|`kube-term-auth`| The basic-auth users and passwords (`users.json`), or the OIDC client secret (`client-secret`) when it's given inline in values. Not created for OIDC with `existingSecret`. Mounted into the front container only. |
+|`auth.oidc.existingSecret`| Yours: the OIDC client secret, key `auth.oidc.existingSecretKey`. |
+|`kube-term-session-<hash>-<suffix>`| One per session pod (per-session mode): its ttyd credential, its API token and its kubeconfig. Created and deleted by the front. |
+|`sh.helm.release.v1.kube-term.v<N>`| Helm's release records: they hold the values, so basic-auth passwords and an inline client secret are in them too. |
 
 ## Other considerations
 
@@ -138,7 +142,7 @@ protects, and how. "Enforced" means by Kubernetes or the front, not by conventio
 
 | Concern | Single pod | Per-session |
 |---|---|---|
-| Who may open a terminal | OIDC login in an allowed group (or basic auth); the front checks the signed ID token | Same, and the URL's role must be one of the person's groups, as recorded at login |
+| Who may open a terminal | OIDC login in an allowed group (or basic auth); after login the front checks its own signed session cookie | Same; with OIDC, the URL's role must also be one of the person's groups, as recorded at login |
 | What a terminal may do in the cluster | The `singlePod` role, for everyone: RBAC, plus (appDev) the admission policies (no namespaces or RoleBindings beyond its namespaces) | The role's group's RBAC (`kube-term:<role>`), plus the same policies for appDev roles. Sessions can't impersonate anything else |
 | Kubernetes credentials in the terminal | The ServiceAccount token, mounted in the shared pod | None of their own: a random per-pod token valid only at the front's API proxy, only while the session lasts |
 | Attribution | Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal | Kubernetes audit events carry the person (`impersonatedUser.extra["kube-term.io/user"]`) and role (group) |
@@ -146,7 +150,7 @@ protects, and how. "Enforced" means by Kubernetes or the front, not by conventio
 | The privileged component | n/a | The front: it creates pods and Secrets in its namespace, and impersonates only `kube-term:session`, the listed role groups and the user extra. It holds no other rights |
 | Session end | OIDC: login session length (`sessionMax`); logout stops new terminals (open ones last until the session's end). Basic auth: no login session and no logout. Both: idle timeout, pod restart | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` (the OIDC login's end, or with basic auth `sessionMax` after the pod starts, plus a minute) and an owner reference to the front's pod |
 | Resource exhaustion | One pod's memory limit, shared | Caps on session pods (all, per person) and a ResourceQuota; per-pod CPU and memory limits |
-| Container | restricted Pod Security; non-root; no privilege escalation; read-only root filesystem | The same, for every session pod |
+| Container | Meets the `restricted` Pod Security standard (the chart doesn't label the namespace; you can enforce it); non-root; no privilege escalation; read-only root filesystem | The same, for every session pod |
 | Instance metadata (EKS) | `networkPolicy.blockInstanceMetadata` (optional) | The same, covering session pods and the front |
 
 ## Impersonation
@@ -192,8 +196,8 @@ for external roles.
   kubeconfig trusts exactly that certificate. A restarted front makes a new one
   (and all sessions end anyway).
 - **Who can read the session Secrets can act as those sessions.** Session secrets
-  have the kubeconfig token: anyone with `get` on Secrets in the kube-term
-  namespace can obtain that token. The AppDev role cannot; DevOps can, and could
-  do anything anyway.
+  have the kubeconfig token: anyone with `get`, `list` or `watch` on Secrets in
+  the kube-term namespace can obtain that token. The AppDev role cannot; DevOps
+  can, and could do anything anyway.
 
 [Enforcement]: #enforcement

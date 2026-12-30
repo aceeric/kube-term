@@ -227,8 +227,8 @@ user in the browser.
   terminals (they end at the login's end).
 - Only typing counts as activity for the idle timeout: a terminal following
   `kubectl logs -f` closes too.
-- Session pods take the chart's image and the front's scheduling options only; no
-  extra volumes or sidecars in them.
+- Session pods take the chart's image and their own `sessionPod.*` settings only:
+  `front.extra*` (env, volumes, sidecars, init containers) don't apply to them.
 - The tab title is set by kube-term; ttyd client options otherwise pass through
   `clientOptions` (and `clientOptions.extra`).
 

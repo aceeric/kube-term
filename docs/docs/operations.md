@@ -16,8 +16,8 @@ memory with limits 1Gi. k9s on a busy cluster takes 100-300Mi per user. Shells a
 kubectl consume very little overhead.
 
 The `perSession.maxPods` setting × the requests must fit the nodes the pods may
-land on: 50 pods request 2.5 CPU and 6.4Gi. The ResourceQuota
-(`perSession.quota.pods`) must stay above the cap plus the front (the chart
+land on: 50 pods request 2.5 CPU and 6.25Gi (6400Mi). The ResourceQuota
+(`perSession.quota.pods`) must be at least `perSession.maxPods` + 2 (the chart
 checks).
 
 The front runs one replica (sessions are in its memory), requests are defaulted at

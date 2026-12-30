@@ -58,7 +58,7 @@ having to worry about tool installs and configuration / authentication details.
    stops `sessionMax` plus a minute after it starts.
 5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API, TLS
    at the gateway, private CAs, and mirrored images installed from corp OCI
-   mirror.
+   mirrors.
 6. Is simple to install and manage: one image, one chart, no state to back up,
    e.g. installable with Argo CD or OpenTofu/Terraform, customizable through Helm
    values.

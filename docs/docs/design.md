@@ -10,7 +10,7 @@ This is the kube-term architecture:
 |-|-|
 |The _front_| The _front_ implements basic and OIDC authentication and starts a terminal. In single-pod mode the terminal is another container. In per-session mode the terminal is another pod.|
 |API Proxy| In per-session mode the API proxy proxies API requests for terminal pod(s) using impersonation request headers to the API Server. This allows each terminal pod to act as a different Kubernetes identity. In single-pod mode, the API Proxy is not started because in single-pod mode, there is one terminal pod, hence all terminals are the same Kubernetes identity. |
-|Terminal| The Terminal pod runs the [ttyd] daemon which connects stdin, stdout & stderr in the pod to a WebSocket which is what allows you to access the console from the browser.|
+|Terminal| The terminal (a container beside the front in single-pod mode, a session pod in per-session mode) runs the [ttyd] daemon which connects stdin, stdout & stderr in the pod to a WebSocket which is what allows you to access the console from the browser.|
 
 ## From User to Terminal
 
@@ -56,10 +56,10 @@ another as devops (with OIDC, when they're in both groups).
 A NetworkPolicy is installed by the chart that secures network traffic between the
 front and the session pods.
 
-In per-session mode, the API Proxy adds a header to each call to the Kube API
-Server `kube-term.io/user`. This enables audit logging - if enabled in
-Kubernetes - at the individual user level. Without this, logging is only available
-at the group level.
+In per-session mode, the API Proxy adds the user extra `kube-term.io/user` (the
+`Impersonate-Extra-kube-term.io%2fuser` header) to each call to the Kube API
+Server. This enables audit logging - if enabled in Kubernetes - at the individual
+user level. Without this, logging is only available at the group level.
 
 ## Single-pod mode
 
@@ -169,12 +169,12 @@ Notes on per-session mode:
    pod's IP. On failure or timeout it deletes the pod and Secret, and the next
    page load shows "Terminal failed to start".
 2. **The browser reloads the page every second, with no API call** (`startingPage`
-   in `image/cmd/session_proxy.go`, around line 174). The starting page sets
-   `Refresh: 1` and `<meta http-equiv="refresh" content="1">`, so the browser
-   re-requests the same `GET /terminal/<role>/`. The front answers from its
-   in-memory session state (`Ensure` → `podStarting`); there's no separate status
-   endpoint. Once the state is `podReady`, that same reload is proxied straight to
-   ttyd, so there's no separate request for the ttyd page.
+   in `image/cmd/session_proxy.go`). The starting page sets `Refresh: 1` and
+   `<meta http-equiv="refresh" content="1">`, so the browser re-requests the same
+   `GET /terminal/<role>/`. The front answers from its in-memory session state
+   (`Ensure` → `podStarting`); there's no separate status endpoint. Once the state
+   is `podReady`, that same reload is proxied straight to ttyd, so there's no
+   separate request for the ttyd page.
 
 ### Single-Pod Mode
 

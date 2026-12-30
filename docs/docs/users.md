@@ -56,22 +56,31 @@ have limits. All users can check their identity and rights with
 (`--all-namespaces`) will likely error for appdev because the role can't read all
 things in all namespaces.
 
-Appdev can't impersonate. (`--as` is disallowed.)
+In per-session mode no terminal can impersonate, whatever its role: kube-term
+refuses `kubectl --as` and `--as-group`. To act in another role, open a terminal
+in that role. In single-pod mode it's up to the shared role's RBAC: a devops
+(cluster-admin) role can impersonate, an appDev role can't.
 
-Each pod has a `$HOME` directory which is lost when the pod goes. But `$HOME` is
-shared between tabs of the same user + role.
+`$HOME` is lost when the pod goes. In per-session mode it's shared between the
+tabs of the same user and role. In single-pod mode every user shares one `$HOME`.
 
 There is an idle timeout (only typing counts), and with OIDC a maximum login
 session length (`sessionMax`), after which your terminals close. Basic auth has no
 login session: the browser sends your password with every request. In per-session
 mode your session pod still ends `sessionMax` plus a minute after it started;
-reload the page to get a new one. There is a limit to the number of open terminals
-at one time. The error is "Too many terminals". If you run `k9s`, you can use it
-to get a shell into a pod. But not all pods have a shell so you may observe K9s to
-just blink / flash the page in this case. If you can't `kubectl exec` then you
-can't get a shell using K9s.
+reload the page to get a new one. In per-session mode there's a limit on session
+pods, which is to say on roles open at once: per person
+(`perSession.maxPodsPerUser`, default 3) and in total (`perSession.maxPods`,
+default 50). Tabs in a role you already have open don't count. Past a limit the
+page says "Too many terminals". If you run `k9s`, you can use it to get a shell
+into a pod. But not all pods have a shell so you may observe K9s to just blink /
+flash the page in this case. If you can't `kubectl exec` then you can't get a
+shell using K9s.
 
-You can resize the terminal fonts with CTRL PLUS and CTRL MINUS, log out with
-CTRL-W, copy/paste to and from the terminal, etc.
+You can resize the terminal fonts with CTRL PLUS and CTRL MINUS, and copy/paste to
+and from the terminal. CTRL-W closes the browser tab (the "leave site?" prompt
+asks first); it doesn't log you out. With OIDC, log out at
+`/terminal/oauth2/logout` (with the default base path). Basic auth has no logout:
+close the browser.
 
 [https://my.cluster.org/terminal]: https://my.cluster.org/terminal
