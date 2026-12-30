@@ -27,10 +27,10 @@ per process, lasting `sessionMax` in values.
 Logging out ends the kube-term login only. Open terminals stay until the session's
 end.
 
-Kube-term can use an optional IdP's CA (`auth.oidc.tls.ca`) for 1-way TLS from the
-front (inside the cluster) to the IdP. The client secret can be inline in values
-or `existingSecret`. This is only needed if the IdP cert is not trusted at the OS
-level.
+If the IdP's certificate isn't issued by a CA the image already trusts, give
+kube-term that CA in `auth.oidc.tls.ca` for 1-way TLS from the front (inside the
+cluster) to the IdP. It's optional: the CAs are trusted in addition to the image's
+system CAs. The client secret can be inline in values or in an `existingSecret`.
 
 ## Basic auth
 
@@ -39,6 +39,12 @@ footprint, or in a port-forward. Users and passwords are in values, so it's best
 to generate those with install tooling like Ansible or Terraform. Each user's role
 is directly specified in the values. Changing a password requires changing values,
 then helm upgrade, restarting the front.
+
+Basic auth has no login session and no logout: the browser sends the password with
+every request until it's closed. So `sessionMax` doesn't close basic-auth
+terminals. Only the idle timeout does, and in per-session mode Kubernetes stops
+each session pod `sessionMax` plus a minute after it starts
+(`activeDeadlineSeconds`).
 
 ## TLS
 

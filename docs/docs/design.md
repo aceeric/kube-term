@@ -50,8 +50,8 @@ Dockerfile.
 ## Per-Session mode
 
 In per-session mode, one terminal pod is created for every combination of person
-and role. It's therefore possible to open one tab as user-a/appdev, and another
-tab as user-b/devops (assuming authentication supports that.)
+and role. It's therefore possible for one person to open one tab as appdev and
+another as devops (with OIDC, when they're in both groups).
 
 A NetworkPolicy is installed by the chart that secures network traffic between the
 front and the session pods.
@@ -98,6 +98,9 @@ one of the actors.
 
 ### Per-Session Mode
 
+The diagram shows OIDC's `/terminal/<role>/` URL; with basic auth it's
+`/terminal/`.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -108,8 +111,8 @@ sequenceDiagram
     participant K as kubectl (in the session pod)
     participant A as Kubernetes API server
 
-    Note over B,F: login (OIDC or basic auth) sets the session cookie
-    B->>F: GET /terminal/<role>/ (cookie)
+    Note over B,F: login: OIDC sets the session cookie, basic auth sends the password with each request
+    B->>F: GET /terminal/#lt;role#gt;/ (cookie)
     alt no session pod for this user and role yet
         F->>A: create Secret (ttyd credential, API token), as SA kube-term-front
         A-->>F: created
@@ -124,12 +127,12 @@ sequenceDiagram
             Note over F: Ready: record the pod IP (failed: delete the Pod and Secret)
         and browser
             loop every 1s while the pod is starting
-                B->>F: GET /terminal/<role>/ (reload)
+                B->>F: GET /terminal/#lt;role#gt;/ (reload)
                 F-->>B: "Starting your terminal" page (from the front's own state)
             end
         end
     end
-    B->>F: GET /terminal/<role>/ (the reload after Ready)
+    B->>F: GET /terminal/#lt;role#gt;/ (the reload after Ready)
     F->>T: proxied HTTP, with the pod's ttyd credential
     T-->>F: ttyd page
     F-->>B: ttyd page
@@ -142,10 +145,10 @@ sequenceDiagram
     F-)B: output
 
     Note over K: the user runs kubectl get pods
-    K->>P: HTTPS kube-term-api:6443<br/>Bearer <per-pod token>
+    K->>P: HTTPS kube-term-api:6443<br/>Bearer #lt;per-pod token#gt;
     P->>P: check the token: which session pod, user, role
-    P->>A: same request, as SA kube-term-front<br/>Impersonate-User: kube-term:session<br/>Impersonate-Group: kube-term:<role><br/>Impersonate-Extra-kube-term.io/user: <user>
-    A-->>P: response (RBAC on group kube-term:<role>)
+    P->>A: same request, as SA kube-term-front<br/>Impersonate-User: kube-term:session<br/>Impersonate-Group: kube-term:#lt;role#gt;<br/>Impersonate-Extra-kube-term.io/user: #lt;user#gt;
+    A-->>P: response (RBAC on group kube-term:#lt;role#gt;)
     P-->>K: response
 
     Note over B,F: the user closes the last tab
@@ -184,9 +187,9 @@ sequenceDiagram
     participant K as kubectl (in container "terminal")
     participant A as Kubernetes API server
 
-    Note over B,F: login (OIDC or basic auth) sets the session cookie
-    B->>F: GET /terminal/ (cookie)
-    F->>T: proxied HTTP over the pod's loopback<br/>X-Kube-Term-User: <user>
+    Note over B,F: login: OIDC sets the session cookie, basic auth sends the password with each request
+    B->>F: GET /terminal/ (cookie or password)
+    F->>T: proxied HTTP over the pod's loopback<br/>X-Kube-Term-User: #lt;user#gt;
     T-->>F: page
     F-->>B: page
     B->>F: WebSocket upgrade
@@ -198,7 +201,7 @@ sequenceDiagram
     F-)B: output
 
     Note over K: the user runs kubectl get pods
-    K->>A: HTTPS kubernetes.default.svc<br/>Bearer <the pod's ServiceAccount token>
+    K->>A: HTTPS kubernetes.default.svc<br/>Bearer #lt;the pod's ServiceAccount token#gt;
     A-->>K: response (RBAC on SA kube-term, the same for every user)
 
     Note over B,F: closing a tab ends its bash, nothing is deleted
@@ -223,10 +226,11 @@ The two diagrams differ in three places:
 ## Terminal Lifecycle
 
 Opening `/terminal/<role>/` creates the user's session pod for that role if
-there's none, and shows "Starting your <role> terminal…" (reloading itself every
+there's none, and shows "Starting your `<role>` terminal…" (reloading itself every
 second) until it's ready. This takes a few seconds - more on the first pull of the
-image. Note that this URL form is only supported in per-session mode since in
-single-pod mode all users share the same role.
+image. This URL form is used only with OIDC in per-session mode: a basic-auth user
+has exactly one role, so their URL stays `/terminal/`, and in single-pod mode all
+users share the same role.
 
 Every tab in the same role is a terminal in the same pod: it has its own shell and
 shared files (`$HOME`). Tabs in different roles are in different pods and share
@@ -240,8 +244,9 @@ Any pod that is created but no terminal connects to it (i.e. the tab was closed
 while it started) is deleted after `perSession.startTimeout` (default 90s) plus
 the grace period.
 
-When the login session ends (`sessionMax`, default 8h) kube-term closes the user's
-terminals, so their pod goes too.
+When an OIDC login session ends (`sessionMax`, default 8h) kube-term closes the
+user's terminals, so their pod goes too. Basic auth has no login session; its
+session pods end through `activeDeadlineSeconds` (below).
 
 If a terminal pod can't start (e.g. the image can't be pulled) then the pod is
 deleted, and the page says why; reloading tries again.
@@ -252,9 +257,10 @@ chart's rollout strategy stops the old front before the new one starts.
 
 Session pods and their Secrets are owned by the front's pod (Kubernetes cascade
 deletes them with the front). Each session pod has `activeDeadlineSeconds` at its
-login session's end plus a minute; and the front deletes leftover session objects
-(label `app.kubernetes.io/name=kube-term-session`) when it starts and stops.
-Session cookies don't survive a front restart - the signing key is per process.
+login session's end plus a minute (with basic auth, `sessionMax` plus a minute
+after the pod starts); and the front deletes leftover session objects (label
+`app.kubernetes.io/name=kube-term-session`) when it starts and stops. Session
+cookies don't survive a front restart - the signing key is per process.
 
 Each Session pod ttyd process listens on the pod network:
 

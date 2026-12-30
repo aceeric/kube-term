@@ -11,12 +11,13 @@ popup.
 If only a single Kube-term role is assigned to the user then they go straight into
 their terminal session. This is always the case in single-pod mode.
 
-If the mode is per-session and if the user has >1 role they get a role chooser
-page. Then, once into the terminal the URL is like `/terminal/<role>/` per tab.
-Tabs are bookmarkable; several roles can be side-by-side in different tabs. In the
-case where the IdP returns groups that the chart installer has not mapped to
-Kube-term roles, users will see "Not authorized". In this case, contact the chart
-installer.
+With OIDC in per-session mode, each terminal's URL names its role:
+`/terminal/<role>/`. A user with more than one role gets a role chooser page at
+`/terminal/`; a user with one role is redirected straight to it. Tabs are
+bookmarkable; several roles can be side-by-side in different tabs. With basic
+auth, and in single-pod mode, the URL stays `/terminal/`. In the case where the
+IdP returns groups that the chart installer has not mapped to Kube-term roles,
+users will see "Not authorized". In this case, contact the chart installer.
 
 ## The terminal
 
@@ -60,11 +61,15 @@ Appdev can't impersonate. (`--as` is disallowed.)
 Each pod has a `$HOME` directory which is lost when the pod goes. But `$HOME` is
 shared between tabs of the same user + role.
 
-There is an idle timeout (only typing counts), and login session max length. There
-is a limit to the number of open terminals at one time. The error is "Too many
-terminals". If you run `k9s`, you can use it to get a shell into a pod. But not
-all pods have a shell so you may observe K9s to just blink / flash the page in
-this case. If you can't `kubectl exec` then you can't get a shell using K9s.
+There is an idle timeout (only typing counts), and with OIDC a maximum login
+session length (`sessionMax`), after which your terminals close. Basic auth has no
+login session: the browser sends your password with every request. In per-session
+mode your session pod still ends `sessionMax` plus a minute after it started;
+reload the page to get a new one. There is a limit to the number of open terminals
+at one time. The error is "Too many terminals". If you run `k9s`, you can use it
+to get a shell into a pod. But not all pods have a shell so you may observe K9s to
+just blink / flash the page in this case. If you can't `kubectl exec` then you
+can't get a shell using K9s.
 
 You can resize the terminal fonts with CTRL PLUS and CTRL MINUS, log out with
 CTRL-W, copy/paste to and from the terminal, etc.

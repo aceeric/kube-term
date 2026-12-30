@@ -109,6 +109,23 @@ NetworkPolicy that blocks kube-term's pods (the front, the single-pod terminal a
 session pods) from reaching the EC2 instance metadata endpoint (169.254.169.254).
 All other outgoing traffic stays allowed. Recommended for EKS.
 
+### Containers added to the front's pod
+
+`front.initContainers` and `front.extraContainers` run in the front's pod, so they
+get what the pod has:
+
+- **The pod's ServiceAccount token**, mounted into every container. In per-session
+  mode that's `kube-term-front`: it can impersonate every role (devops included)
+  and read every Secret in the namespace. In single-pod mode it's the shared
+  terminal's ServiceAccount, with the `singlePod` role.
+- **The pod's loopback** (single-pod mode). ttyd listens on `127.0.0.1:7681` and
+  accepts any request that carries an `X-Kube-Term-User` header. The front adds
+  that header only after a login, but a container in the same pod can connect to
+  ttyd directly and open a terminal with no login. Init containers finish before
+  ttyd starts, except sidecar-style ones (`restartPolicy: Always`).
+
+Only add containers you'd trust with those rights.
+
 ### In-cluster HTTPS
 
 Network traffic from the cluster Gateway to Kube-Term pods is plain HTTP. Consider
@@ -127,7 +144,7 @@ protects, and how. "Enforced" means by Kubernetes or the front, not by conventio
 | Attribution | Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal | Kubernetes audit events carry the person (`impersonatedUser.extra["kube-term.io/user"]`) and role (group) |
 | Isolation between users | None: one pod, one `$HOME`, one process space | A pod per person and role; NetworkPolicy lets only the front reach a session pod's ttyd, which also needs the front's per-pod credential |
 | The privileged component | n/a | The front: it creates pods and Secrets in its namespace, and impersonates only `kube-term:session`, the listed role groups and the user extra. It holds no other rights |
-| Session end | Login session length (`sessionMax`), idle timeout, pod restart; logout stops new terminals (open ones last until the session's end) | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` and an owner reference to the front's pod |
+| Session end | OIDC: login session length (`sessionMax`); logout stops new terminals (open ones last until the session's end). Basic auth: no login session and no logout. Both: idle timeout, pod restart | The same; ending also deletes the pod and invalidates its API token. Pods also carry `activeDeadlineSeconds` (the OIDC login's end, or with basic auth `sessionMax` after the pod starts, plus a minute) and an owner reference to the front's pod |
 | Resource exhaustion | One pod's memory limit, shared | Caps on session pods (all, per person) and a ResourceQuota; per-pod CPU and memory limits |
 | Container | restricted Pod Security; non-root; no privilege escalation; read-only root filesystem | The same, for every session pod |
 | Instance metadata (EKS) | `networkPolicy.blockInstanceMetadata` (optional) | The same, covering session pods and the front |

@@ -37,8 +37,10 @@ httpRoute:
     # -- Listener name, optional.
     sectionName:
 
-# -- How long a login lasts. Terminals close (and session pods are deleted)
-# when it ends.
+# -- How long a login lasts. With OIDC, terminals close (and session pods are
+# deleted) when it ends. Basic auth has no login session: its session pods
+# end `sessionMax` plus a minute after they start (activeDeadlineSeconds), and
+# single-pod basic-auth terminals end only by the idle timeout.
 sessionMax: 8h
 
 # -- Close a terminal after this long without keyboard input (`0s`: never).
@@ -297,9 +299,13 @@ front:
   extraVolumes: []
   # -- Extra volume mounts for the front container.
   extraVolumeMounts: []
-  # -- Extra init containers.
+  # -- Extra init containers. They share the pod's ServiceAccount token (see
+  # extraContainers).
   initContainers: []
-  # -- Extra containers (sidecars).
+  # -- Extra containers (sidecars). They get the pod's ServiceAccount token
+  # (per-session: the front's, which can impersonate every role and read the
+  # namespace's Secrets) and, in single-pod mode, loopback access to ttyd with
+  # no login.
   extraContainers: []
 
 # -- Options for the browser terminal (ttyd's client options).

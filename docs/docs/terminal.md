@@ -49,8 +49,10 @@ background. Every text color has at least 4.5:1 contrast on white.
 
 URL query parameters override the values for that browser, e.g.
 `https://dtk.io/terminal/?fontSize=18` or
-`?theme={"background":"#000000","foreground":"#ffffff"}`. Logging in drops the
-query string, so such a bookmark takes effect once you have a session.
+`?theme={"background":"#000000","foreground":"#ffffff"}`. With OIDC in per-session
+mode, put them on the role's URL (`https://dtk.io/terminal/<role>/?fontSize=18`):
+the redirect from `/terminal/` to the role drops the query string. Logging in
+drops it too, so such a bookmark takes effect once you have a session.
 
 CTRL-+ and CTRL-- (ctrl plus and minus) scale the terminal font in the browser
 window.

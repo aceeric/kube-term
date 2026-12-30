@@ -31,7 +31,9 @@ Kube-term can run in two modes:
   own pod.
 * **Single Pod:** In single pod mode, there is one shared terminal and one role
   for all users. This is a good way to quickly evaluate the functionality of
-  kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
+  kube-term. Everyone shares the terminal container: its `$HOME`, its processes
+  and its Kubernetes identity. Each tab does have its own kubeconfig context file
+  (`/tmp/kube-term-tabs/<pid>.yaml`), so `kns` changes one tab's namespace only.
 
 ## Quick Start (Basic Auth)
 
@@ -170,6 +172,10 @@ user in the browser.
   and subresources (`pods/exec` and `nodes/proxy` are reachable with read verbs).
 - `devops` is cluster-admin for all users in that group. In single-pod mode a
   `devops` role makes every user cluster-admin in one shared pod.
+- `front.initContainers` and `front.extraContainers` share the front's pod: they
+  get its ServiceAccount token (per-session: impersonation of every role, and read
+  access to the namespace's Secrets) and, in single-pod mode, loopback access to
+  ttyd with no login. Only add containers you'd trust with that.
 - Basic-auth passwords sit in values and in Helm's release Secret; the chart puts
   them in a Secret mounted only into the front. Use TLS at the Gateway: basic auth
   sends them with every request.

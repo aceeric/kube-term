@@ -34,7 +34,9 @@ Kube-term can run in two modes:
   own pod.
 * **Single Pod:** In single pod mode, there is one shared terminal and one role
   for all users. This is a good way to quickly evaluate the functionality of
-  kube-term. Each tab has its own context file (`/tmp/kube-term-tabs/<pid>.yaml`.)
+  kube-term. Everyone shares the terminal container: its `$HOME`, its processes
+  and its Kubernetes identity. Each tab does have its own kubeconfig context file
+  (`/tmp/kube-term-tabs/<pid>.yaml`), so `kns` changes one tab's namespace only.
 
 ## Goals of the project
 
@@ -51,7 +53,9 @@ having to worry about tool installs and configuration / authentication details.
    person in per-session mode while RBAC stays group-based.
 4. In per-session mode, there are no standing credentials in terminals: session
    pods get a token valid only through kube-term and scoped to the configurable
-   login session (8 hours, by default.)
+   login session (`sessionMax`, 8 hours by default). With basic auth, which has no
+   login session, the token lasts as long as the session pod, which Kubernetes
+   stops `sessionMax` plus a minute after it starts.
 5. Integrates with enterprise capabilities: OIDC (e.g. Keycloak), Gateway API, TLS
    at the gateway, private CAs, and mirrored images installed from corp OCI
    mirror.
