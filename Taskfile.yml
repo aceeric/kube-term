@@ -45,6 +45,8 @@ vars:
   # published tag is pulled first), what it reports, and its exit status when
   # it finds something (1 to fail, e.g. in a script).
   SCAN_IMAGE: '{{.IMAGE}}'
+  # Run it like artifacthub:
+  # task image-scan SCAN_IMAGE=ghcr.io/aceeric/kube-term:1.4.0 TRIVY_SEVERITY=UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
   TRIVY_SEVERITY: HIGH,CRITICAL
   TRIVY_EXIT_CODE: 0
   # Trivy's own cache (its vulnerability database), the only directory it
