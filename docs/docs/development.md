@@ -74,18 +74,33 @@ The Taskfile accepts version build args. Empty means newest stable:
 | `HELM_VERSION`    | `4.3.2` | exactly that version    |
 | `TTYD_VERSION`    | `1.7.7` | (ttyd tags have no `v`) |
 | `K9S_VERSION`     | `0.60`  | newest 0.60.x           |
-| `ALPINE_VERSION`  | `3.25`  | base image tag          |
+| `ALPINE_VERSION`  | `3.25`  | Alpine minor of the DHI base (`dhi.io/alpine-base:3.25-dev`) |
 
 Pin `KUBECTL_VERSION` to your cluster's minor version. `kubectl` is supported
 within one minor version of the API server. Docker caches the tools layer, so with
 nothing pinned a rebuild won't pick up new releases until you change an arg or
 build with `--no-cache`.
 
-The `curl` and `openssl` tools come from Alpine's packages (the `apk add` line in
-the Dockerfile's last stage), not `tools.d`: they're ordinary distribution tools
-with no version to pin. Alpine is the smallest base with a package manager. For a
-RHEL-family base, swap both `FROM` lines for `ubi9/ubi-minimal` or
-`almalinux:10-minimal` and use `microdnf install`.
+The `curl` and `openssl` tools come from the base's packages (the `apk add` line
+in the Dockerfile's last stage), not `tools.d`: they're ordinary distribution
+tools with no version to pin.
+
+The base is Docker Hardened Images' Alpine,
+`dhi.io/alpine-base:<ALPINE_VERSION>-dev`, for both the tools stage and the
+runtime stage. DHI rebuilds and patches Alpine's packages, which keeps the image's
+OS-level CVEs near zero. The `-dev` variant is used because it has the shell and
+`apk` that the build and a login terminal need; DHI's runtime variant has neither.
+The Go build stage stays on `docker.io/library/golang` (it doesn't ship).
+
+Pulling from `dhi.io` needs a login. Once per machine, with a Docker Hub username
+and access token (read-only is enough):
+
+```sh
+DHI_USR=<user> DHI_PASS=<token> task dhi-login
+```
+
+For a RHEL-family base instead, swap both `FROM dhi.io/alpine-base` lines for
+`ubi9/ubi-minimal` or `almalinux:10-minimal` and use `microdnf install`.
 
 ### Development loop
 
@@ -145,7 +160,7 @@ See `RELEASE-CHKLIST.md` in the project root.
 | chart.yml | Called by `release.yml` | Build and push `oci://ghcr.io/aceeric/charts/kube-term:<chart version>` |
 | docs.yml | Every push to main | Runs mkdocs to GitHub Pages (`gh-pages` branch) |
 | release.yml | Every version tag | Runs preflight checks, then `server.yml` and `chart.yml`, then the GitHub release with the archive, chart package and `SHA256SUMS` |
-| server.yml | Called by `release.yml` | Build multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, and OCI archive |
+| server.yml | Called by `release.yml` | Build multi-arch image to `ghcr.io/aceeric/kube-term:<tag>`, and OCI archive. Logs in to `dhi.io` with repository secrets `DHI_USR` and `DHI_PASS` |
 | unit-test.yml | Every push | Runs the front's tests with the coverage badge, `chart-lint`, `chart-test`, `chart-kubeconform` |
 | vulncheck.yml | Every push | Runs govulncheck on the front |
 

@@ -48,6 +48,8 @@ vars:
   # Run it like artifacthub:
   # task image-scan SCAN_IMAGE=ghcr.io/aceeric/kube-term:1.4.0 TRIVY_SEVERITY=UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
   TRIVY_SEVERITY: HIGH,CRITICAL
+  # e.g.: task image-scan TRIVY_ARGS="--list-all-pkgs --format json"
+  TRIVY_ARGS: ''
   TRIVY_EXIT_CODE: 0
   # Trivy's own cache (its vulnerability database), the only directory it
   # can write to.
@@ -91,6 +93,19 @@ tasks:
       - echo TTYD_VERSION={{.TTYD_VERSION | default "newest"}}
       - echo K9S_VERSION={{.K9S_VERSION | default "newest"}}
       - echo ALPINE_VERSION={{.ALPINE_VERSION}}
+
+  dhi-login:
+    desc: Log in to dhi.io (Docker Hardened Images, the image's base) with DHI_USR and DHI_PASS from the environment
+    summary: |
+      The image builds on dhi.io/alpine-base:<ALPINE_VERSION>-dev, which needs a
+      registry login to pull. DHI_USR is a Docker Hub username; DHI_PASS is a
+      Docker Hub access token (read-only is enough). Docker keeps the login, so
+      this is needed once per machine, not before every build.
+    preconditions:
+      - sh: test -n "$DHI_USR" && test -n "$DHI_PASS"
+        msg: "set DHI_USR and DHI_PASS (a Docker Hub username and access token)"
+    cmds:
+      - echo "$DHI_PASS" | docker login dhi.io --username "$DHI_USR" --password-stdin
 
   image:
     desc: Build the image for this machine's architecture and tag it IMAGE (local only, no push)
@@ -377,6 +392,7 @@ tasks:
             --input /scan/image.tar \
             --scanners vuln,secret \
             --severity {{.TRIVY_SEVERITY}} \
+            {{.TRIVY_ARGS}} \
             --exit-code {{.TRIVY_EXIT_CODE}}
 
   release-notes:

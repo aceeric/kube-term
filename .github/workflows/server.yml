@@ -49,6 +49,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The image's base is dhi.io/alpine-base (Docker Hardened Images), which
+      # needs a login to pull. DHI_USR: a Docker Hub username. DHI_PASS: a
+      # Docker Hub access token (read-only).
+      - name: Login to DHI
+        uses: docker/login-action@v4
+        with:
+          registry: dhi.io
+          username: ${{ secrets.DHI_USR }}
+          password: ${{ secrets.DHI_PASS }}
+
       - name: Install Task
         uses: go-task/setup-task@v2
 

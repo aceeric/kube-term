@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 1.5.0
+
+01-Jan-2027
+
+1. Switch container image to `dhi.io/alpine-base` (Docker Hardened Images) to reduce CVEs.
+2. Add `yq` and `jq` to align with the documentation.
+
 ## 1.4.0
 
 30-Dec-2026
