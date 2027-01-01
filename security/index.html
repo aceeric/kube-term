@@ -1,0 +1,1383 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://aceeric.github.io/kube-term/security/">
+      
+      
+        <link rel="prev" href="../rbac/">
+      
+      
+        <link rel="next" href="../configuration/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Security - kube-term</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#security" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kube-term" class="md-header__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  <img src="../assets/kube-term-logo-symbol-only-white.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kube-term
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Security
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kube-term" class="md-nav__button md-logo" aria-label="kube-term" data-md-component="logo">
+      
+  <img src="../assets/kube-term-logo-symbol-only-white.svg" alt="logo">
+
+    </a>
+    kube-term
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/aceeric/kube-term" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Introduction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../users/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using kube-term
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rbac/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roles and RBAC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#environments-production-non-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environments: Production &amp; Non-production
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roles-devops-appdev-external" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles: DevOps, AppDev &amp; External
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#processes-front-terminals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Processes: Front &amp; Terminals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other considerations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Other considerations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shared-gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared Gateway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admission-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admission Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ec2-instance-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EC2 Instance Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#containers-added-to-the-fronts-pod" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Containers added to the front's pod
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-cluster-https" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In-cluster HTTPS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#impersonation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Impersonation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enforcement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enforcement
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Appearance and k9s
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations and Sizing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../logging/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Logging and Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#environments-production-non-production" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environments: Production &amp; Non-production
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roles-devops-appdev-external" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles: DevOps, AppDev &amp; External
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#processes-front-terminals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Processes: Front &amp; Terminals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other considerations
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Other considerations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shared-gateway" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shared Gateway
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#admission-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Admission Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ec2-instance-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        EC2 Instance Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#containers-added-to-the-fronts-pod" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Containers added to the front's pod
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#in-cluster-https" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In-cluster HTTPS
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#impersonation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Impersonation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enforcement" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enforcement
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h1>
+<p>Kube-term's raison d'être is to give Kubernetes cluster maintainers and app
+maintainers a <code>kubectl</code>, <code>helm</code>, and <code>k9s</code> terminal in the cluster to troubleshoot
+and maintain the cluster, and the applications that dev teams have deployed to the
+cluster.</p>
+<p>There are three topline considerations framing the security approach:</p>
+<ol>
+<li>Environments: Production &amp; Non-production</li>
+<li>Roles: DevOps, AppDev &amp; External</li>
+<li>Processes: Front &amp; Terminal(s)</li>
+</ol>
+<h2 id="environments-production-non-production">Environments: Production &amp; Non-production<a class="headerlink" href="#environments-production-non-production" title="Permanent link">&para;</a></h2>
+<p>The first distinction is that kube-term expects to run in prod and non-prod
+environments. Whether application devs do (or should) have cluster admin rights in
+a production cluster is a matter of policy. Kube-term needs to support either
+policy decision.</p>
+<h2 id="roles-devops-appdev-external">Roles: DevOps, AppDev &amp; External<a class="headerlink" href="#roles-devops-appdev-external" title="Permanent link">&para;</a></h2>
+<p>Kube-term has three built-in roles: DevOps, AppDev, and External. Kube-term
+designates DevOps as <em>cluster admin</em> and AppDev as <em>namespace admin</em> (for their
+project namespaces.) The chart grants the External role nothing: you bind your own
+RBAC to its group, for cases the other two roles don't fit (see <a href="../rbac/#external">External role</a>).</p>
+<p>Kube-term expects to be installed by DevOps. DevOps therefore is the gatekeeper of
+the authenticated principals that will be granted a terminal and with what
+entitlements. For example, if DevOps installs the chart with an AppDev group (e.g.
+from the IdP) mapped to the DevOps role then those app devs will be cluster admin.</p>
+<p>A fair bit of complexity is associated with ensuring that the AppDev role cannot
+perform privilege escalation from within Terminal pods. That is the primary design
+goal of the security constraints for AppDev. At a high level, AppDev has:</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full control</td>
+<td>Everything inside the role's own <code>namespaces</code> as configured in Helm values, including creating and deleting those namespaces.</td>
+</tr>
+<tr>
+<td>Read</td>
+<td>Everything the built-in <code>view</code> role covers in every namespace (<strong>not Secrets</strong>), plus cluster-scoped objects (nodes, CRDs, storage classes, …) and RBAC objects. Custom resources only if they're in the chart's catalog, in <code>appdev.extraReadRules</code>, or aggregated into <code>view</code> by their operator. No exec, attach, port-forward or proxy outside its namespaces.</td>
+</tr>
+<tr>
+<td>Nothing else</td>
+<td>No cluster-scoped writes: no CRDs, ClusterRoles, webhooks, other namespaces. DevOps installs and runs anything cluster-level (cert-manager, metrics-server, …), with its own kubectl or with Argo CD/Flux (installed by DevOps).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="processes-front-terminals">Processes: Front &amp; Terminals<a class="headerlink" href="#processes-front-terminals" title="Permanent link">&para;</a></h2>
+<p>At runtime, kube-term consists of the <em>front</em> and the terminal(s): in single-pod
+mode two containers in one pod, in per-session mode the front's pod plus a session
+pod per person and role. Each has different entitlements. The front's entitlement
+is least privilege - only what it needs to do to spin up and proxy terminals. The
+terminal container is least privilege for AppDev (cluster admin for DevOps.)</p>
+<p>Via <code>templates/rbac-front.yaml</code>, the front has create, get, list and delete pods,
+and create, list and delete Secrets in its namespace; and impersonating the
+session identity. The same template file also constrains the front's impersonation
+rights.</p>
+<p>The front's code never reads a Secret, but <code>list</code> returns the Secrets' contents.
+So the front's ServiceAccount (<code>kube-term-front</code>) can read every Secret in the
+kube-term namespace, including each session's API token and the login secrets.
+Treat that ServiceAccount's token as sensitive as the Secrets themselves.</p>
+<h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<p>Kube-term's secrets, all in its namespace (names assume release <code>kube-term</code>) are
+listed in the table below:</p>
+<table>
+<thead>
+<tr>
+<th>Secret</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kube-term-auth</code></td>
+<td>The basic-auth users and passwords (<code>users.json</code>), or the OIDC client secret (<code>client-secret</code>) when it's given inline in values. Not created for OIDC with <code>existingSecret</code>. Mounted into the front container only.</td>
+</tr>
+<tr>
+<td><code>auth.oidc.existingSecret</code></td>
+<td>Yours: the OIDC client secret, key <code>auth.oidc.existingSecretKey</code>.</td>
+</tr>
+<tr>
+<td><code>kube-term-session-&lt;hash&gt;-&lt;suffix&gt;</code></td>
+<td>One per session pod (per-session mode): its ttyd credential, its API token and its kubeconfig. Created and deleted by the front.</td>
+</tr>
+<tr>
+<td><code>sh.helm.release.v1.kube-term.v&lt;N&gt;</code></td>
+<td>Helm's release records: they hold the values, so basic-auth passwords and an inline client secret are in them too.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="other-considerations">Other considerations<a class="headerlink" href="#other-considerations" title="Permanent link">&para;</a></h2>
+<h3 id="shared-gateway">Shared Gateway<a class="headerlink" href="#shared-gateway" title="Permanent link">&para;</a></h3>
+<p>Kube-term does not create a <code>Gateway</code> resource. The <code>HTTPRoute</code> is expected to be
+linked to a pre-existing parent Gateway. If the cluster gateway's listeners accept
+routes from every namespace, including AppDev namespaces, then AppDev could attach
+its own HTTPRoute with a more specific path (e.g. <code>/terminal/ws</code>) or an exact host
+name, which would take precedence and receive kube-term's traffic: the OIDC
+callback (with its one-time code) and session cookies.</p>
+<p>If this is a concern, consider a dedicated listener with its own host name whose
+<code>allowedRoutes</code> admits only the kube-term namespace (a Gateway change, owned by
+DevOps).</p>
+<h3 id="network-policy">Network Policy<a class="headerlink" href="#network-policy" title="Permanent link">&para;</a></h3>
+<p>In per-session mode, the chart deploys NetworkPolicy resources
+(<code>networkPolicy.enabled</code>) that restrict incoming traffic:</p>
+<ul>
+<li>Session pods' ttyd port (7681) admits only the front's pod.</li>
+<li>The front's API proxy port (6443) admits only session pods.</li>
+<li>The front's browser port (8080) is open to every source, not just the Gateway.
+  Every request on it is authenticated by the front.</li>
+</ul>
+<p>The policies restrict incoming traffic only. Session pods' outgoing traffic is not
+restricted: they can connect to other in-cluster Services and to the API server
+directly, but they hold no Kubernetes credentials of their own (see
+<a href="#enforcement">Enforcement</a>). Add your own egress policies if that matters at your site.
+Single-pod mode gets no NetworkPolicy except the optional
+<code>networkPolicy.blockInstanceMetadata</code> below.</p>
+<h3 id="admission-policy">Admission Policy<a class="headerlink" href="#admission-policy" title="Permanent link">&para;</a></h3>
+<p>The chart deploys admission policies (<code>admissionPolicies.enabled</code>) that enforce
+the AppDev role's namespace isolation.</p>
+<h3 id="ec2-instance-metadata">EC2 Instance Metadata<a class="headerlink" href="#ec2-instance-metadata" title="Permanent link">&para;</a></h3>
+<p>With <code>networkPolicy.blockInstanceMetadata: true</code>, the chart deploys a
+NetworkPolicy that blocks kube-term's pods (the front, the single-pod terminal and
+session pods) from reaching the EC2 instance metadata endpoint (169.254.169.254).
+All other outgoing traffic stays allowed. Recommended for EKS.</p>
+<h3 id="containers-added-to-the-fronts-pod">Containers added to the front's pod<a class="headerlink" href="#containers-added-to-the-fronts-pod" title="Permanent link">&para;</a></h3>
+<p><code>front.initContainers</code> and <code>front.extraContainers</code> run in the front's pod, so they
+get what the pod has:</p>
+<ul>
+<li><strong>The pod's ServiceAccount token</strong>, mounted into every container. In per-session
+  mode that's <code>kube-term-front</code>: it can impersonate every role (DevOps included)
+  and read every Secret in the namespace. In single-pod mode it's the shared
+  terminal's ServiceAccount, with the <code>singlePod</code> role.</li>
+<li><strong>The pod's loopback</strong> (single-pod mode). ttyd listens on <code>127.0.0.1:7681</code> and
+  accepts any request that carries an <code>X-Kube-Term-User</code> header. The front adds
+  that header only after a login, but a container in the same pod can connect to
+  ttyd directly and open a terminal with no login. Init containers finish before
+  ttyd starts, except sidecar-style ones (<code>restartPolicy: Always</code>).</li>
+</ul>
+<p>Only add containers you'd trust with those rights.</p>
+<h3 id="in-cluster-https">In-cluster HTTPS<a class="headerlink" href="#in-cluster-https" title="Permanent link">&para;</a></h3>
+<p>Network traffic from the cluster Gateway to kube-term pods is plain HTTP. Consider
+deploying a mesh (e.g. istio-cni with ztunnel) to implement in-flight encryption.</p>
+<h3 id="security-model">Security model<a class="headerlink" href="#security-model" title="Permanent link">&para;</a></h3>
+<p>This table describes for each mode (single-pod vs per-session) what each mode
+protects, and how. Everything in it is enforced by Kubernetes or the front, not by
+convention.</p>
+<table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Single pod</th>
+<th>Per-session</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who may open a terminal</td>
+<td>OIDC login in an allowed group (or basic auth); after login the front checks its own signed session cookie</td>
+<td>Same; with OIDC, the URL's role must also be one of the person's groups, as recorded at login</td>
+</tr>
+<tr>
+<td>What a terminal may do in the cluster</td>
+<td>The <code>singlePod</code> role, for everyone: RBAC, plus (AppDev) the admission policies (no namespaces or RoleBindings beyond its namespaces)</td>
+<td>The role's group's RBAC (<code>kube-term:&lt;role&gt;</code>), plus the same policies for AppDev roles. Sessions can't impersonate anything else</td>
+</tr>
+<tr>
+<td>Kubernetes credentials in the terminal</td>
+<td>The ServiceAccount token, mounted in the shared pod</td>
+<td>None of their own: a random per-pod token valid only at the front's API proxy, only while the session lasts</td>
+</tr>
+<tr>
+<td>Attribution</td>
+<td>Kubernetes sees kube-term's ServiceAccount; the front logs who opened which terminal</td>
+<td>Kubernetes audit events carry the person (<code>impersonatedUser.extra["kube-term.io/user"]</code>) and role (group)</td>
+</tr>
+<tr>
+<td>Isolation between users</td>
+<td>None: one pod, one <code>$HOME</code>, one process space</td>
+<td>A pod per person and role; NetworkPolicy lets only the front reach a session pod's ttyd, which also needs the front's per-pod credential</td>
+</tr>
+<tr>
+<td>The privileged component</td>
+<td>n/a</td>
+<td>The front: it creates pods and Secrets in its namespace, and impersonates only <code>kube-term:session</code>, the listed role groups and the user extra. It holds no other rights</td>
+</tr>
+<tr>
+<td>Session end</td>
+<td>OIDC: login session length (<code>sessionMax</code>); logout stops new terminals (open ones last until the session's end). Basic auth: no login session and no logout. Both: idle timeout, pod restart</td>
+<td>The same; ending also deletes the pod and invalidates its API token. Pods also carry <code>activeDeadlineSeconds</code> (the OIDC login's end, or with basic auth <code>sessionMax</code> after the pod starts, plus a minute) and an owner reference to the front's pod</td>
+</tr>
+<tr>
+<td>Resource exhaustion</td>
+<td>One pod's memory limit, shared</td>
+<td>Caps on session pods (all, per person) and a ResourceQuota; per-pod CPU and memory limits</td>
+</tr>
+<tr>
+<td>Container</td>
+<td>Meets the <code>restricted</code> Pod Security standard (the chart doesn't label the namespace; you can enforce it); non-root; no privilege escalation; read-only root filesystem</td>
+<td>The same, for every session pod</td>
+</tr>
+<tr>
+<td>Instance metadata (EKS)</td>
+<td><code>networkPolicy.blockInstanceMetadata</code> (optional)</td>
+<td>The same, covering session pods and the front</td>
+</tr>
+</tbody>
+</table>
+<h2 id="impersonation">Impersonation<a class="headerlink" href="#impersonation" title="Permanent link">&para;</a></h2>
+<p>If Kubernetes auditing is enabled then a terminal session in role <code>&lt;role&gt;</code> acts on
+the cluster as:</p>
+<table>
+<thead>
+<tr>
+<th>Identifier</th>
+<th>Value</th>
+<th>In the API server's audit events</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td><code>kube-term:session</code> (fixed)</td>
+<td><code>impersonatedUser.username</code></td>
+</tr>
+<tr>
+<td>Group</td>
+<td><code>kube-term:&lt;role&gt;</code> (fixed prefix <code>kube-term:</code> + role), plus <code>system:authenticated</code></td>
+<td><code>impersonatedUser.groups</code></td>
+</tr>
+<tr>
+<td>User extra</td>
+<td><code>kube-term.io/user</code> = the person's login name</td>
+<td><code>impersonatedUser.extra["kube-term.io/user"]</code>: filter on this to find a person's actions</td>
+</tr>
+<tr>
+<td>Real caller</td>
+<td>ServiceAccount <code>kube-term-front</code></td>
+<td><code>user</code> (<code>system:serviceaccount:kube-term:kube-term-front</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Thus, RBAC binds groups, not people: whatever <code>kube-term:&lt;role&gt;</code> is bound to is
+what everyone in that role may do. The person's name is for the audit log only.
+The chart binds each AppDev role's group to the AppDev rights (and puts it in the
+admission policies' map), each DevOps role's group to <code>cluster-admin</code>, and nothing
+for external roles.</p>
+<h2 id="enforcement">Enforcement<a class="headerlink" href="#enforcement" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Session pods have no Kubernetes credentials.</strong> ServiceAccount
+  <code>kube-term-session</code>, no token mounted, no bindings. Their kubeconfig
+  (<code>$HOME/.kube/config</code>, which is copied from the session Secret) points at the
+  front's <strong>API proxy</strong> with a random token for that pod.</li>
+<li><strong>The front decides the identity.</strong> For a token of a live session it forwards
+  the request with its own ServiceAccount token and the impersonation headers of
+  that session's user and role. Tokens end with the pod (last terminal closed),
+  the login session, or the front.</li>
+<li><strong>Sessions can't impersonate.</strong> A request with any <code>Impersonate-*</code> header
+  (<code>kubectl --as</code>, <code>--as-group</code>) is refused (403, <code>api_denied</code>), never forwarded.
+  To act in another role, open a terminal in that role.</li>
+<li><strong>The front can impersonate what is templated.</strong> Per
+  <code>templates/rbac-front.yaml</code>, ClusterRole <code>kube-term-front-impersonate</code>
+  specifies: user <code>kube-term:session</code>, the roles' groups, the user extra
+  <code>kube-term.io/user</code>. Excluded are <code>system:</code> groups. The chart generates the
+  group list from values. At startup the front checks each one
+  (SelfSubjectAccessReview) and logs <code>impersonation_check</code> with anything missing;
+  a role missing there opens a terminal whose kubectl gets "forbidden".</li>
+<li><strong>TLS:</strong> the proxy's certificate is made by the front at startup, for the host
+  of the front's API Service (<code>&lt;release&gt;-api.&lt;namespace&gt;.svc</code>); each session's
+  kubeconfig trusts exactly that certificate. A restarted front makes a new one
+  (and all sessions end anyway).</li>
+<li><strong>Who can read the session Secrets can act as those sessions.</strong> Session secrets
+  have the kubeconfig token: anyone with <code>get</code>, <code>list</code> or <code>watch</code> on Secrets in
+  the kube-term namespace can obtain that token. The AppDev role cannot; DevOps
+  can, and could do anything anyway.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../rbac/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Roles and RBAC">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Roles and RBAC
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../configuration/" class="md-footer__link md-footer__link--next" aria-label="Next: Configuration Reference">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Configuration Reference
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.footer", "content.code.copy"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
